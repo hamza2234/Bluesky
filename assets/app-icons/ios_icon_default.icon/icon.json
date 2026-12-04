@@ -1,0 +1,31 @@
+{
+  "fill": {
+    "automatic-gradient": "srgb:0.03137,0.03922,0.10980,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "fill": "none",
+          "glass": false,
+          "image-name": "iOS transparent.png",
+          "name": "iOS transparent"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

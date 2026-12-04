@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Story",
+    "CFBundleSpokenName": "Story"
+  },
+  "android": {
+    "app_name": "Story"
+  }
+}
