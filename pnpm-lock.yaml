@@ -313,8 +313,8 @@ importers:
         specifier: ^1.6.5
         version: 1.6.5
       '@growthbook/growthbook-react':
-        specifier: ^1.6.5
-        version: 1.6.5(react@19.3.0)
+        specifier: ^2.2.0
+        version: 2.2.0(react@19.3.0)
       '@ipld/dag-cbor':
         specifier: ^9.2.7
         version: 9.2.7
@@ -2420,14 +2420,18 @@ packages:
   '@formatjs/intl-supportedvaluesof@2.3.7':
     resolution: {integrity: sha512-ZTXEKijV5H08z19odngZPsXlmGndfukHuVnjd9qyER77XSk/yJwDMiSjoJYY5C5WxFs2UN4s/EMtu75e6Tp3ug==}
 
-  '@growthbook/growthbook-react@1.6.5':
-    resolution: {integrity: sha512-afi/RUbwazVNKv2acn6wDQz4BJNRAEpwIuHfggQup2/aE5PLAxy3+95gjjRMgCcPR0Pf3sFmhYGvOmxLD0ZRbQ==}
+  '@growthbook/growthbook-react@2.2.0':
+    resolution: {integrity: sha512-G+e6EGWyItn9tv02rXzJrIAa2LnOvK+kTMOFxbycEpFPUUBEgMXs6ilqGGEWOyf+fgOn0u0JENmDvbjqLkg6fQ==}
     engines: {node: '>=10'}
     peerDependencies:
       react: ^16.8.0-0 || ^17.0.0-0 || ^18.0.0-0 || ^19.0.0-0
 
   '@growthbook/growthbook@1.6.5':
     resolution: {integrity: sha512-mUaMsgeUTpRIUOTn33EUXHRK6j7pxBjwqH4WpQyq+pukjd1AIzWlEa6w7i6bInJUcweGgP2beXZmaP6b6UPn7A==}
+    engines: {node: '>=10'}
+
+  '@growthbook/growthbook@2.2.0':
+    resolution: {integrity: sha512-21b84B0FU+OvCdSW4RASqw1Z5vsBbNKhY0S3WCqDEtqeOi2Dsk7BFl5MTtNaLJNKr6OEy2sOI1oS6rJMakDjfw==}
     engines: {node: '>=10'}
 
   '@humanwhocodes/config-array@0.13.0':
@@ -4131,6 +4135,7 @@ packages:
   '@sentry/cli@2.58.6':
     resolution: {integrity: sha512-baBcNPLLfUi9WuL+Tpri9BFaAdvugZIKelC5X0tt0Zdy+K0K+PCVSrnNmwMWU/HyaF/SEv6b6UHnXIdqanBlcg==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/cli@3.7.0':
@@ -11927,12 +11932,16 @@ snapshots:
     dependencies:
       '@formatjs/fast-memoize': 3.1.5
 
-  '@growthbook/growthbook-react@1.6.5(react@19.3.0)':
+  '@growthbook/growthbook-react@2.2.0(react@19.3.0)':
     dependencies:
-      '@growthbook/growthbook': 1.6.5
+      '@growthbook/growthbook': 2.2.0
       react: 19.3.0
 
   '@growthbook/growthbook@1.6.5':
+    dependencies:
+      dom-mutator: 0.6.0
+
+  '@growthbook/growthbook@2.2.0':
     dependencies:
       dom-mutator: 0.6.0
 
