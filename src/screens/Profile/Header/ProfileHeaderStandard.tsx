@@ -11,6 +11,7 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
 import {useHaptics} from '#/lib/haptics'
+import {useIsRTL} from '#/lib/rtl'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {logger} from '#/logger'
 import {type Shadow, useProfileShadow} from '#/state/cache/profile-shadow'
@@ -67,6 +68,7 @@ let ProfileHeaderStandard = ({
   const profile =
     useProfileShadow<app.bsky.actor.defs.ProfileViewDetailed>(profileUnshadowed)
   const {currentAccount} = useSession()
+  const isRTL = useIsRTL()
   const {_} = useLingui()
   const moderation = useMemo(
     () => moderateProfile(profile, moderationOpts),
@@ -116,11 +118,11 @@ let ProfileHeaderStandard = ({
           pointerEvents={IS_IOS ? 'auto' : 'box-none'}>
           <View
             style={[
-              {paddingLeft: 90},
+              {[isRTL ? 'paddingRight' : 'paddingLeft']: 90},
               a.flex_row,
               a.align_center,
               a.justify_end,
-              a.gap_xs,
+              a.gap_sm,
               a.pb_sm,
               a.flex_wrap,
             ]}

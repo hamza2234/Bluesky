@@ -41,6 +41,19 @@ export function sanitizeHandle(
       : lowercasedWithPrefix
 }
 
+/**
+ * Display-only handle, hiding the default Bluesky hosting suffix. The full
+ * handle is still used for links and identity checks.
+ */
+export function sanitizeDisplayHandle(handle: string, prefix = '@'): string {
+  const suffix = '.bsky.social'
+  const lower = handle.toLocaleLowerCase()
+  const displayHandle = lower.endsWith(suffix)
+    ? handle.slice(0, -suffix.length)
+    : handle
+  return sanitizeHandle(displayHandle, prefix)
+}
+
 export interface IsValidHandle {
   handleChars: boolean
   hyphenStartOrEnd: boolean

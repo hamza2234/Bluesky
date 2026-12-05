@@ -62,6 +62,7 @@ export function VideoEmbed({embed, post}: Props) {
   return (
     <View style={[a.pt_xs]}>
       <ConstrainedImage
+        fullBleed
         aspectRatio={constrained || 1}
         // slightly smaller max height than images
         // images use 16 / 9, for reference

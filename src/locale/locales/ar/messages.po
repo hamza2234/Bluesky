@@ -12495,12 +12495,12 @@ msgstr "تم إعادة النشر بواسطة"
 #: src/view/com/posts/PostFeedReason.tsx:80
 #: src/view/com/posts/PostFeedReason.tsx:99
 msgid "Reposted by {reposter}"
-msgstr "تم إعادة تغريدها بواسطة {reposter}"
+msgstr "تم إعادة نشرها بواسطة {reposter}"
 
 #: src/view/com/posts/PostFeedReason.tsx:80
 #: src/view/com/posts/PostFeedReason.tsx:97
 msgid "Reposted by you"
-msgstr "تم إعادة تغريدها بواسطتك"
+msgstr "تم إعادة نشرها بواسطتك"
 
 #: src/lib/hooks/useNotificationHandler.ts:189
 #: src/screens/Settings/NotificationSettings/index.tsx:217

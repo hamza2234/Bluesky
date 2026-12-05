@@ -4,6 +4,7 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
 import {HITSLOP_10} from '#/lib/constants'
+import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {useIsRTL} from '#/lib/rtl'
 import {useUnreadNotifications} from '#/state/queries/notifications/unread'
 import {useSession} from '#/state/session'
@@ -12,11 +13,12 @@ import {HomeHeaderLayoutMobile} from '#/view/com/home/HomeHeaderLayoutMobile'
 import {Logo} from '#/view/icons/Logo'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
 import {atoms as a, useBreakpoints, useGutters, useTheme} from '#/alf'
-import {ButtonIcon} from '#/components/Button'
+import {Button, ButtonIcon} from '#/components/Button'
 import {
   Bell_Filled_Corner0_Rounded as BellFilled,
   Bell_Stroke2_Corner0_Rounded as Bell,
 } from '#/components/icons/Bell'
+import {PlusLarge_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
@@ -49,6 +51,7 @@ function HomeHeaderLayoutDesktopAndTablet({
   const ax = useAnalytics()
   const logoVariant = useLogoVariant()
   const gutters = useGutters([0, 'base'])
+  const {openComposer} = useOpenComposer()
 
   return (
     <>
@@ -101,6 +104,20 @@ function HomeHeaderLayoutDesktopAndTablet({
               <View style={[a.flex_1, a.align_center, a.justify_center]}>
                 <Logo width={logoVariant === 'kawaii' ? 60 : 28} />
               </View>
+              <Button
+                testID="viewHeaderComposeBtn"
+                label={_(msg`Compose new post`)}
+                size="small"
+                variant="ghost"
+                color="secondary"
+                shape="round"
+                onPress={() => {
+                  ax.metric('nav:click', {item: 'compose', surface: 'topBar'})
+                  openComposer({logContext: 'Fab'})
+                }}
+                style={[a.justify_center]}>
+                <ButtonIcon icon={Plus} size="md" />
+              </Button>
             </View>
           </View>
         </Layout.Center>

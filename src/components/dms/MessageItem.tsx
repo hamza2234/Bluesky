@@ -66,9 +66,9 @@ import {
   MESSAGE_GAP_THRESHOLD_MS,
 } from './util'
 
-const AVATAR_SIZE = 28
+const AVATAR_SIZE = 34
 const CLUSTERED_MESSAGE_GAP = 2
-const BORDER_RADIUS = 20
+const BORDER_RADIUS = 24
 const SQUARED_BORDER_RADIUS = 4
 const DISPLAY_NAME_INSET = 20
 
@@ -568,9 +568,9 @@ let MessageItem = ({
                           (hideBubble
                             ? [a.py_2xs, a.px_0, a.self_stretch]
                             : [
-                                a.rounded_xl,
-                                a.py_sm,
-                                a.px_md,
+                                {borderRadius: BORDER_RADIUS},
+                                a.py_md,
+                                a.px_lg,
                                 a.max_w_full,
                                 {
                                   marginTop: hasEmbedAndText
@@ -593,7 +593,7 @@ let MessageItem = ({
                       <RichText
                         value={rt}
                         style={[
-                          a.text_md,
+                          a.text_lg,
                           isFromSelf && !hideBubble && {color: t.palette.white},
                           // Emoji-only: add top leading to avoid clipping the
                           // glyph, then pull the bottom up by the same amount so

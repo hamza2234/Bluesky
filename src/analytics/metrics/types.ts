@@ -212,6 +212,7 @@ export type Events = {
       | 'saved'
       | 'settings'
       | 'menu'
+      | 'compose'
     surface: 'bottomBar' | 'drawer' | 'drawerHeader' | 'topBar' | 'leftNav'
   }
   'deepLink:referrerReceived': {

@@ -6,6 +6,7 @@ import {Trans} from '@lingui/react/macro'
 
 import {MAX_POST_LINES} from '#/lib/constants'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
+import {useIsRTL} from '#/lib/rtl'
 import {makeProfileLink} from '#/lib/routes/links'
 import {countLines} from '#/lib/strings/helpers'
 import {
@@ -264,6 +265,7 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
   onPostSuccess?: (data: OnPostSuccessData) => void
   threadgateRecord?: app.bsky.feed.threadgate.Main
 }): React.ReactNode {
+  const isRTL = useIsRTL()
   const {openComposer} = useOpenComposer()
   const {currentAccount} = useSession()
 
@@ -377,7 +379,14 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
                       <RichText
                         enableTags
                         value={richText}
-                        style={[a.flex_1, a.text_md]}
+                        style={[
+                          a.flex_1,
+                          a.text_md,
+                          isRTL && {
+                            textAlign: 'right',
+                            writingDirection: 'rtl',
+                          },
+                        ]}
                         numberOfLines={limitLines ? MAX_POST_LINES : undefined}
                         authorHandle={post.author.handle}
                         shouldProxyLinks={true}

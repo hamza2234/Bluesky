@@ -6,10 +6,8 @@ import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {useNavigation} from '@react-navigation/native'
 import {useQueryClient} from '@tanstack/react-query'
 
-import {MAX_POST_LINES} from '#/lib/constants'
 import {makeProfileLink} from '#/lib/routes/links'
 import {type NavigationProp} from '#/lib/routes/types'
-import {countLines} from '#/lib/strings/helpers'
 import {
   POST_TOMBSTONE,
   type Shadow,
@@ -29,12 +27,11 @@ import {ContentHider} from '#/components/moderation/ContentHider'
 import {PostAlerts} from '#/components/moderation/PostAlerts'
 import * as ReportDialogMetadataContext from '#/components/moderation/ReportDialog/ReportDialogMetadataContext'
 import {Embed, PostEmbedViewContext} from '#/components/Post/Embed'
+import {PostCaption} from '#/components/Post/PostCaption'
 import {PostRepliedTo} from '#/components/Post/PostRepliedTo'
-import {ShowMoreTextButton} from '#/components/Post/ShowMoreTextButton'
 import {TranslatedPost} from '#/components/Post/Translated'
 import {PostControls} from '#/components/PostControls'
 import {PostMenuButton} from '#/components/PostControls/PostMenu'
-import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
 import {app} from '#/lexicons'
 import {
@@ -122,9 +119,6 @@ function PostInner({
   const queryClient = useQueryClient()
   const navigation = useNavigation<NavigationProp>()
   const t = useTheme()
-  const [limitLines, setLimitLines] = useState(
-    () => countLines(richText?.text) >= MAX_POST_LINES,
-  )
   const itemUrip = new AtUri(post.uri)
   const itemHref = makeProfileLink(post.author, 'post', itemUrip.rkey)
   let replyAuthorDid = ''
@@ -139,10 +133,6 @@ function PostInner({
       rkey: itemUrip.rkey,
     })
   }, [navigation, post.author.did, itemUrip.rkey])
-
-  const onPressShowMore = useCallback(() => {
-    setLimitLines(false)
-  }, [setLimitLines])
 
   const onBeforePress = useCallback(() => {
     unstableCacheProfileView(queryClient, post.author)
@@ -189,23 +179,6 @@ function PostInner({
         modui={moderation.ui('contentView')}
         style={[a.pb_xs]}
       />
-      {richText.text ? (
-        <View style={[a.mb_2xs]}>
-          <RichText
-            enableTags
-            testID="postText"
-            value={richText}
-            numberOfLines={limitLines ? MAX_POST_LINES : undefined}
-            style={[a.flex_1, a.text_md]}
-            authorHandle={post.author.handle}
-            shouldProxyLinks={true}
-          />
-          {limitLines && (
-            <ShowMoreTextButton style={[a.text_md]} onPress={onPressShowMore} />
-          )}
-        </View>
-      ) : undefined}
-      {!simplified && <TranslatedPost hideTranslateLink post={post} />}
       {!performance && post.embed ? (
         <View
           style={[
@@ -224,6 +197,12 @@ function PostInner({
           />
         </View>
       ) : null}
+      <PostCaption
+        testID="postText"
+        richText={richText}
+        authorHandle={post.author.handle}
+      />
+      {!simplified && <TranslatedPost hideTranslateLink post={post} />}
     </ContentHider>
   )
 

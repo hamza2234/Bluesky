@@ -6,6 +6,7 @@ import {Trans} from '@lingui/react/macro'
 
 import {MAX_POST_LINES} from '#/lib/constants'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
+import {useIsRTL} from '#/lib/rtl'
 import {makeProfileLink} from '#/lib/routes/links'
 import {countLines} from '#/lib/strings/helpers'
 import {
@@ -197,6 +198,7 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
   postShadow: Shadow<app.bsky.feed.defs.PostView>
 }) {
   const t = useTheme()
+  const isRTL = useIsRTL()
   const {openComposer} = useOpenComposer()
   const {currentAccount} = useSession()
 
@@ -342,7 +344,11 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
                   <RichText
                     enableTags
                     value={richText}
-                    style={[a.flex_1, a.text_md]}
+                    style={[
+                      a.flex_1,
+                      a.text_md,
+                      isRTL && {textAlign: 'right', writingDirection: 'rtl'},
+                    ]}
                     numberOfLines={limitLines ? MAX_POST_LINES : undefined}
                     authorHandle={post.author.handle}
                     shouldProxyLinks={true}

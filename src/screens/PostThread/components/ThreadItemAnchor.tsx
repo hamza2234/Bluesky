@@ -6,6 +6,7 @@ import {Plural, Trans, useLingui} from '@lingui/react/macro'
 
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
+import {useIsRTL} from '#/lib/rtl'
 import {makeProfileLink} from '#/lib/routes/links'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
@@ -179,6 +180,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
   threadgateRecord?: app.bsky.feed.threadgate.Main
 }) {
   const t = useTheme()
+  const isRTL = useIsRTL()
   const ax = useAnalytics()
   const {t: l} = useLingui()
   const {openComposer} = useOpenComposer()
@@ -392,7 +394,11 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                   enableTags
                   selectable
                   value={richText}
-                  style={[a.flex_1, a.text_lg]}
+                  style={[
+                    a.flex_1,
+                    a.text_lg,
+                    isRTL && {textAlign: 'right', writingDirection: 'rtl'},
+                  ]}
                   authorHandle={post.author.handle}
                   shouldProxyLinks={true}
                   suffixOffset={POST_NUMBER_INLINE_OFFSET}

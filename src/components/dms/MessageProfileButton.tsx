@@ -1,5 +1,4 @@
 import {useCallback} from 'react'
-import {View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
@@ -9,9 +8,8 @@ import {useRequireEmailVerification} from '#/lib/hooks/useRequireEmailVerificati
 import {type NavigationProp} from '#/lib/routes/types'
 import {useGetConvoAvailabilityQuery} from '#/state/queries/messages/get-convo-availability'
 import {useGetConvoForMembers} from '#/state/queries/messages/get-convo-for-members'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a} from '#/alf'
 import {Button, ButtonIcon} from '#/components/Button'
-import {canBeMessaged} from '#/components/dms/util'
 import {Message_Stroke2_Corner0_Rounded as Message} from '#/components/icons/Message'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
@@ -23,7 +21,6 @@ export function MessageProfileButton({
   profile: app.bsky.actor.defs.ProfileViewDetailed
 }) {
   const {_} = useLingui()
-  const t = useTheme()
   const ax = useAnalytics()
   const navigation = useNavigation<NavigationProp>()
   const requireEmailVerification = useRequireEmailVerification()
@@ -41,6 +38,7 @@ export function MessageProfileButton({
 
   const onPress = useCallback(() => {
     if (!convoAvailability?.canChat) {
+      Toast.show(_(msg`Failed to create conversation`))
       return
     }
 
@@ -63,47 +61,18 @@ export function MessageProfileButton({
     ],
   })
 
-  if (!convoAvailability) {
-    // show pending state based on declaration
-    if (canBeMessaged(profile)) {
-      return (
-        <View
-          testID="dmBtnLoading"
-          aria-hidden={true}
-          style={[
-            a.justify_center,
-            a.align_center,
-            t.atoms.bg_contrast_25,
-            a.rounded_full,
-            // Matches size of button below to avoid layout shift
-            {width: 33, height: 33},
-          ]}>
-          <Message style={[t.atoms.text, {opacity: 0.3}]} size="md" />
-        </View>
-      )
-    } else {
-      return null
-    }
-  }
-
-  if (convoAvailability.canChat) {
-    return (
-      <>
-        <Button
-          accessibilityRole="button"
-          testID="dmBtn"
-          size="small"
-          color="secondary"
-          variant="solid"
-          shape="round"
-          label={_(msg`Message ${profile.handle}`)}
-          style={[a.justify_center]}
-          onPress={wrappedOnPress}>
-          <ButtonIcon icon={Message} size="md" />
-        </Button>
-      </>
-    )
-  } else {
-    return null
-  }
+  return (
+    <Button
+      accessibilityRole="button"
+      testID="dmBtn"
+      size="small"
+      color="secondary"
+      variant="solid"
+      shape="round"
+      label={_(msg`Message ${profile.handle}`)}
+      style={[a.justify_center]}
+      onPress={wrappedOnPress}>
+      <ButtonIcon icon={Message} size="md" />
+    </Button>
+  )
 }

@@ -63,7 +63,7 @@ import {useIsRTL} from '#/lib/rtl'
 import {shareUrl} from '#/lib/sharing'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {cleanError} from '#/lib/strings/errors'
-import {sanitizeHandle} from '#/lib/strings/handles'
+import {sanitizeDisplayHandle} from '#/lib/strings/handles'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
 import {useA11y} from '#/state/a11y'
@@ -90,6 +90,7 @@ import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {ThreadComposePrompt} from '#/screens/PostThread/components/ThreadComposePrompt'
 import {Header} from '#/screens/VideoFeed/components/Header'
 import {atoms as a, ios, platform, ThemeProvider, useTheme} from '#/alf'
+import * as Dialog from '#/components/Dialog'
 import {setSystemUITheme} from '#/alf/util/systemUI'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Divider} from '#/components/Divider'
@@ -125,6 +126,7 @@ import {useFormatPostStatCount} from '#/components/PostControls/util'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
+import {ReelsCommentsSheet} from './components/CommentsSheet'
 import {IS_ANDROID} from '#/env'
 import {
   FeedFeedbackProvider,
@@ -182,7 +184,7 @@ export function VideoFeed({}: NativeStackScreenProps<
   return (
     <ThemeProvider theme="dark">
       <Layout.Screen
-        minimalShell
+        minimalShell={params.mode !== 'reels'}
         fullBleed
         noInsetTop
         style={{backgroundColor: 'black'}}>
@@ -1127,7 +1129,7 @@ function Overlay({
     text: record?.text || '',
     facets: record?.facets,
   })
-  const handle = sanitizeHandle(post.author.handle, '@')
+  const handle = sanitizeDisplayHandle(post.author.handle)
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: 1 - seekingAnimationSV.get(),
@@ -1146,6 +1148,11 @@ function Overlay({
     modui.informs = [...modui.informs, ...mediaModui.informs]
     return modui
   }, [moderation])
+
+  const commentsControl = Dialog.useDialogControl()
+  const onOpenComments = useCallback(() => {
+    commentsControl.open()
+  }, [commentsControl])
 
   const onPressReply = useCallback(() => {
     openComposer({
@@ -1185,7 +1192,7 @@ function Overlay({
                   right: 0,
                   bottom: 0,
                   paddingTop: 40,
-                  paddingBottom: bottom + 96,
+                  paddingBottom: bottom + 156,
                   paddingLeft: rtl ? 88 : 16,
                   paddingRight: rtl ? 16 : 88,
                 },
@@ -1268,13 +1275,13 @@ function Overlay({
                 a.absolute,
                 a.z_30,
                 {
-                  bottom: bottom + 118,
+                  bottom: bottom + 178,
                   [rtl ? 'left' : 'right']: 10,
                 },
               ]}>
               <ReelsActions
                 post={post}
-                onReply={onPressReply}
+                onReply={onOpenComments}
                 onShare={onShare}
               />
             </View>
@@ -1421,6 +1428,7 @@ function Overlay({
         )}
           */}
       </Hider.Content>
+      <ReelsCommentsSheet control={commentsControl} post={post} />
     </Hider.Outer>
   )
 }
@@ -1591,9 +1599,8 @@ function PlayPauseTapArea({
     <Button
       disabled={!player}
       aria-valuetext={isPlaying ? l`Video is playing` : l`Video is paused`}
-      label={l`Video from ${sanitizeHandle(
+      label={l`Video from ${sanitizeDisplayHandle(
         post.author.handle,
-        '@',
       )}. Tap to play or pause the video`}
       accessibilityHint={l`Double tap to like`}
       onPress={onPress}

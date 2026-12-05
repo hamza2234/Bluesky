@@ -315,12 +315,12 @@ export function MessageComposer({
                 editable={editable}
                 maxRows={12}
                 outerStyle={[a.flex_1]}
-                contentTextStyle={[a.text_md, a.leading_snug]}
+                contentTextStyle={[a.text_lg, a.leading_snug]}
                 contentPaddingStyle={{
-                  paddingLeft: 16,
-                  paddingTop: 10,
-                  paddingBottom: 10,
-                  paddingRight: 16 + platform({web: 20, default: 0}),
+                  paddingLeft: 18,
+                  paddingTop: 12,
+                  paddingBottom: 12,
+                  paddingRight: 18 + platform({web: 20, default: 0}),
                 }}
                 onChange={handleChange}
                 onFacetCommitted={facet => {

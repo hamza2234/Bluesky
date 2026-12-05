@@ -12,6 +12,7 @@ import Animated, {
 import {scheduleOnRN} from 'react-native-worklets'
 
 import {useHaptics} from '#/lib/haptics'
+import {useIsRTL} from '#/lib/rtl'
 import {atoms as a, tokens, useTheme} from '#/alf'
 import {ArrowCornerDownRight_Stroke2_Corner3_Rounded as ReplyIcon} from '#/components/icons/ArrowCornerDownRight'
 import {MESSAGE_BUBBLE_MAX_WIDTH} from './util'
@@ -43,9 +44,10 @@ function applyResistance(value: number) {
 }
 
 /**
- * Swipe a message bubble inward to reply, Signal/WhatsApp style. Self messages
- * (right-aligned) swipe left; others' messages (left-aligned) swipe right. A
- * reply icon sits stationary in the gutter on the bubble's resting edge and is
+ * Swipe a message bubble inward to reply, Signal/WhatsApp style. The gesture
+ * follows the bubble's visual side, which flips with the layout direction:
+ * right-aligned bubbles swipe left, left-aligned bubbles swipe right. A reply
+ * icon sits stationary in the gutter on the bubble's resting edge and is
  * revealed (fade + scale) as the bubble slides away from it. Crossing the
  * activation threshold fires a haptic; releasing past it triggers `onReply`.
  *
@@ -67,8 +69,12 @@ export function SwipeToReply({
   children: (swipeGesture: PanGesture) => React.ReactNode
 }) {
   const t = useTheme()
+  const isRTL = useIsRTL()
   const {threshold: playThresholdHaptic} = useHaptics()
   const isReducedMotion = useReducedMotion()
+  // `isFromSelf` is about the data, not the visual side. In RTL the self
+  // bubble sits on the left, so the inward swipe and icon gutter swap.
+  const isRightAligned = isRTL ? !isFromSelf : isFromSelf
 
   const transX = useSharedValue(0)
   const hit = useSharedValue(false)
@@ -89,13 +95,13 @@ export function SwipeToReply({
     enabled,
     // Arm only on the inward axis; the outward direction is effectively
     // disabled so the bubble can't be dragged off its own edge.
-    activeOffsetX: isFromSelf
+    activeOffsetX: isRightAligned
       ? [-10, EFFECTIVELY_DISABLED_OFFSET]
       : [-EFFECTIVELY_DISABLED_OFFSET, 10],
     failOffsetY: [-10, 10],
     onUpdate: e => {
       'worklet'
-      const dir = isFromSelf
+      const dir = isRightAligned
         ? Math.min(e.translationX, 0)
         : Math.max(e.translationX, 0)
       transX.set(applyResistance(dir))
@@ -149,7 +155,9 @@ export function SwipeToReply({
           {top: 0, bottom: 0},
           // Centred roughly half the activation threshold in from the bubble's
           // resting edge, so it lands in the gap the bubble reveals.
-          isFromSelf ? {right: tokens.space.md} : {left: tokens.space.md},
+          isRightAligned
+            ? {right: tokens.space.md}
+            : {left: tokens.space.md},
           iconStyle,
         ]}>
         <View

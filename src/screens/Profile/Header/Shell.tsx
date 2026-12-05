@@ -13,6 +13,7 @@ import {useNavigation} from '@react-navigation/native'
 import {BACK_HITSLOP} from '#/lib/constants'
 import {useHaptics} from '#/lib/haptics'
 import {getHomeNavigationAction} from '#/lib/routes/navigation'
+import {useIsRTL} from '#/lib/rtl'
 import {type NavigationProp} from '#/lib/routes/types'
 import {type Shadow} from '#/state/cache/types'
 import {useSession} from '#/state/session'
@@ -60,6 +61,7 @@ let ProfileHeaderShell = ({
   const {openLightbox} = useLightboxControls()
   const navigation = useNavigation<NavigationProp>()
   const {top: topInset} = useSafeAreaInsets()
+  const isRTL = useIsRTL()
   const haptics = useHaptics()
   const liveStatusControl = useDialogControl()
 
@@ -186,7 +188,7 @@ let ProfileHeaderShell = ({
                       web: 10,
                       default: topInset,
                     }),
-                    left: platform({
+                    [isRTL ? 'right' : 'left']: platform({
                       web: 18,
                       default: 12,
                     }),
@@ -255,7 +257,8 @@ let ProfileHeaderShell = ({
           />
         ))}
 
-      <GrowableAvatar style={[a.absolute, {top: 104, left: 10}]}>
+      <GrowableAvatar
+        style={[a.absolute, {top: 104, [isRTL ? 'right' : 'left']: 10}]}>
         <Pressable
           testID="profileHeaderAviButton"
           onPress={onPressAvi}

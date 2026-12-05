@@ -13,6 +13,7 @@ import {moderateProfile, type ModerationOpts} from '@bsky/sdk/moderation'
 import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {useIsFocused} from '@react-navigation/native'
 
+import {useIsRTL} from '#/lib/rtl'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
@@ -110,6 +111,7 @@ const MinimalHeader = memo(function MinimalHeader({
 }) {
   const t = useTheme()
   const insets = useSafeAreaInsets()
+  const isRTL = useIsRTL()
   const ctx = usePagerHeaderContext()
   const profile = useProfileShadow(profileUnshadowed)
   const moderationOpts = useModerationOpts()
@@ -190,7 +192,8 @@ const MinimalHeader = memo(function MinimalHeader({
         animatedStyle,
       ]}>
       <Header.Outer noBottomBorder>
-        {hideBackButton ? <Header.MenuButton /> : <Header.BackButton />}
+        {!hideBackButton && <Header.BackButton />}
+        {hideBackButton && !isRTL && <Header.MenuButton />}
         <Header.Content align="left">
           {moderationOpts ? (
             <ProfileCard.Name
@@ -222,6 +225,7 @@ const MinimalHeader = memo(function MinimalHeader({
                 <HeaderLabelerButtons profile={profile} minimal />
               </View>
             )}
+        {hideBackButton && isRTL && <Header.MenuButton />}
       </Header.Outer>
     </Animated.View>
   )

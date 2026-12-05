@@ -7,6 +7,7 @@ import {useLingui} from '@lingui/react/macro'
 import {CountWheel} from '#/lib/custom-animations/CountWheel'
 import {AnimatedLikeIcon} from '#/lib/custom-animations/LikeIcon'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
+import {useIsRTL} from '#/lib/rtl'
 import {type Shadow} from '#/state/cache/types'
 import {
   usePostLikeMutationQueue,
@@ -65,6 +66,7 @@ let PostControls = ({
 }): React.ReactNode => {
   const ax = useAnalytics()
   const t = useTheme()
+  const isRTL = useIsRTL()
   const {t: l} = useLingui()
   const {openComposer} = useOpenComposer()
   const feedItem = useFeedItemFeedback()
@@ -174,7 +176,7 @@ let PostControls = ({
       style={[
         a.flex_row,
         a.align_center,
-        a.justify_between,
+        isRTL ? a.justify_end : a.justify_between,
         !big && a.pt_2xs,
         a.gap_xs,
         style,

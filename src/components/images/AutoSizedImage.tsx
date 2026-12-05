@@ -255,7 +255,7 @@ export function AutoSizedImage({
   } else {
     return (
       <ConstrainedImage
-        fullBleed={crop === 'square'}
+        fullBleed
         aspectRatio={constrained ?? 1}
         showPlaceholder={false}>
         <Pressable

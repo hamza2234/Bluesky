@@ -8,11 +8,9 @@ import {useQueryClient} from '@tanstack/react-query'
 
 import {type ReasonFeedSource} from '#/lib/api/feed/types'
 import {type FeedPostNumbering} from '#/lib/api/feed-manip'
-import {MAX_POST_LINES} from '#/lib/constants'
 import {usePalette} from '#/lib/hooks/usePalette'
 import {makeProfileLink} from '#/lib/routes/links'
 import {type NavigationProp} from '#/lib/routes/types'
-import {countLines} from '#/lib/strings/helpers'
 import {
   POST_TOMBSTONE,
   type Shadow,
@@ -39,15 +37,14 @@ import {PostAlerts} from '#/components/moderation/PostAlerts'
 import * as ReportDialogMetadataContext from '#/components/moderation/ReportDialog/ReportDialogMetadataContext'
 import {type AppModerationCause} from '#/components/Pills'
 import {Embed} from '#/components/Post/Embed'
+import {PostCaption} from '#/components/Post/PostCaption'
 import {PostEmbedViewContext} from '#/components/Post/Embed/types'
 import {KnownLikers} from '#/components/Post/KnownLikers'
 import {PostRepliedTo} from '#/components/Post/PostRepliedTo'
-import {ShowMoreTextButton} from '#/components/Post/ShowMoreTextButton'
 import {TranslatedPost} from '#/components/Post/Translated'
 import {PostControls} from '#/components/PostControls'
 import {DiscoverDebug} from '#/components/PostControls/DiscoverDebug'
 import {PostMenuButton} from '#/components/PostControls/PostMenu'
-import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
 import {Features, useAnalytics} from '#/analytics'
 import {
@@ -548,9 +545,6 @@ let PostContent = ({
   const [uiStyle] = useUiStyle()
   const simplified = uiStyle !== 'complete'
   const performance = uiStyle === 'performance'
-  const [limitLines, setLimitLines] = useState(
-    () => countLines(richText.text) >= MAX_POST_LINES,
-  )
   const showPostNumber = useHasThreadItemPostNumber(postNumbering)
 
   const record = useMemo<app.bsky.feed.post.Main | undefined>(
@@ -558,10 +552,6 @@ let PostContent = ({
       bsky.matches(app.bsky.feed.post, post.record) ? post.record : undefined,
     [post],
   )
-
-  const onPressShowMore = useCallback(() => {
-    setLimitLines(false)
-  }, [setLimitLines])
 
   return (
     <ContentHider
@@ -575,39 +565,6 @@ let PostContent = ({
         style={[a.pb_xs]}
         additionalCauses={additionalPostAlerts}
       />
-      {richText.text ? (
-        <View style={[a.mb_2xs]}>
-          <RichText
-            enableTags
-            testID="postText"
-            value={richText}
-            numberOfLines={limitLines ? MAX_POST_LINES : undefined}
-            style={[a.flex_1, a.text_md]}
-            authorHandle={postAuthor.handle}
-            shouldProxyLinks={true}
-            suffixOffset={POST_NUMBER_INLINE_OFFSET}
-            suffix={
-              !limitLines && showPostNumber ? (
-                <ThreadItemPostNumber value={postNumbering} />
-              ) : undefined
-            }
-          />
-          {limitLines && (
-            <View style={[a.flex_row, a.align_center, a.gap_xs]}>
-              <ShowMoreTextButton
-                style={[a.text_md]}
-                onPress={onPressShowMore}
-              />
-              <ThreadItemPostNumber inline={false} value={postNumbering} />
-            </View>
-          )}
-        </View>
-      ) : (
-        <ThreadItemPostNumber inline={false} value={postNumbering} />
-      )}
-      {!simplified && record && (
-        <TranslatedPost hideTranslateLink post={post} />
-      )}
       {!performance && postEmbed ? (
         <View
           style={[
@@ -629,6 +586,24 @@ let PostContent = ({
           />
         </View>
       ) : null}
+      {richText.text ? (
+        <PostCaption
+          testID="postText"
+          richText={richText}
+          authorHandle={postAuthor.handle}
+          suffixOffset={POST_NUMBER_INLINE_OFFSET}
+          suffix={
+            showPostNumber ? (
+              <ThreadItemPostNumber value={postNumbering} />
+            ) : undefined
+          }
+        />
+      ) : (
+        <ThreadItemPostNumber inline={false} value={postNumbering} />
+      )}
+      {!simplified && record && (
+        <TranslatedPost hideTranslateLink post={post} />
+      )}
     </ContentHider>
   )
 }

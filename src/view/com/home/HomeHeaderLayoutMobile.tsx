@@ -9,6 +9,8 @@ import {useNavigation} from '@react-navigation/native'
 import {HITSLOP_10} from '#/lib/constants'
 import {PressableScale} from '#/lib/custom-animations/PressableScale'
 import {useHaptics} from '#/lib/haptics'
+import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
+import {useIsRTL} from '#/lib/rtl'
 import {type NavigationProp} from '#/lib/routes/types'
 import {emitSoftReset} from '#/state/events'
 import {useUnreadNotifications} from '#/state/queries/notifications/unread'
@@ -23,11 +25,12 @@ import {
   utils,
   type ViewStyleProp,
 } from '#/alf'
-import {ButtonIcon} from '#/components/Button'
+import {Button, ButtonIcon} from '#/components/Button'
 import {
   Bell_Filled_Corner0_Rounded as BellFilled,
   Bell_Stroke2_Corner0_Rounded as Bell,
 } from '#/components/icons/Bell'
+import {PlusLarge_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
@@ -50,6 +53,8 @@ export function HomeHeaderLayoutMobile({
   const haptics = useHaptics()
   const {navigate} = useNavigation<NavigationProp>()
   const {gtMobile} = useBreakpoints()
+  const isRTL = useIsRTL()
+  const {openComposer} = useOpenComposer()
 
   /*
    * On tablets, stay inside the center column like `NativeCenterBorders`, so
@@ -59,6 +64,84 @@ export function HomeHeaderLayoutMobile({
   const widthStyle = gtMobile
     ? [a.w_full, a.self_center, {maxWidth: Layout.CENTER_COLUMN_WIDTH}]
     : {left: 0, right: 0}
+
+  const notificationSlot = hasSession ? (
+    <Layout.Header.Slot>
+      <Link
+        testID="viewHeaderNotificationsBtn"
+        to={{screen: 'Notifications'}}
+        hitSlop={HITSLOP_10}
+        label={_(msg`Notifications`)}
+        size="small"
+        variant="ghost"
+        color="secondary"
+        shape="square"
+        onPress={() => {
+          ax.metric('nav:click', {
+            item: 'notifications',
+            surface: 'topBar',
+          })
+        }}
+        style={[a.justify_center, a.bg_transparent]}>
+        <View>
+          <ButtonIcon icon={notificationCount ? BellFilled : Bell} size="lg" />
+          {notificationCount ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: t.palette.primary_500,
+              }}
+            />
+          ) : null}
+        </View>
+      </Link>
+    </Layout.Header.Slot>
+  ) : (
+    <Layout.Header.Slot />
+  )
+
+  const composeSlot = hasSession ? (
+    <Layout.Header.Slot>
+      <Button
+        testID="viewHeaderComposeBtn"
+        label={_(msg`Compose new post`)}
+        size="small"
+        variant="ghost"
+        color="secondary"
+        shape="round"
+        onPress={() => {
+          ax.metric('nav:click', {item: 'compose', surface: 'topBar'})
+          openComposer({logContext: 'Fab'})
+        }}
+        style={[a.justify_center, a.bg_transparent]}>
+        <ButtonIcon icon={Plus} size="md" />
+      </Button>
+    </Layout.Header.Slot>
+  ) : (
+    <Layout.Header.Slot />
+  )
+
+  const centerLogo = (
+    <View style={[a.flex_1, a.align_center]}>
+      <PressableScale
+        targetScale={0.9}
+        onPress={() => {
+          if (IS_DEV) {
+            navigate('Debug')
+          } else {
+            haptics.tap()
+            emitSoftReset()
+          }
+        }}>
+        <Logo width={30} />
+      </PressableScale>
+    </View>
+  )
 
   return (
     <>
@@ -81,63 +164,19 @@ export function HomeHeaderLayoutMobile({
         ]}
         onLayout={onLayout}>
         <Layout.Header.Outer noBottomBorder>
-          <Layout.Header.Slot>
-            {hasSession && (
-              <Link
-                testID="viewHeaderNotificationsBtn"
-                to={{screen: 'Notifications'}}
-                hitSlop={HITSLOP_10}
-                label={_(msg`Notifications`)}
-                size="small"
-                variant="ghost"
-                color="secondary"
-                shape="square"
-                onPress={() => {
-                  ax.metric('nav:click', {
-                    item: 'notifications',
-                    surface: 'topBar',
-                  })
-                }}
-                style={[a.justify_center, a.bg_transparent]}>
-                <View>
-                  <ButtonIcon
-                    icon={notificationCount ? BellFilled : Bell}
-                    size="lg"
-                  />
-                  {notificationCount ? (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        right: 0,
-                        width: 8,
-                        height: 8,
-                        borderRadius: 4,
-                        backgroundColor: t.palette.primary_500,
-                      }}
-                    />
-                  ) : null}
-                </View>
-              </Link>
-            )}
-          </Layout.Header.Slot>
-
-          <View style={[a.flex_1, a.align_center]}>
-            <PressableScale
-              targetScale={0.9}
-              onPress={() => {
-                if (IS_DEV) {
-                  navigate('Debug')
-                } else {
-                  haptics.tap()
-                  emitSoftReset()
-                }
-              }}>
-              <Logo width={30} />
-            </PressableScale>
-          </View>
-
-          <Layout.Header.Slot />
+          {isRTL ? (
+            <>
+              {composeSlot}
+              {centerLogo}
+              {notificationSlot}
+            </>
+          ) : (
+            <>
+              {notificationSlot}
+              {centerLogo}
+              {composeSlot}
+            </>
+          )}
         </Layout.Header.Outer>
         {children}
       </Animated.View>
