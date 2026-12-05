@@ -16,10 +16,6 @@ import {
 } from '#/state/cache/post-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {unstableCacheProfileView} from '#/state/queries/profile'
-import {
-  useNoteLayout,
-  usePostWidth,
-} from '#/storage/hooks/ui-preferences'
 import {Link} from '#/view/com/util/Link'
 import {PostMeta} from '#/view/com/util/PostMeta'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
@@ -39,6 +35,11 @@ import {PostControls} from '#/components/PostControls'
 import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
 import {app} from '#/lexicons'
+import {
+  useNoteLayout,
+  usePostWidth,
+  useUiStyle,
+} from '#/storage/hooks/ui-preferences'
 import * as bsky from '#/types/bsky'
 
 export function Post({
@@ -157,6 +158,10 @@ function PostInner({
   const [hover, setHover] = useState(false)
   const [noteLayout] = useNoteLayout()
   const [postWidth] = usePostWidth()
+  const [uiStyle] = useUiStyle()
+  const simplified = uiStyle !== 'complete'
+  const performance = uiStyle === 'performance'
+  const edgeToEdge = noteLayout === 'edge_to_edge'
 
   const meta = (
     <PostMeta
@@ -196,8 +201,8 @@ function PostInner({
           )}
         </View>
       ) : undefined}
-      <TranslatedPost hideTranslateLink post={post} />
-      {post.embed ? (
+      {!simplified && <TranslatedPost hideTranslateLink post={post} />}
+      {!performance && post.embed ? (
         <View
           style={[
             maybeApplyGalleryOffsetStyles('embed', {
@@ -205,7 +210,7 @@ function PostInner({
               modui: moderation.ui('contentList'),
               additionalCauses: [],
             }),
-            noteLayout === 'edge_to_edge' && styles.edgeToEdgeEmbed,
+            edgeToEdge && styles.edgeToEdgeEmbed,
           ]}>
           <Embed
             embed={post.embed}
@@ -241,6 +246,7 @@ function PostInner({
         href={itemHref}
         style={[
           styles.outer,
+          edgeToEdge && styles.outerEdgeToEdge,
           t.atoms.border_contrast_low,
           !hideTopBorder && a.border_t,
           widthStyle,
@@ -270,17 +276,20 @@ function PostInner({
         )}
         {noteLayout === 'author_column' ? (
           <View style={styles.layout}>
-            <View style={styles.layoutAvi}>
-              <PreviewableUserAvatar
-                size={42}
-                profile={post.author}
-                moderation={moderation.ui('avatar')}
-                type={post.author.associated?.labeler ? 'labeler' : 'user'}
-              />
-            </View>
+            {!performance && (
+              <View style={styles.layoutAvi}>
+                <PreviewableUserAvatar
+                  size={42}
+                  profile={post.author}
+                  moderation={moderation.ui('avatar')}
+                  type={post.author.associated?.labeler ? 'labeler' : 'user'}
+                />
+              </View>
+            )}
             <View
               style={[
                 styles.layoutContent,
+                edgeToEdge && styles.edgeToEdgeContent,
                 maybeApplyGalleryOffsetStyles('meta', {
                   post,
                   modui: moderation.ui('contentList'),
@@ -288,7 +297,7 @@ function PostInner({
                 }),
               ]}>
               {meta}
-              {replyAuthorDid !== '' && (
+              {!simplified && replyAuthorDid !== '' && (
                 <PostRepliedTo parentAuthor={replyAuthorDid} />
               )}
               {body}
@@ -296,16 +305,20 @@ function PostInner({
             </View>
           </View>
         ) : (
-          <View style={styles.layoutFull}>
+          <View
+            style={[
+              styles.layoutFull,
+              edgeToEdge && styles.edgeToEdgeContent,
+            ]}>
             <PostMeta
               author={post.author}
               moderation={moderation}
               timestamp={post.indexedAt}
               postHref={itemHref}
-              showAvatar
+              showAvatar={!performance}
               avatarSize={42}
             />
-            {replyAuthorDid !== '' && (
+            {!simplified && replyAuthorDid !== '' && (
               <PostRepliedTo parentAuthor={replyAuthorDid} />
             )}
             {body}
@@ -325,6 +338,15 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     cursor: 'pointer',
   },
+  outerEdgeToEdge: {
+    paddingLeft: 0,
+    paddingRight: 0,
+    paddingTop: 6,
+  },
+  edgeToEdgeContent: {
+    paddingLeft: 12,
+    paddingRight: 12,
+  },
   layout: {
     flexDirection: 'row',
     gap: 10,
@@ -339,8 +361,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   edgeToEdgeEmbed: {
-    marginLeft: -10,
-    marginRight: -15,
+    marginLeft: -12,
+    marginRight: -12,
   },
   postNarrow: {
     width: '100%',

@@ -1,6 +1,6 @@
 import {DevSettings, I18nManager} from 'react-native'
-import {useLingui} from '@lingui/react'
 import * as Updates from 'expo-updates'
+import {useLingui} from '@lingui/react'
 
 import {IS_E2E, IS_WEB} from '#/env'
 
@@ -53,16 +53,18 @@ export function syncLayoutDirection(language: string): void {
     return
   }
   // Let the current frame commit before restarting.
-  setTimeout(async () => {
-    try {
-      if (Updates.isEnabled) {
-        await Updates.reloadAsync()
-      } else {
-        DevSettings.reload()
+  setTimeout(() => {
+    void (async () => {
+      try {
+        if (Updates.isEnabled) {
+          await Updates.reloadAsync()
+        } else {
+          DevSettings.reload()
+        }
+      } catch {
+        // Reload can be unavailable in development; the direction still applies
+        // on the next cold start.
       }
-    } catch {
-      // Reload can be unavailable in development; the direction still applies
-      // on the next cold start.
-    }
+    })()
   }, 0)
 }

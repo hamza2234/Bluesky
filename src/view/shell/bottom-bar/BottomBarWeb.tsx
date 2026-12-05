@@ -43,13 +43,16 @@ import {
   Message_Stroke2_Corner0_Rounded as Message,
   Message_Stroke2_Corner0_Rounded_Filled as MessageFilled,
 } from '#/components/icons/Message'
+import {VideoClip_Stroke2_Corner0_Rounded as ReelsIcon} from '#/components/icons/VideoClip'
 import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
+import {useNavigationLayout} from '#/storage/hooks/ui-preferences'
 import {styles} from './BottomBarStyles'
 
-type NavItemValue = 'home' | 'search' | 'chat' | 'notifications' | 'profile'
+type NavItemValue =
+  'home' | 'search' | 'reels' | 'chat' | 'notifications' | 'profile'
 
 export function BottomBarWeb() {
   const {_} = useLingui()
@@ -60,9 +63,27 @@ export function BottomBarWeb() {
   const closeAllActiveElements = useCloseAllActiveElements()
   const {footerHeight} = useShellLayout()
   const hideBorder = useHideBottomBarBorder()
+  const [navigationLayout] = useNavigationLayout()
   const accountSwitchControl = useDialogControl()
   const {data: profile} = useProfileQuery({did: currentAccount?.did})
   const iconWidth = 26
+
+  const navigationLayoutStyle =
+    navigationLayout === 'windows'
+      ? {
+          bottom: 8,
+          left: 10,
+          right: 10,
+          borderRadius: 26,
+          borderWidth: 1,
+          overflow: 'hidden' as const,
+        }
+      : navigationLayout === 'deck'
+        ? {
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+          }
+        : undefined
 
   const unreadMessageCount = useUnreadMessageCount()
   const notificationCountStr = useUnreadNotifications()
@@ -99,6 +120,7 @@ export function BottomBarWeb() {
           hideBorder
             ? {borderColor: t.atoms.bg.backgroundColor}
             : t.atoms.border_contrast_low,
+          navigationLayoutStyle,
           footerMinimalShellTransform,
         ]}
         onLayout={event => footerHeight.set(event.nativeEvent.layout.height)}>
@@ -131,6 +153,19 @@ export function BottomBarWeb() {
                   />
                 )
               }}
+            </NavItem>
+            <NavItem routeName="Reels" href="/reels" navItem="reels">
+              {({isActive}) => (
+                <ReelsIcon
+                  aria-hidden={true}
+                  width={iconWidth}
+                  style={[
+                    styles.ctrlIcon,
+                    t.atoms.text,
+                    isActive && {color: t.palette.primary_500},
+                  ]}
+                />
+              )}
             </NavItem>
 
             {hasSession && (

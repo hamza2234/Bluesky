@@ -1,9 +1,11 @@
-import {useRef} from 'react'
-import {View} from 'react-native'
+import {useRef, useState} from 'react'
+import {Pressable, View} from 'react-native'
 import {type AnimatedRef} from 'react-native-reanimated'
 import {Image} from 'expo-image'
+import {Trans} from '@lingui/react/macro'
 
-import {atoms as a, tokens} from '#/alf'
+import {atoms as a, tokens, useTheme} from '#/alf'
+import {Image_Stroke2_Corner2_Rounded as ImageIcon} from '#/components/icons/Image'
 import {AutoSizedImage} from '#/components/images/AutoSizedImage'
 import {Gallery} from '#/components/images/Gallery'
 import {ImageLayoutGrid} from '#/components/images/ImageLayoutGrid'
@@ -14,9 +16,11 @@ import {
 import {type Dimensions} from '#/components/Lightbox/types'
 import {ImageContextMenu} from '#/components/Post/Embed/ImageContextMenu'
 import {PostEmbedViewContext} from '#/components/Post/Embed/types'
+import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_ANDROID} from '#/env'
 import {app} from '#/lexicons'
+import {useMediaAllowed, useMediaImages} from '#/storage/hooks/ui-preferences'
 import * as bsky from '#/types/bsky'
 import {type EmbedType} from '#/types/bsky/post'
 import {type CommonProps} from './types'
@@ -31,6 +35,9 @@ export function ImageEmbed({
 }) {
   const ax = useAnalytics()
   const {openLightbox} = useLightboxControls()
+  const [imagesPreference] = useMediaImages()
+  const imagesAllowed = useMediaAllowed(imagesPreference)
+  const [revealed, setRevealed] = useState(false)
   const images: app.bsky.embed.images.ViewImage[] =
     embed.type === 'gallery'
       ? embed.view.items
@@ -65,6 +72,16 @@ export function ImageEmbed({
   // ref + dims that a tap would — keeps the lightbox's return animation intact.
   const singleContainerRef = useRef<AnimatedRef | null>(null)
   const singleDimsRef = useRef<Dimensions | null>(null)
+
+  if (!imagesAllowed && !revealed && images.length > 0) {
+    return (
+      <HiddenImageEmbed
+        count={images.length}
+        style={rest.style}
+        onPress={() => setRevealed(true)}
+      />
+    )
+  }
 
   if (images.length > 0) {
     const items = images.map(img => ({
@@ -192,4 +209,51 @@ export function ImageEmbed({
       </View>
     )
   }
+}
+
+function HiddenImageEmbed({
+  count,
+  onPress,
+  style,
+}: {
+  count: number
+  onPress: () => void
+  style?: CommonProps['style']
+}) {
+  const t = useTheme()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count === 1 ? 'Load image' : `Load ${count} images`}
+      accessibilityHint=""
+      onPress={onPress}
+      style={[
+        a.mt_sm,
+        {minHeight: 120},
+        a.px_lg,
+        a.py_xl,
+        a.rounded_md,
+        a.border,
+        a.align_center,
+        a.justify_center,
+        a.gap_sm,
+        t.atoms.bg_contrast_25,
+        t.atoms.border_contrast_low,
+        style,
+      ]}>
+      <ImageIcon width={28} style={t.atoms.text_contrast_medium} />
+      <Text
+        style={[
+          a.text_sm,
+          a.font_semi_bold,
+          a.text_center,
+          t.atoms.text_contrast_medium,
+        ]}>
+        <Trans>Media hidden by your preferences</Trans>
+      </Text>
+      <Text style={[a.text_xs, a.text_center, t.atoms.text_contrast_low]}>
+        <Trans>Tap to load</Trans>
+      </Text>
+    </Pressable>
+  )
 }

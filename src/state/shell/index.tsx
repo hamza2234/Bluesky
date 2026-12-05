@@ -14,6 +14,7 @@ export {
 export {
   useEnableMinimalShellMode,
   useEnableMinimalShellModeForScreen,
+  useMinimalShellModeSetters,
 } from './minimal-mode'
 export {useOnboardingDispatch, useOnboardingState} from './onboarding'
 export {useTickEveryMinute} from './tick-every-minute'

@@ -18,6 +18,10 @@ import {MediaInsetBorder} from '#/components/MediaInsetBorder'
 import {useReportDialogMetadataContext} from '#/components/moderation/ReportDialog/ReportDialogMetadataContext'
 import {useVideoMuteState} from '#/components/Post/Embed/VideoEmbed/VideoVolumeContext'
 import {type app} from '#/lexicons'
+import {
+  useMediaAllowed,
+  useMediaVideoPlayback,
+} from '#/storage/hooks/ui-preferences'
 import {GifPresentationControls} from '../GifPresentationControls'
 import {TimeIndicator} from './TimeIndicator'
 
@@ -47,6 +51,8 @@ export function VideoEmbedInnerNative({
   const {t: l} = useLingui()
   const videoRef = useRef<BlueskyVideoView>(null)
   const autoplayDisabled = useAutoplayDisabled()
+  const [videoPlaybackPreference] = useMediaVideoPlayback()
+  const videoPlaybackAllowed = useMediaAllowed(videoPlaybackPreference)
   const isWithinMessage = useIsWithinMessage()
   const [muted, setMuted] = useVideoMuteState()
   const reportDialogMetadata = useReportDialogMetadataContext()
@@ -68,7 +74,8 @@ export function VideoEmbedInnerNative({
   }
 
   const isGif = embed.presentation === 'gif'
-  const autoplay = !autoplayDisabled && !isWithinMessage
+  const autoplay =
+    !autoplayDisabled && !isWithinMessage && videoPlaybackAllowed
 
   return (
     <View style={[a.flex_1, a.relative]}>

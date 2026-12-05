@@ -14,10 +14,13 @@ export type VideoFeedSourceContext =
        * under its own query key.
        */
       followingV2?: boolean
+      /** Reels-style presentation with a vertical action rail. */
+      mode?: 'reels'
     }
   | {
       type: 'author'
       did: string
       filter: AuthorFilter
       initialPostUri?: string
+      mode?: 'reels'
     }

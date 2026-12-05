@@ -202,6 +202,7 @@ export type Events = {
     item:
       | 'home'
       | 'search'
+      | 'reels'
       | 'atmosphere'
       | 'chat'
       | 'notifications'

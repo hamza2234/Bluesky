@@ -142,6 +142,7 @@ export type CommonNavigatorParams = {
   }
   StarterPackEdit: {rkey?: string}
   VideoFeed: VideoFeedSourceContext
+  Reels: VideoFeedSourceContext
   Bookmarks: undefined
   FindContactsFlow: undefined
 }
@@ -149,6 +150,7 @@ export type CommonNavigatorParams = {
 export type BottomTabNavigatorParams = {
   HomeTab: NavigatorScreenParams<HomeTabNavigatorParams> | undefined
   SearchTab: NavigatorScreenParams<SearchTabNavigatorParams> | undefined
+  ReelsTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
   NotificationsTab:
     NavigatorScreenParams<NotificationsTabNavigatorParams> | undefined
   MyProfileTab: NavigatorScreenParams<MyProfileTabNavigatorParams> | undefined

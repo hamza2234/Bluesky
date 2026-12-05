@@ -10,6 +10,7 @@ export const router = new Router<AllNavigatableRoutes>({
   Home: ['/', '/download'],
   Search: '/search',
   Atmosphere: '/atmosphere',
+  Reels: '/reels',
   AtmosphereActivityList: '/atmosphere/activity',
   Feeds: '/feeds',
   Notifications: '/notifications',

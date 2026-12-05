@@ -6,6 +6,7 @@ import {Trans} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
 import {FEEDBACK_FORM_URL, HELP_DESK_URL} from '#/lib/constants'
+import {useIsRTL} from '#/lib/rtl'
 import {useSession} from '#/state/session'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
 import {DesktopFeeds} from '#/view/shell/desktop/Feeds'
@@ -46,6 +47,7 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
   const t = useTheme()
   const {_} = useLingui()
   const {hasSession, currentAccount} = useSession()
+  const isRTL = useIsRTL()
   const logoVariant = useLogoVariant()
   const gutters = useGutters(['base', 0, 'base', 'wide'])
   const isSearchScreen = routeName === 'Search'
@@ -74,8 +76,11 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
           left: '50%',
           transform: [
             {
-              translateX: 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
+              translateX: isRTL
+                ? -(300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0))
+                : 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
             },
+            {translateX: isRTL ? '-100%' : 0},
             ...a.scrollbar_offset.transform,
           ],
           /**

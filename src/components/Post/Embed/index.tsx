@@ -37,8 +37,13 @@ import {isStandardSiteEmbed} from '#/components/Post/Embed/StandardSiteEmbed/uti
 import {RichText} from '#/components/RichText'
 import {Embed as StarterPackCard} from '#/components/StarterPack/StarterPackCard'
 import {SubtleHover} from '#/components/SubtleHover'
+import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {app} from '#/lexicons'
+import {
+  useMediaAllowed,
+  useMediaUrlPreview,
+} from '#/storage/hooks/ui-preferences'
 import * as bsky from '#/types/bsky'
 import {
   type Embed as TEmbed,
@@ -102,6 +107,9 @@ function MediaEmbed({
   embed: TEmbed
 }) {
   const ax = useAnalytics()
+  const t = useTheme()
+  const [urlPreviewPreference] = useMediaUrlPreview()
+  const urlPreviewAllowed = useMediaAllowed(urlPreviewPreference)
   switch (embed.type) {
     case 'images':
     case 'gallery': {
@@ -114,6 +122,21 @@ function MediaEmbed({
       )
     }
     case 'link': {
+      if (!urlPreviewAllowed) {
+        const external = embed.view.external
+        return (
+          <Link
+            href={external.uri}
+            title={external.title || external.uri}
+            style={[a.mt_sm, a.flex_row, a.align_center, a.gap_xs, a.py_2xs]}>
+            <Text
+              numberOfLines={1}
+              style={[a.flex_1, a.text_sm, {color: t.palette.primary_500}]}>
+              {external.title || external.uri}
+            </Text>
+          </Link>
+        )
+      }
       if (ax.features.enabled(ax.features.PostAtmosphereEmbedEnable)) {
         const content = getAtmosphereEmbedContent(embed.view.data)
         if (content) {

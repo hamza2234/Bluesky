@@ -20,6 +20,7 @@ import {
 import {useQueryClient} from '@tanstack/react-query'
 
 import {timeout} from '#/lib/async/timeout'
+import {VIDEO_FEED_URI} from '#/lib/constants'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
 import {useColorSchemeStyle} from '#/lib/hooks/useColorSchemeStyle'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
@@ -56,6 +57,7 @@ import {
   type RootNavigatorParams,
   type SearchTabNavigatorParams,
 } from '#/lib/routes/types'
+import {useIsRTL} from '#/lib/rtl'
 import {bskyTitle} from '#/lib/strings/headings'
 import {emitSoftReset} from '#/state/events'
 import {useUnreadNotifications} from '#/state/queries/notifications/unread'
@@ -654,6 +656,20 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         }}
       />
       <Stack.Screen
+        name="Reels"
+        getComponent={() => VideoFeed}
+        initialParams={{
+          type: 'feedgen',
+          uri: VIDEO_FEED_URI,
+          sourceInterstitial: 'none',
+          mode: 'reels',
+        }}
+        options={{
+          title: title(msg`Reels`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
         name="Bookmarks"
         getComponent={() => BookmarksScreen}
         options={{
@@ -699,6 +715,7 @@ function TabsNavigator({
       layout={layout}>
       <Tab.Screen name="HomeTab" getComponent={() => HomeTabNavigator} />
       <Tab.Screen name="SearchTab" getComponent={() => SearchTabNavigator} />
+      <Tab.Screen name="ReelsTab" getComponent={() => ReelsTabNavigator} />
       <Tab.Screen
         name="MessagesTab"
         getComponent={() => MessagesTabNavigator}
@@ -746,6 +763,10 @@ function SecondaryTabNavigator({
 
 function AtmosphereTabNavigator() {
   return <SecondaryTabNavigator initialRouteName="Atmosphere" />
+}
+
+function ReelsTabNavigator() {
+  return <SecondaryTabNavigator initialRouteName="Reels" />
 }
 
 function FeedsTabNavigator() {
@@ -1004,6 +1025,7 @@ function RoutesContainer({
   const emailDialogControl = useEmailDialogControl()
   const closeAllActiveElements = useCloseAllActiveElements()
   const linkingUrl = Linking.useLinkingURL()
+  const isRTL = useIsRTL()
 
   /**
    * Handle navigation to the messages tab, or prepares for account switch.
@@ -1171,6 +1193,7 @@ function RoutesContainer({
   return (
     <NavigationContainer
       ref={navigationRef}
+      direction={isRTL ? 'rtl' : 'ltr'}
       linking={restricted ? undefined : LINKING}
       theme={theme}
       onStateChange={() => {

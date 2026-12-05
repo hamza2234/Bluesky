@@ -28,6 +28,10 @@ import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_WEB} from '#/env'
 import {app} from '#/lexicons'
+import {
+  useMediaAllowed,
+  useMediaTranslationModels,
+} from '#/storage/hooks/ui-preferences'
 import * as bsky from '#/types/bsky'
 
 const X_ICON_OFFSET = 16
@@ -42,6 +46,8 @@ export function TranslatedPost({
   postTextStyle?: StyleProp<TextStyle>
 }) {
   const langPrefs = useLanguagePrefs()
+  const [translationModelsPreference] = useMediaTranslationModels()
+  const translationModelsAllowed = useMediaAllowed(translationModelsPreference)
   const {clearTranslation, translate, translationState} = useTranslate({
     key: post.uri,
   })
@@ -59,9 +65,14 @@ export function TranslatedPost({
     }
   }, [post, record, langPrefs])
   const needsTranslation = useMemo(() => {
-    if (hideTranslateLink) return false
+    if (hideTranslateLink || !translationModelsAllowed) return false
     return !isPostInLanguage(post, [langPrefs.primaryLanguage])
-  }, [hideTranslateLink, post, langPrefs.primaryLanguage])
+  }, [
+    hideTranslateLink,
+    translationModelsAllowed,
+    post,
+    langPrefs.primaryLanguage,
+  ])
 
   switch (translationState.status) {
     case 'loading':

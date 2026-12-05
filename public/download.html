@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0716" />
+    <title>تحميل قصتي — Story</title>
+    <meta name="description" content="حمّل تطبيق قصتي — شبكة اجتماعية عربية حديثة." />
+    <link rel="icon" href="/favicon.ico" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0716;
+        --card: rgba(24, 17, 43, 0.72);
+        --stroke: rgba(255, 255, 255, 0.12);
+        --text: #f7f4ff;
+        --muted: #b8afd6;
+        --brand: #8b5cf6;
+        --brand-2: #ec4899;
+        --brand-3: #22d3ee;
+      }
+      * { box-sizing: border-box; }
+      html, body { min-height: 100%; margin: 0; }
+      body {
+        font-family: "SF Arabic", "Segoe UI", "Noto Kufi Arabic", Tahoma, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(900px 500px at 85% -10%, rgba(236, 72, 153, 0.28), transparent 60%),
+          radial-gradient(800px 600px at 10% 10%, rgba(139, 92, 246, 0.30), transparent 60%),
+          radial-gradient(700px 500px at 50% 110%, rgba(34, 211, 238, 0.16), transparent 60%),
+          var(--bg);
+        display: grid;
+        place-items: center;
+        padding: 32px 18px;
+        overflow-x: hidden;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: -40%;
+        background-image:
+          linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+        background-size: 56px 56px;
+        transform: rotate(-12deg);
+        pointer-events: none;
+        mask-image: radial-gradient(circle at 50% 40%, black, transparent 70%);
+      }
+      .card {
+        position: relative;
+        width: min(980px, 100%);
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 34px;
+        align-items: center;
+        padding: 44px;
+        border-radius: 34px;
+        border: 1px solid var(--stroke);
+        background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
+        box-shadow: 0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.12);
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+        overflow: hidden;
+      }
+      .card::after {
+        content: "";
+        position: absolute;
+        inset: auto -20% -55% -20%;
+        height: 70%;
+        background: radial-gradient(closest-side, rgba(139,92,246,.35), transparent);
+        pointer-events: none;
+      }
+      .visual {
+        display: grid;
+        place-items: center;
+        gap: 20px;
+        position: relative;
+      }
+      .icon-wrap {
+        position: relative;
+        width: min(280px, 64vw);
+        aspect-ratio: 1;
+        border-radius: 30%;
+        padding: 1px;
+        background: linear-gradient(145deg, rgba(255,255,255,.55), rgba(255,255,255,.06));
+        box-shadow: 0 24px 80px rgba(139,92,246,.45);
+      }
+      .icon-wrap img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        border-radius: 30%;
+        object-fit: cover;
+      }
+      .glow {
+        position: absolute;
+        inset: -18%;
+        border-radius: 50%;
+        background: conic-gradient(from 90deg, var(--brand), var(--brand-2), var(--brand-3), var(--brand));
+        filter: blur(46px);
+        opacity: .38;
+        animation: spin 16s linear infinite;
+        z-index: -1;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--stroke);
+        background: rgba(255,255,255,.06);
+        color: var(--muted);
+        font-size: 13px;
+        letter-spacing: .2px;
+      }
+      .badge i {
+        width: 8px; height: 8px; border-radius: 50%;
+        background: #34d399; box-shadow: 0 0 12px #34d399;
+      }
+      .content { position: relative; z-index: 1; }
+      .kicker {
+        color: var(--muted);
+        font-size: 14px;
+        letter-spacing: .3px;
+        margin: 0 0 10px;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(40px, 7vw, 64px);
+        line-height: 1.05;
+        letter-spacing: -1.5px;
+        background: linear-gradient(120deg, #fff 10%, #d9ccff 45%, #ffc9e5 90%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .sub {
+        margin: 16px 0 26px;
+        color: var(--muted);
+        font-size: 17px;
+        line-height: 1.8;
+        max-width: 46ch;
+      }
+      .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 16px 24px;
+        border-radius: 16px;
+        font-size: 16px;
+        font-weight: 700;
+        text-decoration: none;
+        transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+      }
+      .btn-primary {
+        color: #140a2c;
+        background: linear-gradient(135deg, #c4b5fd, #f9a8d4 55%, #a5f3fc);
+        box-shadow: 0 14px 40px rgba(236,72,153,.35);
+      }
+      .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 18px 50px rgba(236,72,153,.45); }
+      .btn-ghost {
+        color: var(--text);
+        border: 1px solid var(--stroke);
+        background: rgba(255,255,255,.05);
+      }
+      .btn-ghost:hover { background: rgba(255,255,255,.1); transform: translateY(-2px); }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        margin-top: 18px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 28px;
+      }
+      .feature {
+        padding: 12px;
+        border-radius: 14px;
+        border: 1px solid var(--stroke);
+        background: rgba(255,255,255,.04);
+        color: #e8e2ff;
+        font-size: 13px;
+        text-align: center;
+      }
+      .note {
+        margin-top: 22px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        border: 1px dashed rgba(255,255,255,.18);
+        color: var(--muted);
+        font-size: 12.5px;
+        line-height: 1.7;
+      }
+      footer {
+        margin-top: 26px;
+        color: rgba(184,175,214,.7);
+        font-size: 12px;
+        text-align: center;
+      }
+      @media (max-width: 760px) {
+        .card { grid-template-columns: 1fr; padding: 28px 22px; gap: 26px; text-align: center; }
+        .sub { margin-inline: auto; }
+        .actions { justify-content: center; }
+        .meta { justify-content: center; }
+        .features { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="visual">
+        <div class="icon-wrap">
+          <div class="glow"></div>
+          <img src="/story-icon.png" alt="أيقونة تطبيق قصتي" />
+        </div>
+        <div class="badge"><i></i> الإصدار 1.140.0 — Android</div>
+      </div>
+
+      <div class="content">
+        <p class="kicker">شبكة اجتماعية عربية</p>
+        <h1>قصتي</h1>
+        <p class="sub">
+          مساحتك الخاصة للتعبير والمشاركة. تجربة عربية بالكامل، من اليمين إلى اليسار،
+          بتصميم حديث وسريع.
+        </p>
+
+        <div class="actions">
+          <a class="btn btn-primary" href="/Story.apk" download>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            تحميل التطبيق
+          </a>
+          <a class="btn btn-ghost" href="/">فتح النسخة الإلكترونية</a>
+        </div>
+
+        <div class="meta">
+          <span>APK موقّع</span>
+          <span>يعمل على Android 8+</span>
+          <span>واجهة عربية RTL</span>
+        </div>
+
+        <div class="features">
+          <div class="feature">اكتشف</div>
+          <div class="feature">خلاصات</div>
+          <div class="feature">ريلز</div>
+        </div>
+
+        <div class="note">
+          عند التثبيت، اسمح بتثبيت التطبيقات من هذا المصدر إذا طلب Android ذلك.
+        </div>
+        <footer>© 2026 قصتي — Story</footer>
+      </div>
+    </main>
+  </body>
+</html>

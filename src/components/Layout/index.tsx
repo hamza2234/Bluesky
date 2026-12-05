@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 
+import {useIsRTL} from '#/lib/rtl'
 import {useEnableMinimalShellModeForScreen} from '#/state/shell'
 import {useShellLayout} from '#/state/shell/shell-layout'
 import {useIsWithinSplitView} from '#/screens/Messages/components/splitView/context'
@@ -195,6 +196,7 @@ export const Center = memo(function LayoutCenter({
   const {isWithinOffsetView} = useContext(ScrollbarOffsetContext)
   const {gtMobile} = useBreakpoints()
   const {centerColumnOffset} = useLayoutBreakpoints()
+  const isRTL = useIsRTL()
   const {isWithinDialog} = useDialogContext()
   const {isWithinSplitView} = useIsWithinSplitView()
   const ctx = useMemo(() => ({isWithinOffsetView: true}), [])
@@ -214,7 +216,9 @@ export const Center = memo(function LayoutCenter({
                   centerColumnOffset &&
                   !ignoreTabletLayoutOffset &&
                   !isWithinDialog
-                    ? CENTER_COLUMN_OFFSET
+                    ? isRTL
+                      ? -CENTER_COLUMN_OFFSET
+                      : CENTER_COLUMN_OFFSET
                     : 0,
               },
               {translateX: web(SCROLLBAR_OFFSET) ?? 0},
@@ -237,6 +241,7 @@ const WebCenterBorders = memo(function LayoutWebCenterBorders() {
   const t = useTheme()
   const {gtMobile} = useBreakpoints()
   const {centerColumnOffset} = useLayoutBreakpoints()
+  const isRTL = useIsRTL()
   return gtMobile ? (
     <View
       style={[
@@ -250,7 +255,13 @@ const WebCenterBorders = memo(function LayoutWebCenterBorders() {
           left: '50%',
           transform: [
             {translateX: '-50%'},
-            {translateX: centerColumnOffset ? CENTER_COLUMN_OFFSET : 0},
+            {
+              translateX: centerColumnOffset
+                ? isRTL
+                  ? -CENTER_COLUMN_OFFSET
+                  : CENTER_COLUMN_OFFSET
+                : 0,
+            },
             ...a.scrollbar_offset.transform,
           ],
         }),

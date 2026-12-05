@@ -1,4 +1,6 @@
-import {device, type Device, useStorage} from '#/storage'
+import * as Network from 'expo-network'
+
+import {type Device, device, useStorage} from '#/storage'
 
 export type AccentColor = NonNullable<Device['accentColor']>
 export type NoteLayout = NonNullable<Device['noteLayout']>
@@ -66,4 +68,19 @@ export function useImmersiveScrolling() {
 export function useNavigationLayout() {
   const [value, setValue] = useStorage(device, ['navigationLayout'])
   return [value ?? 'stack', setValue] as const
+}
+
+/**
+ * Resolves a media preference against the current connection. Web reports
+ * `UNKNOWN` for the connection type, so it is treated as allowed.
+ */
+export function useMediaAllowed(preference: MediaPreference) {
+  const network = Network.useNetworkState()
+  if (preference === 'always') return true
+  if (preference === 'never') return false
+  return (
+    network.type === Network.NetworkStateType.WIFI ||
+    network.type === Network.NetworkStateType.ETHERNET ||
+    network.type === Network.NetworkStateType.UNKNOWN
+  )
 }

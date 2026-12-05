@@ -26,6 +26,7 @@ import {
 } from '#/state/queries/post-feed'
 import {truncateAndInvalidate} from '#/state/queries/util'
 import {useSession} from '#/state/session'
+import {useMinimalShellModeSetters} from '#/state/shell'
 import {PostFeed} from '#/view/com/posts/PostFeed'
 import {FAB} from '#/view/com/util/fab/FAB'
 import {type ListMethods} from '#/view/com/util/List'
@@ -42,6 +43,7 @@ import {
   isFollowingV2HomeDotEnabled,
 } from '#/features/followingV2/eligibility'
 import {app} from '#/lexicons'
+import {useImmersiveScrolling} from '#/storage/hooks/ui-preferences'
 
 const POLL_FREQ = 60e3 // 60sec
 
@@ -73,6 +75,8 @@ export function FeedPage({
   const queryClient = useQueryClient()
   const {openComposer} = useOpenComposer()
   const [isScrolledDown, setIsScrolledDown] = useState(false)
+  const [immersiveScrolling] = useImmersiveScrolling()
+  const minimalShell = useMinimalShellModeSetters()
   const headerOffset = useHeaderOffset()
   const feedFeedback = useFeedFeedback(feedInfo, hasSession, 'feed')
   const scrollElRef = useRef<ListMethods>(null)
@@ -93,6 +97,18 @@ export function FeedPage({
       setHomeBadge(hasNew)
     }
   }, [isPageFocused, hasNew, setHomeBadge])
+
+  useEffect(() => {
+    if (!immersiveScrolling) return
+    if (isScrolledDown) {
+      minimalShell.add()
+    } else {
+      minimalShell.subtract()
+    }
+    return () => {
+      if (isScrolledDown) minimalShell.subtract()
+    }
+  }, [immersiveScrolling, isScrolledDown, minimalShell])
 
   const scrollToTop = useCallback(() => {
     scrollElRef.current?.scrollToOffset({

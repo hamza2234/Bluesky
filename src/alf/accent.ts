@@ -5,7 +5,7 @@ import {
 } from '@bsky.app/alf'
 
 import {darken, lighten} from '#/alf/util/colorGeneration'
-import {device, type Device} from '#/storage'
+import {type Device,device} from '#/storage'
 
 export type AccentColor = Device['accentColor']
 

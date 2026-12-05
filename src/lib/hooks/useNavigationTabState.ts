@@ -7,6 +7,7 @@ export function useNavigationTabState() {
     const res = {
       isAtHome: getTabState(state, 'Home') !== TabState.Outside,
       isAtSearch: getTabState(state, 'Search') !== TabState.Outside,
+      isAtReels: getTabState(state, 'Reels') !== TabState.Outside,
       isAtAtmosphere: getTabState(state, 'Atmosphere') !== TabState.Outside,
       isAtFeeds: getTabState(state, 'Feeds') !== TabState.Outside,
       isAtLists: getTabState(state, 'Lists') !== TabState.Outside,
@@ -21,6 +22,7 @@ export function useNavigationTabState() {
     if (
       !res.isAtHome &&
       !res.isAtSearch &&
+      !res.isAtReels &&
       !res.isAtAtmosphere &&
       !res.isAtFeeds &&
       !res.isAtLists &&

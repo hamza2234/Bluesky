@@ -14,6 +14,7 @@ import {useNavigation, useNavigationState} from '@react-navigation/native'
 import {UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
+import {useIsRTL} from '#/lib/rtl'
 import {
   getCurrentRoute,
   getTabState,
@@ -97,6 +98,7 @@ import {
   UserCircle_Filled_Corner0_Rounded as UserCircleFilledIcon,
   UserCircle_Stroke2_Corner0_Rounded as UserCircleIcon,
 } from '#/components/icons/UserCircle'
+import {VideoClip_Stroke2_Corner0_Rounded as ReelsIcon} from '#/components/icons/VideoClip'
 import {
   CENTER_COLUMN_OFFSET,
   CENTER_COLUMN_WIDTH,
@@ -121,6 +123,7 @@ const NAV_ITEM_TO_TAB: Partial<
 > = {
   home: 'Home',
   search: 'Search',
+  reels: 'Reels',
   chat: 'Messages',
   notifications: 'Notifications',
   profile: 'MyProfile',
@@ -677,6 +680,7 @@ export function DesktopLeftNav({
   const {i18n, t: l} = useLingui()
   const ax = useAnalytics()
   const {gtMobile} = useBreakpoints()
+  const isRTL = useIsRTL()
 
   const aa = useAgeAssurance()
   // splitview uses the minimal variant of the leftnav. unfortunately there's no easy
@@ -747,6 +751,14 @@ export function DesktopLeftNav({
               inactive: MagnifyingGlassIcon,
               active: MagnifyingGlassFilledIcon,
             }}
+          />
+          <NavItem
+            label={l`Reels`}
+            href="/reels"
+            navItem="reels"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            icons={{inactive: ReelsIcon, active: ReelsIcon}}
           />
           <NavItem
             label={l`Notifications`}
@@ -852,16 +864,20 @@ export function DesktopLeftNav({
         {
           transform: [
             {
-              translateX:
-                -(CENTER_COLUMN_WIDTH / 2) +
-                (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0) +
-                (!IS_NATIVE &&
-                isMessagesRelatedScreen &&
-                !leftNavMinimalBreakpoint
-                  ? LEFT_NAV_MINIMAL_WIDTH - LEFT_NAV_STANDARD_WIDTH
-                  : 0),
+              translateX: (() => {
+                const offset = centerColumnOffset ? CENTER_COLUMN_OFFSET : 0
+                const messagesAdjust =
+                  !IS_NATIVE &&
+                  isMessagesRelatedScreen &&
+                  !leftNavMinimalBreakpoint
+                    ? LEFT_NAV_MINIMAL_WIDTH - LEFT_NAV_STANDARD_WIDTH
+                    : 0
+                return isRTL
+                  ? CENTER_COLUMN_WIDTH / 2 - offset - messagesAdjust
+                  : -(CENTER_COLUMN_WIDTH / 2) + offset + messagesAdjust
+              })(),
             },
-            {translateX: '-100%'},
+            {translateX: isRTL ? 0 : '-100%'},
             ...a.scrollbar_offset.transform,
           ],
         },

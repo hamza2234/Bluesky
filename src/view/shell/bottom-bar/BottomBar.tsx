@@ -1,5 +1,5 @@
 import {type JSX, useCallback} from 'react'
-import {type GestureResponderEvent, View} from 'react-native'
+import {type GestureResponderEvent, StyleSheet, View} from 'react-native'
 import Animated from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {plural} from '@lingui/core/macro'
@@ -52,6 +52,7 @@ import {
   Message_Stroke2_Corner0_Rounded as Message,
   Message_Stroke2_Corner0_Rounded_Filled as MessageFilled,
 } from '#/components/icons/Message'
+import {VideoClip_Stroke2_Corner0_Rounded as ReelsIcon} from '#/components/icons/VideoClip'
 import * as Menu from '#/components/Menu'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
@@ -60,6 +61,7 @@ import {useAnalytics} from '#/analytics'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {useDemoMode} from '#/storage/hooks/demo-mode'
+import {useNavigationLayout} from '#/storage/hooks/ui-preferences'
 import {styles} from './BottomBarStyles'
 
 export function BottomBar({navigation}: BottomTabBarProps) {
@@ -69,8 +71,14 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const ax = useAnalytics()
   const safeAreaInsets = useSafeAreaInsets()
   const {footerHeight} = useShellLayout()
-  const {isAtHome, isAtSearch, isAtNotifications, isAtMyProfile, isAtMessages} =
-    useNavigationTabState()
+  const {
+    isAtHome,
+    isAtSearch,
+    isAtReels,
+    isAtNotifications,
+    isAtMyProfile,
+    isAtMessages,
+  } = useNavigationTabState()
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
   const hasHomeBadge = useHomeBadge()
@@ -84,7 +92,28 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const messagesMenuControl = Menu.useMenuControl()
   const haptics = useHaptics()
   const hideBorder = useHideBottomBarBorder()
+  const [navigationLayout] = useNavigationLayout()
   const iconWidth = 28
+
+  const navigationLayoutStyle =
+    navigationLayout === 'windows'
+      ? {
+          bottom: 8,
+          left: 10,
+          right: 10,
+          borderRadius: 26,
+          borderWidth: StyleSheet.hairlineWidth,
+          overflow: 'hidden' as const,
+        }
+      : navigationLayout === 'deck'
+        ? {
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+            borderTopWidth: StyleSheet.hairlineWidth,
+          }
+        : navigationLayout === 'tabs'
+          ? {paddingLeft: 0, paddingRight: 0}
+          : undefined
 
   const showSignIn = useCallback(() => {
     closeAllActiveElements()
@@ -134,6 +163,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   )
   const onPressHome = useCallback(() => onPressTab('Home'), [onPressTab])
   const onPressSearch = useCallback(() => onPressTab('Search'), [onPressTab])
+  const onPressReels = useCallback(() => onPressTab('Reels'), [onPressTab])
   const onPressNotifications = useCallback(
     () => onPressTab('Notifications'),
     [onPressTab],
@@ -172,6 +202,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             ? {borderColor: t.atoms.bg.backgroundColor}
             : t.atoms.border_contrast_low,
           {paddingBottom: clamp(safeAreaInsets.bottom, 15, 60)},
+          navigationLayoutStyle,
           footerMinimalShellTransform,
         ]}
         onLayout={e => {
@@ -218,6 +249,23 @@ export function BottomBar({navigation}: BottomTabBarProps) {
               onPress={onPressSearch}
               accessibilityRole="search"
               accessibilityLabel={l`Search`}
+              accessibilityHint=""
+            />
+            <Btn
+              testID="bottomBarReelsBtn"
+              icon={
+                <ReelsIcon
+                  width={iconWidth}
+                  style={[
+                    styles.ctrlIcon,
+                    t.atoms.text,
+                    isAtReels && {color: t.palette.primary_500},
+                  ]}
+                />
+              }
+              onPress={onPressReels}
+              accessibilityRole="tab"
+              accessibilityLabel={l`Reels`}
               accessibilityHint=""
             />
             <Btn

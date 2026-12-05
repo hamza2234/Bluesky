@@ -23,6 +23,7 @@ import {listenSoftReset} from '#/state/events'
 import {useSetHomeBadge} from '#/state/home-badge'
 import {type FeedSourceInfo} from '#/state/queries/feed'
 import {useSession} from '#/state/session'
+import {useMinimalShellModeSetters} from '#/state/shell'
 import {FAB} from '#/view/com/util/fab/FAB'
 import {type ListMethods} from '#/view/com/util/List'
 import {LoadLatestBtn} from '#/view/com/util/load-latest/LoadLatestBtn'
@@ -38,6 +39,7 @@ import {
   isFollowingV2HomeDotEnabled,
 } from '#/features/followingV2/eligibility'
 import {app} from '#/lexicons'
+import {useImmersiveScrolling} from '#/storage/hooks/ui-preferences'
 import {PostFeed, type PostFeedRef} from './PostFeed'
 import {type FeedDescriptor, type FeedParams} from './queries/postFeed'
 
@@ -71,6 +73,8 @@ export function FeedPage({
   const isScreenFocused = useIsFocused()
   const {openComposer} = useOpenComposer()
   const [isScrolledDown, setIsScrolledDown] = useState(false)
+  const [immersiveScrolling] = useImmersiveScrolling()
+  const minimalShell = useMinimalShellModeSetters()
   const headerOffset = useHeaderOffset()
   const feedFeedback = useFeedFeedback(feedInfo, hasSession, 'feed')
   const scrollElRef = useRef<ListMethods>(null)
@@ -92,6 +96,18 @@ export function FeedPage({
       setHomeBadge(hasNew)
     }
   }, [isPageFocused, hasNew, setHomeBadge])
+
+  useEffect(() => {
+    if (!immersiveScrolling) return
+    if (isScrolledDown) {
+      minimalShell.add()
+    } else {
+      minimalShell.subtract()
+    }
+    return () => {
+      if (isScrolledDown) minimalShell.subtract()
+    }
+  }, [immersiveScrolling, isScrolledDown, minimalShell])
 
   const scrollToTop = useCallback(() => {
     scrollElRef.current?.scrollToOffset({

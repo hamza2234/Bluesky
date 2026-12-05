@@ -6,6 +6,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Button, type ButtonProps} from '#/components/Button'
 import {type Props as SVGIconProps} from '#/components/icons/common'
 import {Text, type TextProps} from '#/components/Typography'
+import {useUiStyle} from '#/storage/hooks/ui-preferences'
 
 export const DEFAULT_HITSLOP = {top: 5, bottom: 10, left: 10, right: 10}
 
@@ -125,6 +126,9 @@ export function PostControlButtonIcon({
 
 export function PostControlButtonText({style, ...props}: TextProps) {
   const {big, active, color} = useContext(PostControlContext)
+  const [uiStyle] = useUiStyle()
+
+  if (uiStyle === 'simplified') return null
 
   return (
     <Text

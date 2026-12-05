@@ -4,28 +4,14 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
-import {ACCENT_COLORS, type AccentColor} from '#/alf/accent'
-import {atoms as a, useAlf, useTheme} from '#/alf'
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {useAutoplayDisabled, useSetAutoplayDisabled} from '#/state/preferences'
+import {useSetThemePrefs, useThemePrefs} from '#/state/shell'
 import {AppearanceToggleButtonGroup} from '#/screens/Settings/AppearanceSettings'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
-import {
-  type MediaPreference,
-  useAccentColor,
-  useChatLayout,
-  useImmersiveScrolling,
-  useMediaImages,
-  useMediaProfilePictures,
-  useMediaTranslationModels,
-  useMediaUrlPreview,
-  useMediaVideoPlayback,
-  useNavigationLayout,
-  useNoteLayout,
-  usePostWidth,
-  useUiStyle,
-} from '#/storage/hooks/ui-preferences'
+import {atoms as a, useAlf, useTheme} from '#/alf'
+import {ACCENT_COLORS, type AccentColor} from '#/alf/accent'
 import * as Toggle from '#/components/forms/Toggle'
 import {Bubbles_Stroke2_Corner2_Rounded as BubblesIcon} from '#/components/icons/Bubbles'
 import {ChainLink_Stroke2_Corner0_Rounded as LinkIcon} from '#/components/icons/ChainLink'
@@ -41,7 +27,21 @@ import {VideoClip_Stroke2_Corner0_Rounded as VideoIcon} from '#/components/icons
 import {Window_Stroke2_Corner2_Rounded as WindowIcon} from '#/components/icons/Window'
 import * as Layout from '#/components/Layout'
 import {Text} from '#/components/Typography'
-import {useSetThemePrefs, useThemePrefs} from '#/state/shell'
+import {
+  type MediaPreference,
+  useAccentColor,
+  useChatLayout,
+  useImmersiveScrolling,
+  useMediaImages,
+  useMediaProfilePictures,
+  useMediaTranslationModels,
+  useMediaUrlPreview,
+  useMediaVideoPlayback,
+  useNavigationLayout,
+  useNoteLayout,
+  usePostWidth,
+  useUiStyle,
+} from '#/storage/hooks/ui-preferences'
 
 type Props = NativeStackScreenProps<
   CommonNavigatorParams,
@@ -56,15 +56,6 @@ const ACCENT_ORDER: AccentColor[] = [
   'red',
   'pink',
 ]
-
-const ACCENT_LABELS = {
-  purple: msg`Purple`,
-  blue: msg`Blue`,
-  green: msg`Green`,
-  orange: msg`Orange`,
-  red: msg`Red`,
-  pink: msg`Pink`,
-} as const
 
 export function UiPreferencesSettingsScreen({}: Props) {
   const {_} = useLingui()
@@ -84,8 +75,7 @@ export function UiPreferencesSettingsScreen({}: Props) {
   const [videoPlayback, setVideoPlayback] = useMediaVideoPlayback()
   const [urlPreview, setUrlPreview] = useMediaUrlPreview()
   const [profilePictures, setProfilePictures] = useMediaProfilePictures()
-  const [translationModels, setTranslationModels] =
-    useMediaTranslationModels()
+  const [translationModels, setTranslationModels] = useMediaTranslationModels()
   const [immersiveScrolling, setImmersiveScrolling] = useImmersiveScrolling()
 
   const autoplayDisabled = useAutoplayDisabled()
@@ -119,9 +109,9 @@ export function UiPreferencesSettingsScreen({}: Props) {
       </Layout.Header.Outer>
       <Layout.Content>
         <SettingsList.Container>
-          <SectionHeader>
+          <SectionHeaderText>
             <Trans>Appearance</Trans>
-          </SectionHeader>
+          </SectionHeaderText>
           <AppearanceToggleButtonGroup
             title={_(msg`Theme`)}
             description={_(msg`Choose the app's color scheme.`)}
@@ -165,12 +155,14 @@ export function UiPreferencesSettingsScreen({}: Props) {
             onChange={fonts.setFontScale}
           />
 
-          <SectionHeader>
+          <SectionHeaderText>
             <Trans>Media</Trans>
-          </SectionHeader>
+          </SectionHeaderText>
           <AppearanceToggleButtonGroup
             title={_(msg`Auto-load images and GIFs`)}
-            description={_(msg`Choose when images and GIFs load automatically.`)}
+            description={_(
+              msg`Choose when images and GIFs load automatically.`,
+            )}
             icon={ImageIcon}
             items={mediaItems}
             value={images}
@@ -222,9 +214,9 @@ export function UiPreferencesSettingsScreen({}: Props) {
             onChange={setTranslationModels}
           />
 
-          <SectionHeader>
+          <SectionHeaderText>
             <Trans>General</Trans>
-          </SectionHeader>
+          </SectionHeaderText>
           <SettingsList.LinkItem
             to="/settings/language"
             label={_(msg`Language`)}>
@@ -327,7 +319,7 @@ export function UiPreferencesSettingsScreen({}: Props) {
   )
 }
 
-function SectionHeader({children}: {children: React.ReactNode}) {
+function SectionHeaderText({children}: {children: React.ReactNode}) {
   const t = useTheme()
   return (
     <Text
@@ -354,6 +346,14 @@ function AccentColorGroup({
 }) {
   const t = useTheme()
   const {_} = useLingui()
+  const accentLabels: Record<AccentColor, string> = {
+    purple: _(msg`Purple`),
+    blue: _(msg`Blue`),
+    green: _(msg`Green`),
+    orange: _(msg`Orange`),
+    red: _(msg`Red`),
+    pink: _(msg`Pink`),
+  }
   return (
     <SettingsList.Group contentContainerStyle={[a.gap_sm]} iconInset={false}>
       <SettingsList.ItemIcon icon={ColorPaletteIcon} />
@@ -367,7 +367,8 @@ function AccentColorGroup({
             <Pressable
               key={accent}
               accessibilityRole="button"
-              accessibilityLabel={_(ACCENT_LABELS[accent])}
+              accessibilityLabel={accentLabels[accent]}
+              accessibilityHint=""
               accessibilityState={{selected}}
               onPress={() => onChange(accent)}
               style={[
@@ -377,7 +378,9 @@ function AccentColorGroup({
                   borderRadius: 18,
                   backgroundColor: ACCENT_COLORS[accent],
                   borderWidth: 3,
-                  borderColor: selected ? t.palette.contrast_900 : 'transparent',
+                  borderColor: selected
+                    ? t.palette.contrast_900
+                    : 'transparent',
                   alignItems: 'center',
                   justifyContent: 'center',
                 },

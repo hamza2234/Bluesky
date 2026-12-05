@@ -58,6 +58,10 @@ import {IS_ANDROID, IS_NATIVE, IS_WEB, IS_WEB_TOUCH_DEVICE} from '#/env'
 import {useActorStatus} from '#/features/liveNow'
 import {LiveIndicator} from '#/features/liveNow/components/LiveIndicator'
 import {LiveStatusDialog} from '#/features/liveNow/components/LiveStatusDialog'
+import {
+  useMediaAllowed,
+  useMediaProfilePictures,
+} from '#/storage/hooks/ui-preferences'
 import type * as bsky from '#/types/bsky'
 
 export type UserAvatarType = 'user' | 'algo' | 'list' | 'labeler'
@@ -231,6 +235,8 @@ let UserAvatar = ({
   extraAviStyle,
 }: UserAvatarProps): React.ReactNode => {
   const t = useTheme()
+  const [profilePictures] = useMediaProfilePictures()
+  const showProfilePictures = useMediaAllowed(profilePictures)
   const finalShape = overrideShape ?? (type === 'user' ? 'circle' : 'square')
 
   const aviStyle = useMemo(() => {
@@ -307,7 +313,8 @@ let UserAvatar = ({
     ]
   }, [size, style])
 
-  return avatar &&
+  return showProfilePictures &&
+    avatar &&
     !(moderation?.blur && IS_ANDROID /* android crashes with blur */) ? (
     <View style={containerStyle}>
       {usePlainRNImage ? (
