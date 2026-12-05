@@ -1508,7 +1508,7 @@ msgstr "About the Atmosphere"
 msgid "Abusive or discriminatory behavior"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:359
+#: src/screens/Settings/UiPreferencesSettings.tsx:361
 msgid "Accent color"
 msgstr "Accent color"
 
@@ -1960,7 +1960,7 @@ msgstr ""
 msgid "Additional details (limit 300 characters)"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:154
+#: src/screens/Settings/UiPreferencesSettings.tsx:156
 msgid "Adjust the size of text throughout the app."
 msgstr "Adjust the size of text throughout the app."
 
@@ -2143,7 +2143,7 @@ msgstr ""
 msgid "Already have a code?"
 msgstr ""
 
-#: src/components/WelcomeModal.tsx:191
+#: src/components/WelcomeModal.tsx:193
 msgid "Already have an account?"
 msgstr ""
 
@@ -2186,7 +2186,7 @@ msgstr ""
 msgid "Alt text will be truncated. {MAX_ALT_TEXT, plural, other {Limit: {0} characters.}}"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:94
+#: src/screens/Settings/UiPreferencesSettings.tsx:96
 msgid "Always"
 msgstr "Always"
 
@@ -2524,7 +2524,7 @@ msgstr "Appeal under review"
 #: src/screens/Settings/AppearanceSettings.tsx:71
 #: src/screens/Settings/Settings.tsx:247
 #: src/screens/Settings/Settings.tsx:250
-#: src/screens/Settings/UiPreferencesSettings.tsx:121
+#: src/screens/Settings/UiPreferencesSettings.tsx:123
 msgid "Appearance"
 msgstr ""
 
@@ -2708,11 +2708,11 @@ msgstr ""
 msgid "Author"
 msgstr "Author"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:251
+#: src/screens/Settings/UiPreferencesSettings.tsx:253
 msgid "Author column"
 msgstr "Author column"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:170
+#: src/screens/Settings/UiPreferencesSettings.tsx:172
 msgid "Auto-load images and GIFs"
 msgstr "Auto-load images and GIFs"
 
@@ -2736,8 +2736,8 @@ msgstr "Automation label"
 msgid "Automation Label"
 msgstr "Automation Label"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:187
-#: src/screens/Settings/UiPreferencesSettings.tsx:193
+#: src/screens/Settings/UiPreferencesSettings.tsx:189
+#: src/screens/Settings/UiPreferencesSettings.tsx:195
 msgid "Autoplay videos"
 msgstr "Autoplay videos"
 
@@ -3060,7 +3060,7 @@ msgstr "Blogging"
 msgid "bloomscrolling booksky"
 msgstr "bloomscrolling booksky"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:61
+#: src/screens/Settings/UiPreferencesSettings.tsx:62
 msgid "Blue"
 msgstr "Blue"
 
@@ -3133,7 +3133,7 @@ msgstr ""
 msgid "Browse topic {displayName}"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:275
+#: src/screens/Settings/UiPreferencesSettings.tsx:277
 msgid "Bubbles"
 msgstr "Bubbles"
 
@@ -3520,7 +3520,7 @@ msgstr "Chat ended"
 msgid "Chat invite link no longer available"
 msgstr "Chat invite link no longer available"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:271
+#: src/screens/Settings/UiPreferencesSettings.tsx:273
 msgid "Chat layout"
 msgstr "Chat layout"
 
@@ -3668,23 +3668,23 @@ msgstr ""
 msgid "Choose for me"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:272
+#: src/screens/Settings/UiPreferencesSettings.tsx:274
 msgid "Choose how conversations are displayed."
 msgstr "Choose how conversations are displayed."
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:236
+#: src/screens/Settings/UiPreferencesSettings.tsx:238
 msgid "Choose how much of the interface is shown."
 msgstr "Choose how much of the interface is shown."
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:248
+#: src/screens/Settings/UiPreferencesSettings.tsx:250
 msgid "Choose how posts are arranged in feeds."
 msgstr "Choose how posts are arranged in feeds."
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:297
+#: src/screens/Settings/UiPreferencesSettings.tsx:299
 msgid "Choose how screens are arranged."
 msgstr "Choose how screens are arranged."
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:260
+#: src/screens/Settings/UiPreferencesSettings.tsx:262
 msgid "Choose how wide posts appear on screen."
 msgstr "Choose how wide posts appear on screen."
 
@@ -3701,11 +3701,11 @@ msgstr ""
 msgid "Choose post languages"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:125
+#: src/screens/Settings/UiPreferencesSettings.tsx:127
 msgid "Choose the app's color scheme."
 msgstr "Choose the app's color scheme."
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:140
+#: src/screens/Settings/UiPreferencesSettings.tsx:142
 msgid "Choose the typeface used across the app."
 msgstr "Choose the typeface used across the app."
 
@@ -3713,19 +3713,19 @@ msgstr "Choose the typeface used across the app."
 msgid "Choose this color as your avatar"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:171
+#: src/screens/Settings/UiPreferencesSettings.tsx:173
 msgid "Choose when images and GIFs load automatically."
 msgstr "Choose when images and GIFs load automatically."
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:208
+#: src/screens/Settings/UiPreferencesSettings.tsx:210
 msgid "Choose when profile pictures are shown."
 msgstr "Choose when profile pictures are shown."
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:216
+#: src/screens/Settings/UiPreferencesSettings.tsx:218
 msgid "Choose when translation models are downloaded."
 msgstr "Choose when translation models are downloaded."
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:179
+#: src/screens/Settings/UiPreferencesSettings.tsx:181
 msgid "Choose when videos are allowed to play."
 msgstr "Choose when videos are allowed to play."
 
@@ -3980,7 +3980,7 @@ msgstr "Close the incoming requests banner"
 msgid "Close this dialog"
 msgstr ""
 
-#: src/components/WelcomeModal.tsx:216
+#: src/components/WelcomeModal.tsx:218
 msgid "Close welcome modal"
 msgstr ""
 
@@ -4032,11 +4032,11 @@ msgstr "Communication sent"
 msgid "Community Guidelines"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:276
+#: src/screens/Settings/UiPreferencesSettings.tsx:278
 msgid "Compact"
 msgstr "Compact"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:239
+#: src/screens/Settings/UiPreferencesSettings.tsx:241
 msgid "Complete"
 msgstr "Complete"
 
@@ -4666,8 +4666,8 @@ msgstr ""
 msgid "Create a Starter Pack for me"
 msgstr "Create a Starter Pack for me"
 
-#: src/components/WelcomeModal.tsx:157
-#: src/components/WelcomeModal.tsx:165
+#: src/components/WelcomeModal.tsx:159
+#: src/components/WelcomeModal.tsx:167
 #: src/screens/Messages/JoinRequest.tsx:314
 #: src/screens/Signup/index.tsx:139
 #: src/view/com/auth/NativeSplashScreen.tsx:156
@@ -4825,7 +4825,7 @@ msgstr ""
 #: src/components/dialogs/Embed.tsx:167
 #: src/screens/Settings/AppearanceSettings.tsx:91
 #: src/screens/Settings/AppearanceSettings.tsx:112
-#: src/screens/Settings/UiPreferencesSettings.tsx:130
+#: src/screens/Settings/UiPreferencesSettings.tsx:132
 msgid "Dark"
 msgstr ""
 
@@ -4864,7 +4864,7 @@ msgstr ""
 msgid "Debug Moderation"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:301
+#: src/screens/Settings/UiPreferencesSettings.tsx:303
 msgid "Deck"
 msgstr "Deck"
 
@@ -5428,7 +5428,7 @@ msgstr "Earlier"
 msgid "Eating disorders"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:253
+#: src/screens/Settings/UiPreferencesSettings.tsx:255
 msgid "Edge to edge"
 msgstr "Edge to edge"
 
@@ -5985,8 +5985,8 @@ msgstr ""
 msgid "Explore"
 msgstr ""
 
-#: src/components/WelcomeModal.tsx:170
-#: src/components/WelcomeModal.tsx:179
+#: src/components/WelcomeModal.tsx:172
+#: src/components/WelcomeModal.tsx:181
 msgid "Explore the app"
 msgstr ""
 
@@ -6853,12 +6853,12 @@ msgstr ""
 msgid "Font"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:139
+#: src/screens/Settings/UiPreferencesSettings.tsx:141
 msgid "Font family"
 msgstr "Font family"
 
 #: src/screens/Settings/AppearanceSettings.tsx:154
-#: src/screens/Settings/UiPreferencesSettings.tsx:153
+#: src/screens/Settings/UiPreferencesSettings.tsx:155
 msgid "Font size"
 msgstr ""
 
@@ -6952,7 +6952,7 @@ msgstr "From these people"
 msgid "From: <0>{0}</0>"
 msgstr "From: <0>{0}</0>"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:252
+#: src/screens/Settings/UiPreferencesSettings.tsx:254
 msgid "Full width"
 msgstr "Full width"
 
@@ -6987,7 +6987,7 @@ msgstr "Gallery: {0}"
 msgid "Games"
 msgstr "Games"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:224
+#: src/screens/Settings/UiPreferencesSettings.tsx:226
 msgid "General"
 msgstr "General"
 
@@ -7289,7 +7289,7 @@ msgstr ""
 msgid "Graphic violent content"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:62
+#: src/screens/Settings/UiPreferencesSettings.tsx:63
 msgid "Green"
 msgstr "Green"
 
@@ -7680,7 +7680,7 @@ msgstr ""
 msgid "How we use your number:"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:160
+#: src/screens/Settings/UiPreferencesSettings.tsx:162
 msgid "Huge"
 msgstr "Huge"
 
@@ -7845,8 +7845,8 @@ msgstr ""
 msgid "Images cannot be saved unless permission is granted to access your photo library."
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:284
-#: src/screens/Settings/UiPreferencesSettings.tsx:290
+#: src/screens/Settings/UiPreferencesSettings.tsx:286
+#: src/screens/Settings/UiPreferencesSettings.tsx:292
 msgid "Immersive scrolling"
 msgstr "Immersive scrolling"
 
@@ -8300,8 +8300,8 @@ msgid "Landscape frame"
 msgstr "Landscape frame"
 
 #: src/screens/Search/components/AdvancedSearchDialog/index.tsx:357
-#: src/screens/Settings/UiPreferencesSettings.tsx:228
-#: src/screens/Settings/UiPreferencesSettings.tsx:231
+#: src/screens/Settings/UiPreferencesSettings.tsx:230
+#: src/screens/Settings/UiPreferencesSettings.tsx:233
 msgid "Language"
 msgstr "Language"
 
@@ -8315,7 +8315,7 @@ msgstr ""
 msgid "Languages"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:159
+#: src/screens/Settings/UiPreferencesSettings.tsx:161
 msgid "Large"
 msgstr "Large"
 
@@ -8504,7 +8504,7 @@ msgstr ""
 #: src/components/dialogs/Embed.tsx:160
 #: src/components/dialogs/Embed.tsx:162
 #: src/screens/Settings/AppearanceSettings.tsx:87
-#: src/screens/Settings/UiPreferencesSettings.tsx:129
+#: src/screens/Settings/UiPreferencesSettings.tsx:131
 msgid "Light"
 msgstr ""
 
@@ -9081,7 +9081,7 @@ msgid "Me"
 msgstr "Me"
 
 #: src/screens/Search/components/AdvancedSearchDialog/index.tsx:375
-#: src/screens/Settings/UiPreferencesSettings.tsx:167
+#: src/screens/Settings/UiPreferencesSettings.tsx:169
 #: src/view/screens/Profile.tsx:271
 msgid "Media"
 msgstr ""
@@ -9330,7 +9330,7 @@ msgid "Moderator has chosen to set a general warning on the content."
 msgstr ""
 
 #: src/screens/Settings/AppearanceSettings.tsx:145
-#: src/screens/Settings/UiPreferencesSettings.tsx:146
+#: src/screens/Settings/UiPreferencesSettings.tsx:148
 msgid "Monospace"
 msgstr "Monospace"
 
@@ -9529,7 +9529,7 @@ msgstr "My Starter Pack"
 msgid "Name"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:263
+#: src/screens/Settings/UiPreferencesSettings.tsx:265
 msgid "Narrow"
 msgstr "Narrow"
 
@@ -9558,7 +9558,7 @@ msgstr ""
 msgid "Navigates to your profile"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:296
+#: src/screens/Settings/UiPreferencesSettings.tsx:298
 msgid "Navigation layout"
 msgstr "Navigation layout"
 
@@ -9567,7 +9567,7 @@ msgstr "Navigation layout"
 msgid "Need to report a copyright violation, legal request, or regulatory compliance issue?"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:102
+#: src/screens/Settings/UiPreferencesSettings.tsx:104
 msgid "Never"
 msgstr "Never"
 
@@ -10125,7 +10125,7 @@ msgstr "None"
 msgid "None of these words"
 msgstr "None of these words"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:158
+#: src/screens/Settings/UiPreferencesSettings.tsx:160
 msgid "Normal"
 msgstr "Normal"
 
@@ -10526,7 +10526,7 @@ msgstr "Open group chat settings"
 msgid "Open in Google Translate"
 msgstr "Open in Google Translate"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:277
+#: src/screens/Settings/UiPreferencesSettings.tsx:279
 msgid "Open layout"
 msgstr "Open layout"
 
@@ -10820,7 +10820,7 @@ msgstr ""
 msgid "Or, sign in to one of your other accounts."
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:63
+#: src/screens/Settings/UiPreferencesSettings.tsx:64
 msgid "Orange"
 msgstr "Orange"
 
@@ -11025,7 +11025,7 @@ msgstr ""
 msgid "People you mention"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:241
+#: src/screens/Settings/UiPreferencesSettings.tsx:243
 msgid "Performance"
 msgstr "Performance"
 
@@ -11101,7 +11101,7 @@ msgstr ""
 msgid "Pin to your profile"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:65
+#: src/screens/Settings/UiPreferencesSettings.tsx:66
 msgid "Pink"
 msgstr "Pink"
 
@@ -11477,7 +11477,7 @@ msgstr "Post it to Story or share anywhere."
 msgid "Post language selection"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:247
+#: src/screens/Settings/UiPreferencesSettings.tsx:249
 msgid "Post layout"
 msgstr "Post layout"
 
@@ -11519,7 +11519,7 @@ msgstr ""
 msgid "Post view counts"
 msgstr "Post view counts"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:259
+#: src/screens/Settings/UiPreferencesSettings.tsx:261
 msgid "Post width"
 msgstr "Post width"
 
@@ -11569,7 +11569,7 @@ msgstr ""
 msgid "Potentially misleading link warning"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:318
+#: src/screens/Settings/UiPreferencesSettings.tsx:320
 msgid "Preferences are saved on this device and apply immediately."
 msgstr "Preferences are saved on this device and apply immediately."
 
@@ -11699,7 +11699,7 @@ msgstr "Profile link copied"
 msgid "Profile not found"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:207
+#: src/screens/Settings/UiPreferencesSettings.tsx:209
 msgid "Profile pictures"
 msgstr "Profile pictures"
 
@@ -11765,7 +11765,7 @@ msgstr ""
 msgid "Publish reply"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:60
+#: src/screens/Settings/UiPreferencesSettings.tsx:61
 msgid "Purple"
 msgstr "Purple"
 
@@ -11935,11 +11935,11 @@ msgstr "Read the Story Privacy Policy"
 msgid "Read the Story Terms of Service"
 msgstr "Read the Story Terms of Service"
 
-#: src/components/WelcomeModal.tsx:148
+#: src/components/WelcomeModal.tsx:150
 msgid "Real conversations."
 msgstr ""
 
-#: src/components/WelcomeModal.tsx:146
+#: src/components/WelcomeModal.tsx:148
 msgid "Real people."
 msgstr ""
 
@@ -12011,7 +12011,7 @@ msgstr "Recommended publications"
 msgid "Reconnect"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:64
+#: src/screens/Settings/UiPreferencesSettings.tsx:65
 msgid "Red"
 msgstr "Red"
 
@@ -13572,7 +13572,7 @@ msgid "Sent to our phone number verification provider Plivo"
 msgstr ""
 
 #: src/screens/Settings/AppearanceSettings.tsx:141
-#: src/screens/Settings/UiPreferencesSettings.tsx:145
+#: src/screens/Settings/UiPreferencesSettings.tsx:147
 msgid "Serif"
 msgstr "Serif"
 
@@ -13873,7 +13873,7 @@ msgstr "Short links can’t be added. Use the full link instead."
 msgid "Show"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:200
+#: src/screens/Settings/UiPreferencesSettings.tsx:202
 msgid "Show a preview card for links in posts."
 msgstr "Show a preview card for links in posts."
 
@@ -14049,8 +14049,8 @@ msgstr ""
 
 #: src/components/dialogs/Signin.tsx:98
 #: src/components/dialogs/Signin.tsx:100
-#: src/components/WelcomeModal.tsx:197
-#: src/components/WelcomeModal.tsx:208
+#: src/components/WelcomeModal.tsx:199
+#: src/components/WelcomeModal.tsx:210
 #: src/screens/Hashtag.tsx:233
 #: src/screens/Login/index.tsx:143
 #: src/screens/Login/index.tsx:165
@@ -14149,7 +14149,7 @@ msgstr ""
 msgid "Signed in as @{0}"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:240
+#: src/screens/Settings/UiPreferencesSettings.tsx:242
 msgid "Simplified"
 msgstr "Simplified"
 
@@ -14198,7 +14198,7 @@ msgid "slide"
 msgstr "slide"
 
 #: src/components/Gallery/Storybook.tsx:329
-#: src/screens/Settings/UiPreferencesSettings.tsx:157
+#: src/screens/Settings/UiPreferencesSettings.tsx:159
 msgid "Small"
 msgstr "Small"
 
@@ -14227,7 +14227,7 @@ msgstr ""
 msgid "Social"
 msgstr "Social"
 
-#: src/components/WelcomeModal.tsx:150
+#: src/components/WelcomeModal.tsx:152
 msgid "Social media you control."
 msgstr ""
 
@@ -14407,11 +14407,11 @@ msgstr "Spot posts your friends and follows have liked."
 msgid "Square frame"
 msgstr "Square frame"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:300
+#: src/screens/Settings/UiPreferencesSettings.tsx:302
 msgid "Stack"
 msgstr "Stack"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:264
+#: src/screens/Settings/UiPreferencesSettings.tsx:266
 msgid "Standard"
 msgstr "Standard"
 
@@ -14860,8 +14860,8 @@ msgstr ""
 #: src/components/dialogs/Embed.tsx:157
 #: src/screens/Settings/AppearanceSettings.tsx:83
 #: src/screens/Settings/AppearanceSettings.tsx:133
-#: src/screens/Settings/UiPreferencesSettings.tsx:128
-#: src/screens/Settings/UiPreferencesSettings.tsx:143
+#: src/screens/Settings/UiPreferencesSettings.tsx:130
+#: src/screens/Settings/UiPreferencesSettings.tsx:145
 msgid "System"
 msgstr ""
 
@@ -14872,7 +14872,7 @@ msgstr ""
 msgid "System log"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:302
+#: src/screens/Settings/UiPreferencesSettings.tsx:304
 msgid "Tabs"
 msgstr "Tabs"
 
@@ -15303,8 +15303,8 @@ msgid "The video could not be uploaded to your hosting provider. Please try agai
 msgstr "The video could not be uploaded to your hosting provider. Please try again."
 
 #: src/screens/Settings/AppearanceSettings.tsx:137
-#: src/screens/Settings/UiPreferencesSettings.tsx:124
-#: src/screens/Settings/UiPreferencesSettings.tsx:144
+#: src/screens/Settings/UiPreferencesSettings.tsx:126
+#: src/screens/Settings/UiPreferencesSettings.tsx:146
 msgid "Theme"
 msgstr ""
 
@@ -16056,7 +16056,7 @@ msgstr "Translating"
 msgid "Translating…"
 msgstr "Translating…"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:215
+#: src/screens/Settings/UiPreferencesSettings.tsx:217
 msgid "Translation models"
 msgstr "Translation models"
 
@@ -16167,11 +16167,12 @@ msgstr ""
 #: src/Navigation.tsx:479
 #: src/screens/Settings/Settings.tsx:255
 #: src/screens/Settings/Settings.tsx:258
-#: src/screens/Settings/UiPreferencesSettings.tsx:113
+#: src/screens/Settings/UiPreferencesSettings.tsx:71
+#: src/screens/Settings/UiPreferencesSettings.tsx:115
 msgid "UI Preferences"
 msgstr "UI Preferences"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:235
+#: src/screens/Settings/UiPreferencesSettings.tsx:237
 msgid "UI style"
 msgstr "UI style"
 
@@ -16636,7 +16637,7 @@ msgstr ""
 msgid "Uploading video..."
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:199
+#: src/screens/Settings/UiPreferencesSettings.tsx:201
 msgid "URL previews"
 msgstr "URL previews"
 
@@ -16934,7 +16935,7 @@ msgstr ""
 msgid "Video not found."
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:178
+#: src/screens/Settings/UiPreferencesSettings.tsx:180
 msgid "Video playback"
 msgstr "Video playback"
 
@@ -17722,12 +17723,12 @@ msgstr "Why should this Starter Pack be reviewed?"
 msgid "Why should this user be reviewed?"
 msgstr ""
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:98
+#: src/screens/Settings/UiPreferencesSettings.tsx:100
 msgid "Wi-Fi only"
 msgstr "Wi-Fi only"
 
 #: src/components/Gallery/Storybook.tsx:345
-#: src/screens/Settings/UiPreferencesSettings.tsx:265
+#: src/screens/Settings/UiPreferencesSettings.tsx:267
 msgid "Wide"
 msgstr "Wide"
 
@@ -17739,7 +17740,7 @@ msgstr "Wide / narrow"
 msgid "Wide card"
 msgstr "Wide card"
 
-#: src/screens/Settings/UiPreferencesSettings.tsx:303
+#: src/screens/Settings/UiPreferencesSettings.tsx:305
 msgid "Windows"
 msgstr "Windows"
 
