@@ -257,6 +257,7 @@ export function UiPreferencesSettingsScreen({}: Props) {
               {label: _(msg`Narrow`), name: 'narrow'},
               {label: _(msg`Standard`), name: 'standard'},
               {label: _(msg`Wide`), name: 'wide'},
+              {label: _(msg`Full`), name: 'full'},
             ]}
             value={postWidth}
             onChange={setPostWidth}

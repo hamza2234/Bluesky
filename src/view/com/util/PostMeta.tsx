@@ -34,6 +34,8 @@ interface PostMetaOpts {
   avatarSize?: number
   onOpenAuthor?: () => void
   style?: StyleProp<ViewStyle>
+  /** Optional action rendered at the end of the metadata row, e.g. post options. */
+  action?: React.ReactNode
 }
 
 let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
@@ -169,6 +171,9 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
           )}
         </TimeElapsed>
       </View>
+      {opts.action ? (
+        <View style={[a.z_20, {marginStart: 'auto'}]}>{opts.action}</View>
+      ) : null}
     </View>
   )
 }

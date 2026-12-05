@@ -45,6 +45,7 @@ import {Embed, PostEmbedViewContext} from '#/components/Post/Embed'
 import {ShowMoreTextButton} from '#/components/Post/ShowMoreTextButton'
 import {TranslatedPost} from '#/components/Post/Translated'
 import {PostControls, PostControlsSkeleton} from '#/components/PostControls'
+import {PostMenuButton} from '#/components/PostControls/PostMenu'
 import {RichText} from '#/components/RichText'
 import * as Skele from '#/components/Skeleton'
 import {SubtleHover} from '#/components/SubtleHover'
@@ -260,6 +261,19 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
 
   const {isActive: live} = useActorStatus(post.author)
 
+  const menu = (
+    <PostMenuButton
+      testID="postDropdownBtn"
+      post={postShadow}
+      record={record}
+      richText={richText}
+      timestamp={post.indexedAt}
+      logContext="PostThreadItem"
+      threadgateRecord={threadgateRecord}
+      forceGoogleTranslate={false}
+    />
+  )
+
   return (
     <SubtleHoverWrapper>
       <ThreadItemPostOuterWrapper item={item} overrides={overrides}>
@@ -307,6 +321,7 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
                 moderation={moderation}
                 timestamp={post.indexedAt}
                 postHref={postHref}
+                action={menu}
                 style={[
                   a.pb_xs,
                   maybeApplyGalleryOffsetStyles('meta', {

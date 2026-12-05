@@ -589,7 +589,7 @@ export function Header({
         </>
       ) : (
         <>
-          <Layout.Header.MenuButton />
+          <Layout.Header.Slot />
           <Layout.Header.Content align="left">
             <Layout.Header.TitleText>
               <Trans>Chats</Trans>

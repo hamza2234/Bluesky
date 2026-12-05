@@ -13,7 +13,6 @@ import {makeProfileLink} from '#/lib/routes/links'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {useHomeBadge} from '#/state/home-badge'
 import {useUnreadMessageCount} from '#/state/queries/messages/list-conversations'
-import {useUnreadNotifications} from '#/state/queries/notifications/unread'
 import {useProfileQuery} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
@@ -27,10 +26,6 @@ import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import {SwitchAccountDialog} from '#/components/dialogs/SwitchAccount'
-import {
-  Bell_Filled_Corner0_Rounded as BellFilled,
-  Bell_Stroke2_Corner0_Rounded as Bell,
-} from '#/components/icons/Bell'
 import {
   HomeOpen_Filled_Corner0_Rounded as HomeFilled,
   HomeOpen_Stoke2_Corner0_Rounded as Home,
@@ -51,8 +46,7 @@ import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useNavigationLayout} from '#/storage/hooks/ui-preferences'
 import {styles} from './BottomBarStyles'
 
-type NavItemValue =
-  'home' | 'search' | 'reels' | 'chat' | 'notifications' | 'profile'
+type NavItemValue = 'home' | 'search' | 'reels' | 'chat' | 'profile'
 
 export function BottomBarWeb() {
   const {_} = useLingui()
@@ -86,7 +80,6 @@ export function BottomBarWeb() {
         : undefined
 
   const unreadMessageCount = useUnreadMessageCount()
-  const notificationCountStr = useUnreadNotifications()
   const hasHomeBadge = useHomeBadge()
   const ax = useAnalytics()
   const aa = useAgeAssurance()
@@ -193,22 +186,6 @@ export function BottomBarWeb() {
                           t.atoms.text,
                           styles.messagesIcon,
                         ]}
-                      />
-                    )
-                  }}
-                </NavItem>
-                <NavItem
-                  routeName="Notifications"
-                  href="/notifications"
-                  navItem="notifications"
-                  notificationCount={notificationCountStr}>
-                  {({isActive}) => {
-                    const Icon = isActive ? BellFilled : Bell
-                    return (
-                      <Icon
-                        aria-hidden={true}
-                        width={iconWidth}
-                        style={[styles.ctrlIcon, t.atoms.text, styles.bellIcon]}
                       />
                     )
                   }}

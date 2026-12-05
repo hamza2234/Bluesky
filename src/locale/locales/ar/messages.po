@@ -880,7 +880,7 @@ msgstr ""
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:127
 msgid "{name} and {others, plural, one {# other} other {# others}} followed you"
-msgstr ""
+msgstr "{name} و{others, plural, one {# آخر} other {# آخرين}} بدأوا متابعتك"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/aggregate.tsx:486
 msgid "{name} and {others, plural, one {# other} other {# others}} liked your custom feed"
@@ -904,7 +904,7 @@ msgstr ""
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:126
 msgid "{name} and {secondName} followed you"
-msgstr "{name} و {secondName} تابعوك"
+msgstr "{name} و{secondName} بدأوا متابعتك"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/aggregate.tsx:484
 msgid "{name} and {secondName} liked your custom feed"
@@ -928,11 +928,11 @@ msgstr "{name} و {secondName} أعادوا نشر مشاركتك"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:196
 msgid "{name} followed you back"
-msgstr "{name} تابعتك مرة أخرى"
+msgstr "{name} من متابعيك مجددًا"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:195
 msgid "{name} followed you back via starter pack {starterPackName}"
-msgstr "{name} تابعتك مرة أخرى عبر حزمة البداية {starterPackName}"
+msgstr "{name} من متابعيك مجددًا عبر حزمة البداية {starterPackName}"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/aggregate.tsx:352
 msgid "{name} liked {count} of your {count, plural, one {post} other {posts}}"
@@ -981,7 +981,7 @@ msgstr "{name} أعاد نشر مشاركتك"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:233
 msgid "{name} verified you"
-msgstr "{name} تم التحقق منك"
+msgstr "{name} من موثّقيك"
 
 #. When the last message in a group chat came from someone other than you.
 #: src/components/dms/getMessageInfo.ts:84
@@ -1136,7 +1136,7 @@ msgstr "+{computedTotal}"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:152
 msgid "<0/> and <1/> followed you"
-msgstr "<0/> و <1/> تابعوك"
+msgstr "<0/> و<1/> بدأوا متابعتك"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/aggregate.tsx:499
 msgid "<0/> and <1/> liked your custom feed"
@@ -1160,7 +1160,7 @@ msgstr "<0/> و <1/> أعادوا نشر مشاركتك"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:157
 msgid "<0/> and <1>{others, plural, one {# other} other {# others}}</1> followed you"
-msgstr ""
+msgstr "<0/> و<1>{others, plural, one {# آخر} other {# آخرين}}</1> بدأوا متابعتك"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/aggregate.tsx:504
 msgid "<0/> and <1>{others, plural, one {# other} other {# others}}</1> liked your custom feed"
@@ -1184,11 +1184,11 @@ msgstr ""
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:79
 msgid "<0/> followed you"
-msgstr "<0/> تابعتك"
+msgstr "<0/> من متابعيك الآن"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:204
 msgid "<0/> followed you back! 🎉"
-msgstr "<0/> تابعتك مرة أخرى! 🎉"
+msgstr "<0/> من متابعيك مجددًا! 🎉"
 
 #: src/screens/Notifications/components/NotificationItem/kinds/aggregate.tsx:358
 msgid "<0/> liked {count} of your {count, plural, one {post} other {posts}}"
@@ -1236,7 +1236,7 @@ msgstr "<0/> قمت بالتسجيل في حزمة البداية الخاصة �
 
 #: src/screens/Notifications/components/NotificationItem/kinds/profile.tsx:240
 msgid "<0/> verified you"
-msgstr "<0/> تم التحقق منك"
+msgstr "<0/> من موثّقيك"
 
 #. placeholder {0}: getName(items[0])
 #. placeholder {1}: getName(items[1])
@@ -6726,7 +6726,7 @@ msgstr ""
 #: src/screens/Notifications/components/NotificationItem/kinds/follower.tsx:51
 msgctxt "Notifications section header"
 msgid "Followed you"
-msgstr "تابعتك"
+msgstr "متابعون جدد"
 
 #: src/components/intents/GroupChatJoinDialog.tsx:360
 msgid "Followers can join"
@@ -18435,3 +18435,243 @@ msgstr "ريلز"
 
 msgid "Original audio"
 msgstr "الصوت الأصلي"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Accent color"
+msgstr "لون التمييز"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Adjust the size of text throughout the app."
+msgstr "اضبط حجم النص في التطبيق."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Always"
+msgstr "دائمًا"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Author column"
+msgstr "عمود المؤلف"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Auto-load images and GIFs"
+msgstr "تحميل الصور وGIF تلقائيًا"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Autoplay videos"
+msgstr "تشغيل الفيديو تلقائيًا"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Blue"
+msgstr "أزرق"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Bubbles"
+msgstr "فقاعات"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Chat layout"
+msgstr "تخطيط المحادثات"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose how conversations are displayed."
+msgstr "اختر كيفية عرض المحادثات."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose how much of the interface is shown."
+msgstr "اختر مقدار الواجهة الذي يظهر."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose how posts are arranged in feeds."
+msgstr "اختر كيفية ترتيب المنشورات في التغذيات."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose how screens are arranged."
+msgstr "اختر كيفية ترتيب الشاشات."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose how wide posts appear on screen."
+msgstr "اختر عرض المنشورات على الشاشة."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose the app's color scheme."
+msgstr "اختر نظام ألوان التطبيق."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose the typeface used across the app."
+msgstr "اختر الخط المستخدم في التطبيق."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose when images and GIFs load automatically."
+msgstr "اختر متى تُحمّل الصور وGIF تلقائيًا."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose when profile pictures are shown."
+msgstr "اختر متى تظهر صور الملف الشخصي."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose when translation models are downloaded."
+msgstr "اختر متى تُنزّل نماذج الترجمة."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Choose when videos are allowed to play."
+msgstr "اختر متى يُسمح بتشغيل الفيديو."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Compact"
+msgstr "مضغوط"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Complete"
+msgstr "كامل"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Deck"
+msgstr "مكدّس"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Edge to edge"
+msgstr "من الحافة إلى الحافة"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Font family"
+msgstr "عائلة الخط"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Full"
+msgstr "كامل"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Full width"
+msgstr "عرض كامل"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "General"
+msgstr "عام"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Green"
+msgstr "أخضر"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Huge"
+msgstr "ضخم"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Immersive scrolling"
+msgstr "تمرير غامر"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Large"
+msgstr "كبير"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Monospace"
+msgstr "أحادي المسافة"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Narrow"
+msgstr "ضيق"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Navigation layout"
+msgstr "تخطيط التنقل"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Never"
+msgstr "أبدًا"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Normal"
+msgstr "عادي"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Open layout"
+msgstr "تخطيط مفتوح"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Orange"
+msgstr "برتقالي"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Performance"
+msgstr "أداء"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Pink"
+msgstr "وردي"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Post layout"
+msgstr "تخطيط المنشور"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Post width"
+msgstr "عرض المنشور"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Preferences are saved on this device and apply immediately."
+msgstr "تُحفظ التفضيلات على هذا الجهاز وتُطبّق فورًا."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Profile pictures"
+msgstr "صور الملف الشخصي"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Purple"
+msgstr "بنفسجي"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Red"
+msgstr "أحمر"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Serif"
+msgstr "خط مذيّل"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Show a preview card for links in posts."
+msgstr "إظهار بطاقة معاينة للروابط في المنشورات."
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Simplified"
+msgstr "مبسّط"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Stack"
+msgstr "متراكم"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Standard"
+msgstr "قياسي"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Tabs"
+msgstr "تبويبات"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Translation models"
+msgstr "نماذج الترجمة"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "UI Preferences"
+msgstr "تفضيلات الواجهة"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "UI style"
+msgstr "نمط الواجهة"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "URL previews"
+msgstr "معاينات الروابط"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Video playback"
+msgstr "تشغيل الفيديو"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Wi-Fi only"
+msgstr "Wi-Fi فقط"
+
+#: src/screens/Settings/UiPreferencesSettings.tsx
+msgid "Windows"
+msgstr "نوافذ"

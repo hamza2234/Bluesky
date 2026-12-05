@@ -17,7 +17,7 @@ export function useAccentColor() {
 
 export function useNoteLayout() {
   const [value, setValue] = useStorage(device, ['noteLayout'])
-  return [value ?? 'author_column', setValue] as const
+  return [value ?? 'full_width', setValue] as const
 }
 
 export function useChatLayout() {
@@ -27,7 +27,7 @@ export function useChatLayout() {
 
 export function usePostWidth() {
   const [value, setValue] = useStorage(device, ['postWidth'])
-  return [value ?? 'standard', setValue] as const
+  return [value ?? 'wide', setValue] as const
 }
 
 export function useUiStyle() {

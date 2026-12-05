@@ -25,7 +25,7 @@ export type Device = {
   /** How DM messages are drawn. */
   chatLayout: 'bubbles' | 'compact' | 'open'
   /** Maximum width of a feed post. */
-  postWidth: 'narrow' | 'standard' | 'wide'
+  postWidth: 'narrow' | 'standard' | 'wide' | 'full'
   /** Overall density of the interface. */
   uiStyle: 'complete' | 'simplified' | 'performance'
   /** When images and GIFs may load. */

@@ -172,6 +172,7 @@ export function BackButton({onPress, style, ...props}: Partial<ButtonProps>) {
 export function MenuButton() {
   const {_} = useLingui()
   const ax = useAnalytics()
+  const isRTL = useIsRTL()
   const setDrawerOpen = useSetDrawerOpen()
   const {gtMobile} = useBreakpoints()
 
@@ -192,7 +193,9 @@ export function MenuButton() {
         onPress={onPress}
         hitSlop={HEADER_BUTTON_HITSLOP}
         style={[
-          {marginLeft: -BUTTON_VISUAL_ALIGNMENT_OFFSET},
+          isRTL
+            ? {marginRight: -BUTTON_VISUAL_ALIGNMENT_OFFSET}
+            : {marginLeft: -BUTTON_VISUAL_ALIGNMENT_OFFSET},
           a.bg_transparent,
         ]}>
         <ButtonIcon icon={Menu} size="lg" />

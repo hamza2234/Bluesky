@@ -564,7 +564,7 @@ export function SearchScreenShell({
               style={{marginBottom: tokens.space.xs * -1}}>
               <Layout.Header.Outer noBottomBorder>
                 {navButton === 'menu' ? (
-                  <Layout.Header.MenuButton />
+                  <Layout.Header.Slot />
                 ) : (
                   <Layout.Header.BackButton />
                 )}

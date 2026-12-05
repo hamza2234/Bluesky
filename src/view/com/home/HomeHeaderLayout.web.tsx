@@ -4,6 +4,8 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
 import {HITSLOP_10} from '#/lib/constants'
+import {useIsRTL} from '#/lib/rtl'
+import {useUnreadNotifications} from '#/state/queries/notifications/unread'
 import {useSession} from '#/state/session'
 import {useShellHeaderLayout} from '#/state/shell/shell-layout'
 import {HomeHeaderLayoutMobile} from '#/view/com/home/HomeHeaderLayoutMobile'
@@ -11,7 +13,10 @@ import {Logo} from '#/view/icons/Logo'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
 import {atoms as a, useBreakpoints, useGutters, useTheme} from '#/alf'
 import {ButtonIcon} from '#/components/Button'
-import {Hashtag_Stroke2_Corner0_Rounded as FeedsIcon} from '#/components/icons/Hashtag'
+import {
+  Bell_Filled_Corner0_Rounded as BellFilled,
+  Bell_Stroke2_Corner0_Rounded as Bell,
+} from '#/components/icons/Bell'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
@@ -38,6 +43,8 @@ function HomeHeaderLayoutDesktopAndTablet({
   const t = useTheme()
   const {onLayout} = useShellHeaderLayout()
   const {hasSession} = useSession()
+  const notificationCount = useUnreadNotifications()
+  const isRTL = useIsRTL()
   const {_} = useLingui()
   const ax = useAnalytics()
   const logoVariant = useLogoVariant()
@@ -49,24 +56,52 @@ function HomeHeaderLayoutDesktopAndTablet({
         <Layout.Center>
           <View
             style={[a.flex_row, a.align_center, gutters, a.pt_md, t.atoms.bg]}>
-            <View style={{width: 34}} />
-            <View style={[a.flex_1, a.align_center, a.justify_center]}>
-              <Logo width={logoVariant === 'kawaii' ? 60 : 28} />
+            <View
+              style={[
+                a.flex_1,
+                a.flex_row,
+                a.align_center,
+                {flexDirection: isRTL ? 'row-reverse' : 'row'},
+              ]}>
+              <Link
+                to="/notifications"
+                hitSlop={HITSLOP_10}
+                label={_(msg`Notifications`)}
+                size="small"
+                variant="ghost"
+                color="secondary"
+                shape="square"
+                onPress={() => {
+                  ax.metric('nav:click', {
+                    item: 'notifications',
+                    surface: 'topBar',
+                  })
+                }}
+                style={[a.justify_center]}>
+                <View>
+                  <ButtonIcon
+                    icon={notificationCount ? BellFilled : Bell}
+                    size="lg"
+                  />
+                  {notificationCount ? (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: t.palette.primary_500,
+                      }}
+                    />
+                  ) : null}
+                </View>
+              </Link>
+              <View style={[a.flex_1, a.align_center, a.justify_center]}>
+                <Logo width={logoVariant === 'kawaii' ? 60 : 28} />
+              </View>
             </View>
-            <Link
-              to="/feeds"
-              hitSlop={HITSLOP_10}
-              label={_(msg`View your feeds and explore more`)}
-              size="small"
-              variant="ghost"
-              color="secondary"
-              shape="square"
-              onPress={() => {
-                ax.metric('nav:click', {item: 'feeds', surface: 'topBar'})
-              }}
-              style={[a.justify_center]}>
-              <ButtonIcon icon={FeedsIcon} size="lg" />
-            </Link>
           </View>
         </Layout.Center>
       )}

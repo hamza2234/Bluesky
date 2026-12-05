@@ -1,5 +1,6 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
+  I18nManager,
   LayoutAnimation,
   type ListRenderItem,
   Pressable,
@@ -94,6 +95,10 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Divider} from '#/components/Divider'
 import {ArrowLeft_Stroke2_Corner0_Rounded as ArrowLeftIcon} from '#/components/icons/Arrow'
 import {ArrowShareRight_Stroke2_Corner2_Rounded as ShareIcon} from '#/components/icons/ArrowShareRight'
+import {
+  Bookmark_Filled_Corner0_Rounded as BookmarkFilledIcon,
+  Bookmark_Stroke2_Corner0_Rounded as BookmarkIcon,
+} from '#/components/icons/Bookmark'
 import {Bubble_Stroke2_Corner2_Rounded as BubbleIcon} from '#/components/icons/Bubble'
 import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {EyeSlash_Stroke2_Corner0_Rounded as Eye} from '#/components/icons/EyeSlash'
@@ -114,6 +119,7 @@ import {ListFooter} from '#/components/Lists'
 import * as Hider from '#/components/moderation/Hider'
 import * as ReportDialogMetadataContext from '#/components/moderation/ReportDialog/ReportDialogMetadataContext'
 import {PostControls} from '#/components/PostControls'
+import {usePostBookmark} from '#/components/PostControls/BookmarkButton'
 import {PostControlButton} from '#/components/PostControls/PostControlButton'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
 import {RichText} from '#/components/RichText'
@@ -951,6 +957,14 @@ function ModerationOverlay({
   )
 }
 
+const reelsButtonStyle = {
+  padding: 8,
+  backgroundColor: 'transparent',
+}
+const reelsButtonHoverStyle = {
+  backgroundColor: 'rgba(255, 255, 255, 0.14)',
+}
+
 function ReelsActions({
   post,
   onReply,
@@ -977,6 +991,11 @@ function ReelsActions({
     'ImmersiveVideo',
   )
   const formatPostStatCount = useFormatPostStatCount()
+  const {isBookmarked, toggleBookmark} = usePostBookmark({
+    post,
+    logContext: 'ImmersiveVideo',
+    entryPoint: 'BookmarkButton',
+  })
 
   const isLiked = Boolean(post.viewer?.like)
   const isReposted = Boolean(post.viewer?.repost)
@@ -985,11 +1004,31 @@ function ReelsActions({
     <View style={[a.align_center, a.gap_lg]}>
       <View style={[a.align_center, a.gap_2xs]}>
         <PostControlButton
+          testID="reelsLikeBtn"
+          label={isLiked ? l`Unlike` : l`Like`}
+          onPress={() =>
+            requireAuth(() => (isLiked ? void queueUnlike() : void queueLike()))
+          }
+          style={reelsButtonStyle}
+          hoverStyle={reelsButtonHoverStyle}>
+          {isLiked ? (
+            <HeartFilledIcon width={34} style={{color: t.palette.pink}} />
+          ) : (
+            <HeartIcon width={34} style={{color: 'white'}} />
+          )}
+        </PostControlButton>
+        <Text style={[a.text_xs, a.font_semi_bold, {color: 'white'}]}>
+          {formatPostStatCount(post.likeCount ?? 0)}
+        </Text>
+      </View>
+      <View style={[a.align_center, a.gap_2xs]}>
+        <PostControlButton
           testID="reelsReplyBtn"
-          label={l`Reply`}
+          label={l`Comment`}
           onPress={onReply}
-          style={{padding: 0}}>
-          <BubbleIcon width={30} style={{color: 'white'}} />
+          style={reelsButtonStyle}
+          hoverStyle={reelsButtonHoverStyle}>
+          <BubbleIcon width={34} style={{color: 'white'}} />
         </PostControlButton>
         <Text style={[a.text_xs, a.font_semi_bold, {color: 'white'}]}>
           {formatPostStatCount(post.replyCount ?? 0)}
@@ -1004,14 +1043,15 @@ function ReelsActions({
               isReposted ? void queueUnrepost() : void queueRepost(),
             )
           }
-          style={{padding: 0}}>
+          style={reelsButtonStyle}
+          hoverStyle={reelsButtonHoverStyle}>
           {isReposted ? (
             <RepostActiveIcon
-              width={30}
+              width={34}
               style={{color: t.palette.positive_500}}
             />
           ) : (
-            <RepostIcon width={30} style={{color: 'white'}} />
+            <RepostIcon width={34} style={{color: 'white'}} />
           )}
         </PostControlButton>
         <Text style={[a.text_xs, a.font_semi_bold, {color: 'white'}]}>
@@ -1020,30 +1060,27 @@ function ReelsActions({
           )}
         </Text>
       </View>
-      <View style={[a.align_center, a.gap_2xs]}>
-        <PostControlButton
-          testID="reelsLikeBtn"
-          label={isLiked ? l`Unlike` : l`Like`}
-          onPress={() =>
-            requireAuth(() => (isLiked ? void queueUnlike() : void queueLike()))
-          }
-          style={{padding: 0}}>
-          {isLiked ? (
-            <HeartFilledIcon width={30} style={{color: t.palette.pink}} />
-          ) : (
-            <HeartIcon width={30} style={{color: 'white'}} />
-          )}
-        </PostControlButton>
-        <Text style={[a.text_xs, a.font_semi_bold, {color: 'white'}]}>
-          {formatPostStatCount(post.likeCount ?? 0)}
-        </Text>
-      </View>
+      <PostControlButton
+        testID="reelsBookmarkBtn"
+        label={
+          isBookmarked ? l`Remove from saved posts` : l`Add to saved posts`
+        }
+        onPress={() => requireAuth(toggleBookmark)}
+        style={reelsButtonStyle}
+        hoverStyle={reelsButtonHoverStyle}>
+        {isBookmarked ? (
+          <BookmarkFilledIcon width={34} style={{color: 'white'}} />
+        ) : (
+          <BookmarkIcon width={34} style={{color: 'white'}} />
+        )}
+      </PostControlButton>
       <PostControlButton
         testID="reelsShareBtn"
         label={l`Share`}
         onPress={onShare}
-        style={{padding: 0}}>
-        <ShareIcon width={30} style={{color: 'white'}} />
+        style={reelsButtonStyle}
+        hoverStyle={reelsButtonHoverStyle}>
+        <ShareIcon width={34} style={{color: 'white'}} />
       </PostControlButton>
     </View>
   )
@@ -1070,6 +1107,7 @@ function Overlay({
   const t = useTheme()
   const {bottom} = useSafeAreaInsets()
   const isRTL = useIsRTL()
+  const rtl = isRTL || I18nManager.isRTL
   const {openComposer} = useOpenComposer()
   const {currentAccount} = useSession()
   const navigation = useNavigation<NavigationProp>()
@@ -1139,42 +1177,80 @@ function Overlay({
               {player && <PlayPauseTapArea player={player} post={post} />}
             </View>
             <LinearGradient
-              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.9)']}
+              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.55)']}
               style={[
                 a.absolute,
                 {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  paddingTop: 60,
-                  paddingBottom: bottom + 100,
-                  paddingLeft: isRTL ? 84 : 16,
-                  paddingRight: isRTL ? 16 : 84,
+                  paddingTop: 40,
+                  paddingBottom: bottom + 96,
+                  paddingLeft: rtl ? 88 : 16,
+                  paddingRight: rtl ? 16 : 88,
                 },
               ]}
               pointerEvents="box-none">
               <View
                 style={[
                   a.gap_xs,
-                  {alignItems: isRTL ? 'flex-end' : 'flex-start'},
+                  {alignItems: rtl ? 'flex-end' : 'flex-start'},
                 ]}>
-                <Text
-                  style={[a.text_lg, a.font_bold, {color: 'white'}]}
-                  emoji
-                  numberOfLines={1}>
-                  {sanitizeDisplayName(
-                    post.author.displayName || post.author.handle,
-                  )}
-                </Text>
-                <Text
-                  style={[a.text_sm, {color: 'rgba(255,255,255,0.8)'}]}
-                  numberOfLines={1}>
-                  {handle}
-                </Text>
+                <View
+                  style={[
+                    a.flex_row,
+                    a.align_center,
+                    a.gap_sm,
+                    {flexDirection: rtl ? 'row' : 'row-reverse'},
+                  ]}>
+                  <UserAvatar
+                    avatar={post.author.avatar}
+                    size={40}
+                    type={post.author.associated?.labeler ? 'labeler' : 'user'}
+                  />
+                  <View style={{alignItems: rtl ? 'flex-end' : 'flex-start'}}>
+                    <Text
+                      style={[
+                        a.text_lg,
+                        a.font_bold,
+                        {
+                          color: 'white',
+                          textShadowColor: 'rgba(0,0,0,0.6)',
+                          textShadowRadius: 4,
+                        },
+                      ]}
+                      emoji
+                      numberOfLines={1}>
+                      {sanitizeDisplayName(
+                        post.author.displayName || post.author.handle,
+                      )}
+                    </Text>
+                    <Text
+                      style={[
+                        a.text_sm,
+                        {
+                          color: 'rgba(255,255,255,0.85)',
+                          textShadowColor: 'rgba(0,0,0,0.6)',
+                          textShadowRadius: 4,
+                        },
+                      ]}
+                      numberOfLines={1}>
+                      {handle}
+                    </Text>
+                  </View>
+                </View>
                 {record?.text?.trim() ? (
                   <RichText
                     value={richText}
-                    style={[a.text_md, a.pt_xs, {color: 'white'}]}
+                    style={[
+                      a.text_md,
+                      a.pt_xs,
+                      {
+                        color: 'white',
+                        textShadowColor: 'rgba(0,0,0,0.6)',
+                        textShadowRadius: 4,
+                      },
+                    ]}
                     numberOfLines={4}
                   />
                 ) : null}
@@ -1187,11 +1263,13 @@ function Overlay({
               </View>
             </LinearGradient>
             <View
+              pointerEvents="box-none"
               style={[
                 a.absolute,
+                a.z_30,
                 {
-                  bottom: bottom + 110,
-                  [isRTL ? 'left' : 'right']: 8,
+                  bottom: bottom + 118,
+                  [rtl ? 'left' : 'right']: 10,
                 },
               ]}>
               <ReelsActions

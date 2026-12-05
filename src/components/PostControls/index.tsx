@@ -32,7 +32,6 @@ import {
   PostControlButtonIcon,
   PostControlButtonText,
 } from './PostControlButton'
-import {PostMenuButton} from './PostMenu'
 import {RepostButton} from './RepostButton'
 import {ShareMenuButton} from './ShareMenu'
 
@@ -47,9 +46,6 @@ let PostControls = ({
   logContext,
   threadgateRecord,
   postNumbering,
-  onShowLess,
-  variant,
-  forceGoogleTranslate = false,
 }: {
   big?: boolean
   post: Shadow<app.bsky.feed.defs.PostView>
@@ -65,6 +61,7 @@ let PostControls = ({
   onShowLess?: (interaction: app.bsky.feed.defs.Interaction) => void
   variant?: 'compact' | 'normal' | 'large'
   forceGoogleTranslate?: boolean
+  /** Feed/post surfaces render the options menu in the post header instead. */
 }): React.ReactNode => {
   const ax = useAnalytics()
   const t = useTheme()
@@ -92,7 +89,6 @@ let PostControls = ({
     post.author.viewer?.blockingByList,
   )
   const replyDisabled = post.viewer?.replyDisabled
-  const {gtPhone} = useBreakpoints()
   const formatPostStatCount = useFormatPostStatCount()
 
   const [hasLikeIconBeenToggled, setHasLikeIconBeenToggled] = useState(false)
@@ -173,160 +169,114 @@ let PostControls = ({
     feedItem.send('app.bsky.feed.defs#interactionShare')
   }
 
-  const secondaryControlSpacingStyles = useSecondaryControlSpacingStyles({
-    variant,
-    big,
-    gtPhone,
-  })
-
   return (
     <View
       style={[
         a.flex_row,
-        a.justify_between,
         a.align_center,
+        a.justify_between,
         !big && a.pt_2xs,
-        a.gap_md,
+        a.gap_xs,
         style,
       ]}>
-      <View style={[a.flex_row, a.flex_1, {maxWidth: 320}]}>
-        <View
-          style={[
-            a.flex_1,
-            a.align_start,
-            {marginLeft: big ? -2 : -6},
-            replyDisabled ? {opacity: 0.6} : undefined,
-          ]}>
-          <PostControlButton
-            testID="replyBtn"
-            onPress={
-              !replyDisabled
-                ? () =>
-                    requireAuth(() => {
-                      ax.metric('post:clickReply', {
-                        uri: post.uri,
-                        authorDid: post.author.did,
-                        logContext,
-                        feedDescriptor,
-                      })
-                      onPressReply()
-                    })
-                : undefined
-            }
-            label={l({
-              message: `Reply (${plural(post.replyCount || 0, {
-                one: '# reply',
-                other: '# replies',
-              })})`,
-              comment:
-                'Accessibility label for the reply button, verb form followed by number of replies and noun form',
-            })}
-            big={big}>
-            <PostControlButtonIcon icon={Bubble} />
-            {typeof post.replyCount !== 'undefined' && post.replyCount > 0 && (
-              <PostControlButtonText>
-                {formatPostStatCount(post.replyCount)}
-              </PostControlButtonText>
-            )}
-          </PostControlButton>
-        </View>
-        <View style={[a.flex_1, a.align_start]}>
-          <RepostButton
-            isReposted={!!post.viewer?.repost}
-            repostCount={(post.repostCount ?? 0) + (post.quoteCount ?? 0)}
-            onRepost={() => void onRepost()}
-            onQuote={onQuote}
-            big={big}
-            embeddingDisabled={Boolean(post.viewer?.embeddingDisabled)}
-          />
-        </View>
-        <View style={[a.flex_1, a.align_start]}>
-          <PostControlButton
-            testID="likeBtn"
-            big={big}
-            active={Boolean(post.viewer?.like)}
-            activeColor={t.palette.pink}
-            onPress={() => requireAuth(() => onPressToggleLike())}
-            label={
-              post.viewer?.like
-                ? l({
-                    message: `Unlike (${plural(post.likeCount || 0, {
-                      one: '# like',
-                      other: '# likes',
-                    })})`,
-                    comment:
-                      'Accessibility label for the like button when the post has been liked, verb followed by number of likes and noun',
+      <PostControlButton
+        testID="likeBtn"
+        big={big}
+        active={Boolean(post.viewer?.like)}
+        activeColor={t.palette.pink}
+        onPress={() => requireAuth(() => onPressToggleLike())}
+        label={
+          post.viewer?.like
+            ? l({
+                message: `Unlike (${plural(post.likeCount || 0, {
+                  one: '# like',
+                  other: '# likes',
+                })})`,
+                comment:
+                  'Accessibility label for the like button when the post has been liked, verb followed by number of likes and noun',
+              })
+            : l({
+                message: `Like (${plural(post.likeCount || 0, {
+                  one: '# like',
+                  other: '# likes',
+                })})`,
+                comment:
+                  'Accessibility label for the like button when the post has not been liked, verb form followed by number of likes and noun form',
+              })
+        }>
+        <AnimatedLikeIcon
+          isLiked={Boolean(post.viewer?.like)}
+          big={big}
+          hasBeenToggled={hasLikeIconBeenToggled}
+        />
+        <CountWheel
+          count={post.likeCount ?? 0}
+          isToggled={Boolean(post.viewer?.like)}
+          hasBeenToggled={hasLikeIconBeenToggled}
+          renderCount={({count}) => (
+            <PostControlButtonText testID="likeCount">
+              {formatPostStatCount(count)}
+            </PostControlButtonText>
+          )}
+        />
+      </PostControlButton>
+
+      <PostControlButton
+        testID="replyBtn"
+        big={big}
+        onPress={
+          !replyDisabled
+            ? () =>
+                requireAuth(() => {
+                  ax.metric('post:clickReply', {
+                    uri: post.uri,
+                    authorDid: post.author.did,
+                    logContext,
+                    feedDescriptor,
                   })
-                : l({
-                    message: `Like (${plural(post.likeCount || 0, {
-                      one: '# like',
-                      other: '# likes',
-                    })})`,
-                    comment:
-                      'Accessibility label for the like button when the post has not been liked, verb form followed by number of likes and noun form',
-                  })
-            }>
-            <AnimatedLikeIcon
-              isLiked={Boolean(post.viewer?.like)}
-              big={big}
-              hasBeenToggled={hasLikeIconBeenToggled}
-            />
-            <CountWheel
-              count={post.likeCount ?? 0}
-              isToggled={Boolean(post.viewer?.like)}
-              hasBeenToggled={hasLikeIconBeenToggled}
-              renderCount={({count}) => (
-                <PostControlButtonText testID="likeCount">
-                  {formatPostStatCount(count)}
-                </PostControlButtonText>
-              )}
-            />
-          </PostControlButton>
-        </View>
-        {/* Spacer! */}
-        <View />
-      </View>
-      <View style={[a.flex_row, a.justify_end, secondaryControlSpacingStyles]}>
-        <BookmarkButton
-          post={post}
-          big={big}
-          logContext={logContext}
-          hitSlop={{
-            right: secondaryControlSpacingStyles.gap / 2,
-          }}
-        />
-        <ShareMenuButton
-          testID="postShareBtn"
-          post={post}
-          big={big}
-          record={record}
-          richText={richText}
-          timestamp={post.indexedAt}
-          threadgateRecord={threadgateRecord}
-          postNumbering={postNumbering}
-          onShare={onShare}
-          hitSlop={{
-            left: secondaryControlSpacingStyles.gap / 2,
-            right: secondaryControlSpacingStyles.gap / 2,
-          }}
-          logContext={logContext}
-        />
-        <PostMenuButton
-          testID="postDropdownBtn"
-          post={post}
-          big={big}
-          record={record}
-          richText={richText}
-          timestamp={post.indexedAt}
-          threadgateRecord={threadgateRecord}
-          onShowLess={onShowLess}
-          hitSlop={{
-            left: secondaryControlSpacingStyles.gap / 2,
-          }}
-          logContext={logContext}
-          forceGoogleTranslate={forceGoogleTranslate}
-        />
-      </View>
+                  onPressReply()
+                })
+            : undefined
+        }
+        label={l({
+          message: `Reply (${plural(post.replyCount || 0, {
+            one: '# reply',
+            other: '# replies',
+          })})`,
+          comment:
+            'Accessibility label for the reply button, verb form followed by number of replies and noun form',
+        })}>
+        <PostControlButtonIcon icon={Bubble} />
+        {typeof post.replyCount !== 'undefined' && post.replyCount > 0 && (
+          <PostControlButtonText>
+            {formatPostStatCount(post.replyCount)}
+          </PostControlButtonText>
+        )}
+      </PostControlButton>
+
+      <RepostButton
+        isReposted={!!post.viewer?.repost}
+        repostCount={(post.repostCount ?? 0) + (post.quoteCount ?? 0)}
+        onRepost={() => void onRepost()}
+        onQuote={onQuote}
+        big={big}
+        embeddingDisabled={Boolean(post.viewer?.embeddingDisabled)}
+      />
+
+      <BookmarkButton post={post} big={big} logContext={logContext} />
+
+      <ShareMenuButton
+        testID="postShareBtn"
+        post={post}
+        big={big}
+        record={record}
+        richText={richText}
+        timestamp={post.indexedAt}
+        threadgateRecord={threadgateRecord}
+        postNumbering={postNumbering}
+        onShare={onShare}
+        logContext={logContext}
+      />
     </View>
   )
 }

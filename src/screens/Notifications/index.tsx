@@ -650,7 +650,7 @@ function NotificationsHeader({
           />
         )}
         <Layout.Header.Outer noBottomBorder sticky={false}>
-          <Layout.Header.MenuButton />
+          <Layout.Header.Slot />
           <Layout.Header.Content>
             <Layout.Header.TitleText>
               <Trans>Notifications</Trans>

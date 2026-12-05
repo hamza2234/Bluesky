@@ -14,7 +14,6 @@ import {useNavigation, useNavigationState} from '@react-navigation/native'
 import {UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
-import {useIsRTL} from '#/lib/rtl'
 import {
   getCurrentRoute,
   getTabState,
@@ -28,6 +27,7 @@ import {
   type CommonNavigatorParams,
   type NavigationProp,
 } from '#/lib/routes/types'
+import {useIsRTL} from '#/lib/rtl'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {isInvalidHandle, sanitizeHandle} from '#/lib/strings/handles'
 import {emitSoftReset} from '#/state/events'

@@ -42,6 +42,7 @@ import {Embed, PostEmbedViewContext} from '#/components/Post/Embed'
 import {ShowMoreTextButton} from '#/components/Post/ShowMoreTextButton'
 import {TranslatedPost} from '#/components/Post/Translated'
 import {PostControls, PostControlsSkeleton} from '#/components/PostControls'
+import {PostMenuButton} from '#/components/PostControls/PostMenu'
 import {RichText} from '#/components/RichText'
 import * as Skele from '#/components/Skeleton'
 import {SubtleHover} from '#/components/SubtleHover'
@@ -325,6 +326,19 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
     setLimitLines(false)
   }, [setLimitLines])
 
+  const menu = (
+    <PostMenuButton
+      testID="postDropdownBtn"
+      post={postShadow}
+      record={record}
+      richText={richText}
+      timestamp={post.indexedAt}
+      logContext="PostThreadItem"
+      threadgateRecord={threadgateRecord}
+      forceGoogleTranslate={false}
+    />
+  )
+
   return (
     <ThreadItemTreePostOuterWrapper item={item}>
       <SubtleHoverWrapper>
@@ -345,6 +359,7 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
                 timestamp={post.indexedAt}
                 postHref={postHref}
                 avatarSize={TREE_AVI_WIDTH}
+                action={menu}
                 style={[a.pb_0]}
                 showAvatar
               />

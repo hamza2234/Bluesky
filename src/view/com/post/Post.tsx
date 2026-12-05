@@ -3,11 +3,12 @@ import {type StyleProp, StyleSheet, View, type ViewStyle} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {moderatePost, type ModerationDecision} from '@bsky/sdk/moderation'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
+import {useNavigation} from '@react-navigation/native'
 import {useQueryClient} from '@tanstack/react-query'
 
 import {MAX_POST_LINES} from '#/lib/constants'
-import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {makeProfileLink} from '#/lib/routes/links'
+import {type NavigationProp} from '#/lib/routes/types'
 import {countLines} from '#/lib/strings/helpers'
 import {
   POST_TOMBSTONE,
@@ -32,6 +33,7 @@ import {PostRepliedTo} from '#/components/Post/PostRepliedTo'
 import {ShowMoreTextButton} from '#/components/Post/ShowMoreTextButton'
 import {TranslatedPost} from '#/components/Post/Translated'
 import {PostControls} from '#/components/PostControls'
+import {PostMenuButton} from '#/components/PostControls/PostMenu'
 import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
 import {app} from '#/lexicons'
@@ -118,8 +120,8 @@ function PostInner({
   onBeforePress?: () => void
 }) {
   const queryClient = useQueryClient()
+  const navigation = useNavigation<NavigationProp>()
   const t = useTheme()
-  const {openComposer} = useOpenComposer()
   const [limitLines, setLimitLines] = useState(
     () => countLines(richText?.text) >= MAX_POST_LINES,
   )
@@ -132,19 +134,11 @@ function PostInner({
   }
 
   const onPressReply = useCallback(() => {
-    openComposer({
-      replyTo: {
-        uri: post.uri,
-        cid: post.cid,
-        text: record.text,
-        author: post.author,
-        embed: post.embed,
-        moderation,
-        langs: record.langs,
-      },
-      logContext: 'PostReply',
+    navigation.navigate('PostThread', {
+      name: post.author.did,
+      rkey: itemUrip.rkey,
     })
-  }, [openComposer, post, record, moderation])
+  }, [navigation, post.author.did, itemUrip.rkey])
 
   const onPressShowMore = useCallback(() => {
     setLimitLines(false)
@@ -163,12 +157,25 @@ function PostInner({
   const performance = uiStyle === 'performance'
   const edgeToEdge = noteLayout === 'edge_to_edge'
 
+  const menu = (
+    <PostMenuButton
+      testID="postDropdownBtn"
+      post={post}
+      record={record}
+      richText={richText}
+      timestamp={post.indexedAt}
+      logContext="Post"
+      forceGoogleTranslate={false}
+    />
+  )
+
   const meta = (
     <PostMeta
       author={post.author}
       moderation={moderation}
       timestamp={post.indexedAt}
       postHref={itemHref}
+      action={menu}
     />
   )
 
@@ -194,10 +201,7 @@ function PostInner({
             shouldProxyLinks={true}
           />
           {limitLines && (
-            <ShowMoreTextButton
-              style={[a.text_md]}
-              onPress={onPressShowMore}
-            />
+            <ShowMoreTextButton style={[a.text_md]} onPress={onPressShowMore} />
           )}
         </View>
       ) : undefined}
@@ -230,6 +234,7 @@ function PostInner({
       richText={richText}
       onPressReply={onPressReply}
       logContext="Post"
+      big
     />
   )
 
@@ -238,7 +243,9 @@ function PostInner({
       ? styles.postNarrow
       : postWidth === 'wide'
         ? styles.postWide
-        : undefined
+        : postWidth === 'full'
+          ? styles.postFull
+          : undefined
 
   return (
     <GalleryBleed>
@@ -306,10 +313,7 @@ function PostInner({
           </View>
         ) : (
           <View
-            style={[
-              styles.layoutFull,
-              edgeToEdge && styles.edgeToEdgeContent,
-            ]}>
+            style={[styles.layoutFull, edgeToEdge && styles.edgeToEdgeContent]}>
             <PostMeta
               author={post.author}
               moderation={moderation}
@@ -317,6 +321,7 @@ function PostInner({
               postHref={itemHref}
               showAvatar={!performance}
               avatarSize={42}
+              action={menu}
             />
             {!simplified && replyAuthorDid !== '' && (
               <PostRepliedTo parentAuthor={replyAuthorDid} />
@@ -365,7 +370,7 @@ const styles = StyleSheet.create({
     marginRight: -12,
   },
   postNarrow: {
-    width: '100%',
+    width: '85%',
     maxWidth: 480,
     alignSelf: 'center',
   },
@@ -373,6 +378,9 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 760,
     alignSelf: 'center',
+  },
+  postFull: {
+    width: '100%',
   },
   alert: {
     marginBottom: 6,

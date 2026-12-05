@@ -4,6 +4,12 @@ import {Plural, Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 import {useQueryClient} from '@tanstack/react-query'
 
+import {
+  followBackPhrase,
+  followPhrase,
+  getArabicGender,
+  verifiedPhrase,
+} from '#/lib/arabic-gender'
 import {makeProfileLink} from '#/lib/routes/links'
 import {type NavigationProp} from '#/lib/routes/types'
 import {unstableCacheProfileView} from '#/state/queries/unstable-profile-cache'
@@ -56,6 +62,8 @@ function SingleFollowNotification({
   const {starterPack} = notification
   const [actor] = notification.actors
   const cacheProfile = useCacheProfile(actor)
+  const {i18n} = useLingui()
+  const isArabic = i18n.locale.startsWith('ar')
 
   return (
     <Item.Root
@@ -76,9 +84,12 @@ function SingleFollowNotification({
               />
             }>
             <Item.PrimaryText>
-              <Trans>
-                <Item.Name profile={actor} /> followed you
-              </Trans>
+              <Item.Name profile={actor} />{' '}
+              {isArabic ? (
+                followPhrase(getArabicGender(actor.pronouns))
+              ) : (
+                <Trans>followed you</Trans>
+              )}
             </Item.PrimaryText>
           </Item.HeadlineWithButton>
           {starterPack && Item.getStarterPackName(starterPack) ? (
@@ -107,7 +118,8 @@ function GroupedFollowNotification({
 }: {
   notification: NotificationOf<'follow'>
 }) {
-  const {t: l} = useLingui()
+  const {t: l, i18n} = useLingui()
+  const isArabic = i18n.locale.startsWith('ar')
   const {currentAccount} = useSession()
   const navigation = useNavigation<NavigationProp>()
   const {actor, name, second, secondName, others} =
@@ -149,18 +161,18 @@ function GroupedFollowNotification({
         <Item.AvatarRow />
         <Item.PrimaryText>
           {second ? (
-            <Trans>
-              <Item.Name profile={actor} /> and <Item.Name profile={second} />{' '}
-              followed you
-            </Trans>
+            <>
+              <Item.Name profile={actor} /> و<Item.Name profile={second} />{' '}
+              {isArabic ? 'بدأوا متابعتك' : <Trans>followed you</Trans>}
+            </>
           ) : (
-            <Trans>
-              <Item.Name profile={actor} /> and{' '}
+            <>
+              <Item.Name profile={actor} /> و
               <Item.Strong>
-                <Plural value={others} one="# other" other="# others" />
+                <Plural value={others} one="# آخر" other="# آخرين" />
               </Item.Strong>{' '}
-              followed you
-            </Trans>
+              {isArabic ? 'بدأوا متابعتك' : <Trans>followed you</Trans>}
+            </>
           )}
         </Item.PrimaryText>
         <Item.Timestamp date={notification.indexedAt} />
@@ -178,10 +190,11 @@ export function FollowBackNotification({
 }: {
   notification: NotificationOf<'followBack'>
 }) {
-  const {t: l} = useLingui()
+  const {t: l, i18n} = useLingui()
   const {actor, starterPack} = notification
   const name = Item.useDisplayName(actor)
   const cacheProfile = useCacheProfile(actor)
+  const isArabic = i18n.locale.startsWith('ar')
   const starterPackName = starterPack
     ? Item.getStarterPackName(starterPack)
     : undefined
@@ -201,9 +214,12 @@ export function FollowBackNotification({
       <Item.Avatar profile={actor} icon={PersonPlusIcon} tone="follow" />
       <Item.Content style={a.gap_2xs}>
         <Item.PrimaryText>
-          <Trans>
-            <Item.Name profile={actor} /> followed you back! 🎉
-          </Trans>
+          <Item.Name profile={actor} />{' '}
+          {isArabic ? (
+            `${followBackPhrase(getArabicGender(actor.pronouns))}! 🎉`
+          ) : (
+            <Trans>followed you back! 🎉</Trans>
+          )}
         </Item.PrimaryText>
         {starterPack && <Item.ViaStarterPack starterPack={starterPack} />}
         <Item.Timestamp date={notification.indexedAt} />
@@ -221,10 +237,11 @@ export function VerifiedNotification({
 }: {
   notification: NotificationOf<'verified'>
 }) {
-  const {t: l} = useLingui()
+  const {t: l, i18n} = useLingui()
   const {actor} = notification
   const name = Item.useDisplayName(actor)
   const cacheProfile = useCacheProfile(actor)
+  const isArabic = i18n.locale.startsWith('ar')
 
   return (
     <Item.Root
@@ -237,9 +254,12 @@ export function VerifiedNotification({
       <Item.Avatar profile={actor} icon={CheckIcon} tone="follow" />
       <Item.Content>
         <Item.PrimaryText>
-          <Trans>
-            <Item.Name profile={actor} /> verified you
-          </Trans>
+          <Item.Name profile={actor} />{' '}
+          {isArabic ? (
+            verifiedPhrase(getArabicGender(actor.pronouns))
+          ) : (
+            <Trans>verified you</Trans>
+          )}
         </Item.PrimaryText>
         <Item.Timestamp date={notification.indexedAt} />
       </Item.Content>

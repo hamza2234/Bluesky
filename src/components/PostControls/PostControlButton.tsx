@@ -55,7 +55,7 @@ export function PostControlButton({
       a.align_center,
       a.gap_xs,
       a.bg_transparent,
-      {padding: 5},
+      {padding: 6},
     ],
     [],
   )
@@ -119,7 +119,7 @@ export function PostControlButtonIcon({
     <Comp
       style={[color, a.pointer_events_none, style]}
       {...rest}
-      width={big ? 22 : 18}
+      width={big ? 26 : 23}
     />
   )
 }

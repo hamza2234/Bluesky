@@ -49,6 +49,7 @@ import {Embed, PostEmbedViewContext} from '#/components/Post/Embed'
 import {KnownLikers} from '#/components/Post/KnownLikers'
 import {TranslatedPost} from '#/components/Post/Translated'
 import {PostControls, PostControlsSkeleton} from '#/components/PostControls'
+import {PostMenuButton} from '#/components/PostControls/PostMenu'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {ProfileHoverCard} from '#/components/ProfileHoverCard'
@@ -280,6 +281,19 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
     feedItem.send('app.bsky.feed.defs#clickthroughEmbed')
   }
 
+  const menu = (
+    <PostMenuButton
+      testID="postDropdownBtn"
+      post={postShadow}
+      record={record}
+      richText={richText}
+      timestamp={post.indexedAt}
+      logContext="PostThreadItem"
+      threadgateRecord={threadgateRecord}
+      forceGoogleTranslate={false}
+    />
+  )
+
   return (
     <>
       <ThreadItemAnchorParentReplyLine isRoot={isRoot} />
@@ -355,6 +369,9 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                 did={post.author.did}
                 enabled={showFollowButton}
               />
+            </View>
+            <View collapsable={false} style={[a.self_center]}>
+              {menu}
             </View>
           </View>
           <View style={[a.pb_sm]}>

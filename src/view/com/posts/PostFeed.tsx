@@ -76,6 +76,7 @@ import {
   useLiveNowConfig,
 } from '#/features/liveNow'
 import {app} from '#/lexicons'
+import {usePostWidth} from '#/storage/hooks/ui-preferences'
 import * as bsky from '#/types/bsky'
 import {ComposerPrompt} from '../feeds/ComposerPrompt'
 import {DiscoverFallbackHeader} from './DiscoverFallbackHeader'
@@ -256,6 +257,17 @@ let PostFeed = ({
   const ax = useAnalytics()
   const t = useTheme()
   const {t: l} = useLingui()
+  const [postWidth] = usePostWidth()
+  const feedColumnWidth =
+    postWidth === 'narrow' ? '82%' : postWidth === 'standard' ? '92%' : '100%'
+  const feedColumnMaxWidth =
+    postWidth === 'narrow'
+      ? 480
+      : postWidth === 'wide'
+        ? 760
+        : postWidth === 'full'
+          ? '100%'
+          : 600
   const queryClient = useQueryClient()
   const {currentAccount, hasSession} = useSession()
   const initialNumToRender = useInitialNumToRender()
@@ -1185,6 +1197,9 @@ let PostFeed = ({
         progressViewOffset={progressViewOffset}
         contentContainerStyle={{
           minHeight: Dimensions.get('window').height * 1.5,
+          width: feedColumnWidth,
+          maxWidth: feedColumnMaxWidth,
+          alignSelf: 'center',
         }}
         onScrolledDownChange={handleScrolledDownChange}
         onEndReached={() => void onEndReached()}

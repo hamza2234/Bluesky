@@ -3,14 +3,15 @@ import {StyleSheet, View} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {type ModerationDecision} from '@bsky/sdk/moderation'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
+import {useNavigation} from '@react-navigation/native'
 import {useQueryClient} from '@tanstack/react-query'
 
 import {type ReasonFeedSource} from '#/lib/api/feed/types'
 import {type FeedPostNumbering} from '#/lib/api/feed-manip'
 import {MAX_POST_LINES} from '#/lib/constants'
-import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {usePalette} from '#/lib/hooks/usePalette'
 import {makeProfileLink} from '#/lib/routes/links'
+import {type NavigationProp} from '#/lib/routes/types'
 import {countLines} from '#/lib/strings/helpers'
 import {
   POST_TOMBSTONE,
@@ -45,6 +46,7 @@ import {ShowMoreTextButton} from '#/components/Post/ShowMoreTextButton'
 import {TranslatedPost} from '#/components/Post/Translated'
 import {PostControls} from '#/components/PostControls'
 import {DiscoverDebug} from '#/components/PostControls/DiscoverDebug'
+import {PostMenuButton} from '#/components/PostControls/PostMenu'
 import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
 import {Features, useAnalytics} from '#/analytics'
@@ -57,6 +59,7 @@ import {
 import {stashPostSource} from '#/features/feedFeedback/postSource'
 import {useActorStatus} from '#/features/liveNow'
 import {app} from '#/lexicons'
+import {useNoteLayout, useUiStyle} from '#/storage/hooks/ui-preferences'
 import * as bsky from '#/types/bsky'
 import {PostFeedReason} from './PostFeedReason'
 
@@ -182,10 +185,15 @@ let FeedItemInner = ({
 }): React.ReactNode => {
   const ax = useAnalytics()
   const queryClient = useQueryClient()
-  const {openComposer} = useOpenComposer()
+  const navigation = useNavigation<NavigationProp>()
   const pal = usePalette('default')
   const t = useTheme()
   const {currentAccount} = useSession()
+  const [noteLayout] = useNoteLayout()
+  const [uiStyle] = useUiStyle()
+  const performance = uiStyle === 'performance'
+  const fullWidthLayout = noteLayout !== 'author_column'
+  const edgeToEdge = noteLayout === 'edge_to_edge'
 
   const [hover, setHover] = useState(false)
 
@@ -203,17 +211,9 @@ let FeedItemInner = ({
       feedContext,
       reqId,
     })
-    openComposer({
-      replyTo: {
-        uri: post.uri,
-        cid: post.cid,
-        text: record.text || '',
-        author: post.author,
-        embed: post.embed,
-        moderation,
-        langs: record.langs,
-      },
-      logContext: 'PostReply',
+    navigation.navigate('PostThread', {
+      name: post.author.did,
+      rkey: new AtUri(post.uri).rkey,
     })
   }
 
@@ -290,6 +290,7 @@ let FeedItemInner = ({
 
   const outerStyles = [
     styles.outer,
+    edgeToEdge && styles.outerEdgeToEdge,
     {
       borderColor: pal.colors.border,
       paddingBottom:
@@ -334,6 +335,66 @@ let FeedItemInner = ({
         ]
       : []
   }, [post, currentAccount?.did, threadgateHiddenReplies])
+
+  const replyTo =
+    showReplyTo && (parentAuthor || isParentBlocked || isParentNotFound) ? (
+      <PostRepliedTo
+        parentAuthor={parentAuthor}
+        isParentBlocked={isParentBlocked}
+        isParentNotFound={isParentNotFound}
+      />
+    ) : null
+
+  const postContent = (
+    <PostContent
+      moderation={moderation}
+      richText={richText}
+      postNumbering={postNumbering}
+      postEmbed={post.embed}
+      postAuthor={post.author}
+      onOpenEmbed={onOpenEmbed}
+      post={post}
+      additionalPostAlerts={additionalPostAlerts}
+      feedDescriptor={feedDescriptor}
+      edgeToEdge={edgeToEdge}
+    />
+  )
+
+  const menu = (
+    <PostMenuButton
+      testID="postDropdownBtn"
+      post={post}
+      record={record}
+      richText={richText}
+      timestamp={post.indexedAt}
+      threadgateRecord={threadgateRecord}
+      onShowLess={onShowLess}
+      logContext="FeedItem"
+      forceGoogleTranslate={false}
+    />
+  )
+
+  const postControls = (
+    <PostControls
+      post={post}
+      record={record}
+      richText={richText}
+      onPressReply={onPressReply}
+      logContext="FeedItem"
+      threadgateRecord={threadgateRecord}
+      postNumbering={postNumbering}
+      onShowLess={onShowLess}
+      big
+    />
+  )
+
+  const knownLikers = (
+    <KnownLikers
+      post={post}
+      feature={Features.PostFeedKnownLikersEnable}
+      outerStyle={[a.py_sm]}
+    />
+  )
 
   return (
     <GalleryBleed>
@@ -382,86 +443,79 @@ let FeedItemInner = ({
           </View>
         </View>
 
-        <View style={styles.layout}>
-          <View style={styles.layoutAvi}>
-            <PreviewableUserAvatar
-              size={42}
-              profile={post.author}
-              moderation={moderation.ui('avatar')}
-              type={post.author.associated?.labeler ? 'labeler' : 'user'}
-              onBeforePress={onOpenAuthor}
-              live={live}
-            />
-            {isThreadParent && (
-              <View
-                style={[
-                  styles.replyLine,
-                  {
-                    backgroundColor: select(t.name, {
-                      light: t.palette.contrast_100,
-                      dim: t.palette.contrast_200,
-                      dark: t.palette.contrast_200,
-                    }),
-                    marginTop: live ? 8 : 4,
-                  },
-                ]}
-              />
-            )}
-          </View>
+        {fullWidthLayout ? (
           <View
-            style={[
-              styles.layoutContent,
-              maybeApplyGalleryOffsetStyles('meta', {
-                post,
-                modui: moderation.ui('contentList'),
-                additionalCauses: additionalPostAlerts,
-              }),
-            ]}>
+            style={[styles.layoutFull, edgeToEdge && styles.edgeToEdgeContent]}>
             <PostMeta
               author={post.author}
               moderation={moderation}
               timestamp={post.indexedAt}
               postHref={href}
               onOpenAuthor={onOpenAuthor}
+              showAvatar={!performance}
+              avatarSize={42}
+              action={menu}
             />
-            {showReplyTo &&
-              (parentAuthor || isParentBlocked || isParentNotFound) && (
-                <PostRepliedTo
-                  parentAuthor={parentAuthor}
-                  isParentBlocked={isParentBlocked}
-                  isParentNotFound={isParentNotFound}
+            {replyTo}
+            {postContent}
+            {postControls}
+            {knownLikers}
+          </View>
+        ) : (
+          <View style={styles.layout}>
+            <View style={styles.layoutAvi}>
+              {!performance && (
+                <PreviewableUserAvatar
+                  size={42}
+                  profile={post.author}
+                  moderation={moderation.ui('avatar')}
+                  type={post.author.associated?.labeler ? 'labeler' : 'user'}
+                  onBeforePress={onOpenAuthor}
+                  live={live}
                 />
               )}
-            <PostContent
-              moderation={moderation}
-              richText={richText}
-              postNumbering={postNumbering}
-              postEmbed={post.embed}
-              postAuthor={post.author}
-              onOpenEmbed={onOpenEmbed}
-              post={post}
-              additionalPostAlerts={additionalPostAlerts}
-              feedDescriptor={feedDescriptor}
-            />
-            <PostControls
-              post={post}
-              record={record}
-              richText={richText}
-              onPressReply={onPressReply}
-              logContext="FeedItem"
-              threadgateRecord={threadgateRecord}
-              postNumbering={postNumbering}
-              onShowLess={onShowLess}
-            />
-            <KnownLikers
-              post={post}
-              feature={Features.PostFeedKnownLikersEnable}
-              outerStyle={[a.py_sm]}
-            />
+              {isThreadParent && (
+                <View
+                  style={[
+                    styles.replyLine,
+                    {
+                      backgroundColor: select(t.name, {
+                        light: t.palette.contrast_100,
+                        dim: t.palette.contrast_200,
+                        dark: t.palette.contrast_200,
+                      }),
+                      marginTop: live ? 8 : 4,
+                    },
+                  ]}
+                />
+              )}
+            </View>
+            <View
+              style={[
+                styles.layoutContent,
+                maybeApplyGalleryOffsetStyles('meta', {
+                  post,
+                  modui: moderation.ui('contentList'),
+                  additionalCauses: additionalPostAlerts,
+                }),
+              ]}>
+              <PostMeta
+                author={post.author}
+                moderation={moderation}
+                timestamp={post.indexedAt}
+                postHref={href}
+                onOpenAuthor={onOpenAuthor}
+                action={menu}
+              />
+              {replyTo}
+              {postContent}
+              {postControls}
+              {knownLikers}
+            </View>
           </View>
+        )}
 
-          <DiscoverDebug feedContext={feedContext} />
-        </View>
+        <DiscoverDebug feedContext={feedContext} />
       </Link>
     </GalleryBleed>
   )
@@ -478,6 +532,7 @@ let PostContent = ({
   onOpenEmbed,
   additionalPostAlerts,
   feedDescriptor,
+  edgeToEdge,
 }: {
   moderation: ModerationDecision
   richText: RichTextAPI
@@ -488,7 +543,11 @@ let PostContent = ({
   postNumbering: FeedPostNumbering | undefined
   additionalPostAlerts?: AppModerationCause[]
   feedDescriptor?: string
+  edgeToEdge?: boolean
 }): React.ReactNode => {
+  const [uiStyle] = useUiStyle()
+  const simplified = uiStyle !== 'complete'
+  const performance = uiStyle === 'performance'
   const [limitLines, setLimitLines] = useState(
     () => countLines(richText.text) >= MAX_POST_LINES,
   )
@@ -546,11 +605,14 @@ let PostContent = ({
       ) : (
         <ThreadItemPostNumber inline={false} value={postNumbering} />
       )}
-      {record && <TranslatedPost hideTranslateLink post={post} />}
-      {postEmbed ? (
+      {!simplified && record && (
+        <TranslatedPost hideTranslateLink post={post} />
+      )}
+      {!performance && postEmbed ? (
         <View
           style={[
             a.pb_xs,
+            edgeToEdge && styles.edgeToEdgeEmbed,
             maybeApplyGalleryOffsetStyles('embed', {
               post,
               modui: moderation.ui('contentList'),
@@ -578,6 +640,10 @@ const styles = StyleSheet.create({
     paddingRight: 15,
     cursor: 'pointer',
   },
+  outerEdgeToEdge: {
+    paddingLeft: 0,
+    paddingRight: 0,
+  },
   replyLine: {
     flexGrow: 1,
     width: 2,
@@ -588,12 +654,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginTop: 1,
   },
+  layoutFull: {
+    flex: 1,
+    marginTop: 1,
+  },
   layoutAvi: {
     paddingLeft: 8,
     paddingRight: 10,
   },
   layoutContent: {
     flex: 1,
+  },
+  edgeToEdgeContent: {
+    paddingLeft: 12,
+    paddingRight: 12,
+  },
+  edgeToEdgeEmbed: {
+    marginLeft: -12,
+    marginRight: -12,
   },
   alert: {
     marginTop: 6,

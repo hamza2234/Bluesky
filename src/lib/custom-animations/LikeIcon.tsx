@@ -76,7 +76,7 @@ export function AnimatedLikeIcon({
   hasBeenToggled: boolean
 }) {
   const t = useTheme()
-  const size = big ? 22 : 18
+  const size = big ? 26 : 23
   const shouldAnimate = !useReducedMotion() && hasBeenToggled
 
   return (
