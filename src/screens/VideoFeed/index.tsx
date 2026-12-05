@@ -60,11 +60,9 @@ import {
   type NavigationProp,
 } from '#/lib/routes/types'
 import {useIsRTL} from '#/lib/rtl'
-import {shareUrl} from '#/lib/sharing'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {cleanError} from '#/lib/strings/errors'
 import {sanitizeDisplayHandle} from '#/lib/strings/handles'
-import {toShareUrl} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
 import {useA11y} from '#/state/a11y'
 import {
@@ -122,6 +120,7 @@ import * as ReportDialogMetadataContext from '#/components/moderation/ReportDial
 import {PostControls} from '#/components/PostControls'
 import {usePostBookmark} from '#/components/PostControls/BookmarkButton'
 import {PostControlButton} from '#/components/PostControls/PostControlButton'
+import {ShareMenuButton} from '#/components/PostControls/ShareMenu'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
@@ -969,10 +968,14 @@ const reelsButtonHoverStyle = {
 
 function ReelsActions({
   post,
+  record,
+  richText,
   onReply,
   onShare,
 }: {
   post: Shadow<app.bsky.feed.defs.PostView>
+  record: app.bsky.feed.post.Main | undefined
+  richText: RichTextAPI
   onReply: () => void
   onShare: () => void
 }) {
@@ -1076,14 +1079,22 @@ function ReelsActions({
           <BookmarkIcon width={34} style={{color: 'white'}} />
         )}
       </PostControlButton>
-      <PostControlButton
-        testID="reelsShareBtn"
-        label={l`Share`}
-        onPress={onShare}
-        style={reelsButtonStyle}
-        hoverStyle={reelsButtonHoverStyle}>
-        <ShareIcon width={34} style={{color: 'white'}} />
-      </PostControlButton>
+      {record && (
+        <ShareMenuButton
+          testID="reelsShareBtn"
+          post={post}
+          record={record}
+          richText={richText}
+          timestamp={post.indexedAt}
+          onShare={onShare}
+          logContext="ImmersiveVideo"
+          icon={ShareIcon}
+          iconWidth={34}
+          iconStyle={{color: 'white'}}
+          style={reelsButtonStyle}
+          hoverStyle={reelsButtonHoverStyle}
+        />
+      )}
     </View>
   )
 }
@@ -1107,12 +1118,14 @@ function Overlay({
 }) {
   const {t: l} = useLingui()
   const t = useTheme()
-  const {bottom} = useSafeAreaInsets()
+  const {bottom, top} = useSafeAreaInsets()
   const isRTL = useIsRTL()
   const rtl = isRTL || I18nManager.isRTL
+  const isTallVideo = isTallAspectRatio(embed.aspectRatio)
   const {openComposer} = useOpenComposer()
   const {currentAccount} = useSession()
   const navigation = useNavigation<NavigationProp>()
+  const feedItem = useFeedItemFeedback()
   const seekingAnimationSV = useSharedValue(0)
 
   const profile = useProfileShadow(post.author)
@@ -1169,8 +1182,8 @@ function Overlay({
   }, [openComposer, post, record])
 
   const onShare = useCallback(() => {
-    void shareUrl(toShareUrl(post.uri))
-  }, [post.uri])
+    feedItem.send('app.bsky.feed.defs#interactionShare')
+  }, [feedItem])
 
   return (
     <Hider.Outer modui={mergedModui}>
@@ -1281,6 +1294,8 @@ function Overlay({
               ]}>
               <ReelsActions
                 post={post}
+                record={record}
+                richText={richText}
                 onReply={onOpenComments}
                 onShare={onShare}
               />
@@ -1300,16 +1315,29 @@ function Overlay({
               {player && <PlayPauseTapArea player={player} post={post} />}
             </View>
 
-            <LinearGradient
-              colors={[
-                'rgba(0,0,0,0)',
-                'rgba(0,0,0,0.7)',
-                'rgba(0,0,0,0.95)',
-                'rgba(0,0,0,0.95)',
-              ]}
-              style={[a.w_full, a.pt_md]}>
-              <Animated.View style={[a.px_md, animatedStyle]}>
-                <View style={[a.w_full, a.flex_row, a.align_center, a.gap_md]}>
+            {isTallVideo && (
+              <LinearGradient
+                colors={['rgba(0,0,0,0.72)', 'rgba(0,0,0,0)']}
+                pointerEvents="box-none"
+                style={[
+                  a.absolute,
+                  {
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    paddingTop: top + 56,
+                    paddingHorizontal: 16,
+                    paddingBottom: 28,
+                  },
+                ]}>
+                <View
+                  style={[
+                    a.w_full,
+                    a.flex_row,
+                    a.align_center,
+                    a.gap_md,
+                    {flexDirection: rtl ? 'row' : 'row-reverse'},
+                  ]}>
                   <Link
                     label={l`View ${sanitizeDisplayName(
                       post.author.displayName || post.author.handle,
@@ -1322,11 +1350,11 @@ function Overlay({
                     <UserAvatar
                       type="user"
                       avatar={post.author.avatar}
-                      size={32}
+                      size={36}
                     />
                     <View style={[a.flex_1]}>
                       <Text
-                        style={[a.text_md, a.font_bold]}
+                        style={[a.text_md, a.font_bold, {color: 'white'}]}
                         emoji
                         numberOfLines={1}>
                         {sanitizeDisplayName(
@@ -1334,13 +1362,12 @@ function Overlay({
                         )}
                       </Text>
                       <Text
-                        style={[a.text_sm, t.atoms.text_contrast_high]}
+                        style={[a.text_sm, {color: 'rgba(255,255,255,0.82)'}]}
                         numberOfLines={1}>
                         {handle}
                       </Text>
                     </View>
                   </Link>
-                  {/* show button based on non-reactive version, so it doesn't hide on press */}
                   {post.author.did !== currentAccount?.did &&
                     !post.author.viewer?.following && (
                       <Button
@@ -1355,7 +1382,6 @@ function Overlay({
                         size="small"
                         variant="solid"
                         color="secondary_inverted"
-                        style={[a.mb_xs]}
                         onPress={() =>
                           profile.viewer?.following
                             ? void queueUnfollow()
@@ -1374,6 +1400,88 @@ function Overlay({
                       </Button>
                     )}
                 </View>
+              </LinearGradient>
+            )}
+
+            <LinearGradient
+              colors={[
+                'rgba(0,0,0,0)',
+                'rgba(0,0,0,0.7)',
+                'rgba(0,0,0,0.95)',
+                'rgba(0,0,0,0.95)',
+              ]}
+              style={[a.w_full, a.pt_md]}>
+              <Animated.View style={[a.px_md, animatedStyle]}>
+                {!isTallVideo && (
+                  <View
+                    style={[a.w_full, a.flex_row, a.align_center, a.gap_md]}>
+                    <Link
+                      label={l`View ${sanitizeDisplayName(
+                        post.author.displayName || post.author.handle,
+                      )}'s profile`}
+                      to={{
+                        screen: 'Profile',
+                        params: {name: post.author.did},
+                      }}
+                      style={[a.flex_1, a.flex_row, a.gap_md, a.align_center]}>
+                      <UserAvatar
+                        type="user"
+                        avatar={post.author.avatar}
+                        size={32}
+                      />
+                      <View style={[a.flex_1]}>
+                        <Text
+                          style={[a.text_md, a.font_bold]}
+                          emoji
+                          numberOfLines={1}>
+                          {sanitizeDisplayName(
+                            post.author.displayName || post.author.handle,
+                          )}
+                        </Text>
+                        <Text
+                          style={[a.text_sm, t.atoms.text_contrast_high]}
+                          numberOfLines={1}>
+                          {handle}
+                        </Text>
+                      </View>
+                    </Link>
+                    {/* show button based on non-reactive version, so it doesn't hide on press */}
+                    {post.author.did !== currentAccount?.did &&
+                      !post.author.viewer?.following && (
+                        <Button
+                          label={
+                            profile.viewer?.following
+                              ? l`Following ${handle}`
+                              : l`Follow ${handle}`
+                          }
+                          accessibilityHint={
+                            profile.viewer?.following
+                              ? l`Unfollows the user`
+                              : ''
+                          }
+                          size="small"
+                          variant="solid"
+                          color="secondary_inverted"
+                          style={[a.mb_xs]}
+                          onPress={() =>
+                            profile.viewer?.following
+                              ? void queueUnfollow()
+                              : void queueFollow()
+                          }>
+                          {!!profile.viewer?.following && (
+                            <ButtonIcon icon={CheckIcon} />
+                          )}
+                          <ButtonText>
+                            {profile.viewer?.following ? (
+                              <Trans>Following</Trans>
+                            ) : (
+                              <Trans>Follow</Trans>
+                            )}
+                          </ButtonText>
+                        </Button>
+                      )}
+                  </View>
+                )}
                 {record?.text?.trim() && (
                   <ExpandableRichTextView
                     value={richText}
@@ -1428,9 +1536,7 @@ function Overlay({
         )}
           */}
       </Hider.Content>
-      {reels && (
-        <ReelsCommentsSheet control={commentsControl} post={post} />
-      )}
+      {reels && <ReelsCommentsSheet control={commentsControl} post={post} />}
     </Hider.Outer>
   )
 }
@@ -1449,6 +1555,7 @@ function ExpandableRichTextView({
   const [contentHeight, setContentHeight] = useState(0)
   const {t: l} = useLingui()
   const {screenReaderEnabled} = useA11y()
+  const isRTL = useIsRTL()
 
   if (expanded && !hasBeenExpanded) {
     setHasBeenExpanded(true)
@@ -1474,7 +1581,12 @@ function ExpandableRichTextView({
       ]}>
       <RichText
         value={value}
-        style={[a.text_sm, a.flex_1, a.leading_relaxed]}
+        style={[
+          a.text_sm,
+          a.flex_1,
+          a.leading_relaxed,
+          isRTL && {textAlign: 'right', writingDirection: 'rtl'},
+        ]}
         authorHandle={authorHandle}
         enableTags
         numberOfLines={

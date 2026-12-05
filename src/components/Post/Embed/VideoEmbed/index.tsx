@@ -19,6 +19,7 @@ import {ConstrainedImage} from '#/components/images/AutoSizedImage'
 import {PlayButtonIcon} from '#/components/video/PlayButtonIcon'
 import {useAnalytics} from '#/analytics'
 import {type app} from '#/lexicons'
+import {useNoteLayout} from '#/storage/hooks/ui-preferences'
 import {GifPresentationControls} from './GifPresentationControls'
 import {VideoEmbedInnerNative} from './VideoEmbedInner/VideoEmbedInnerNative'
 import * as VideoFallback from './VideoEmbedInner/VideoFallback'
@@ -30,6 +31,8 @@ interface Props {
 
 export function VideoEmbed({embed, post}: Props) {
   const [key, setKey] = useState(0)
+  const [noteLayout] = useNoteLayout()
+  const fullBleed = noteLayout !== 'author_column'
 
   const renderError = useCallback(
     (error: unknown) => (
@@ -62,7 +65,7 @@ export function VideoEmbed({embed, post}: Props) {
   return (
     <View style={[a.pt_xs]}>
       <ConstrainedImage
-        fullBleed
+        fullBleed={fullBleed}
         aspectRatio={constrained || 1}
         // slightly smaller max height than images
         // images use 16 / 9, for reference

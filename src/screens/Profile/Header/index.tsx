@@ -211,7 +211,14 @@ const MinimalHeader = memo(function MinimalHeader({
         {!profile.associated?.labeler
           ? moderationOpts &&
             moderation && (
-              <View style={[a.flex_row, a.justify_end, a.gap_xs]}>
+              <View
+                style={[
+                  a.flex_row,
+                  a.justify_end,
+                  a.align_center,
+                  a.gap_xs,
+                  a.flex_shrink_0,
+                ]}>
                 <HeaderStandardButtons
                   profile={profile}
                   moderation={moderation}
@@ -221,7 +228,14 @@ const MinimalHeader = memo(function MinimalHeader({
               </View>
             )
           : labeler && (
-              <View style={[a.flex_row, a.justify_end, a.gap_xs]}>
+              <View
+                style={[
+                  a.flex_row,
+                  a.justify_end,
+                  a.align_center,
+                  a.gap_xs,
+                  a.flex_shrink_0,
+                ]}>
                 <HeaderLabelerButtons profile={profile} minimal />
               </View>
             )}

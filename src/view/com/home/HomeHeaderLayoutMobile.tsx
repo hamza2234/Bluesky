@@ -10,8 +10,8 @@ import {HITSLOP_10} from '#/lib/constants'
 import {PressableScale} from '#/lib/custom-animations/PressableScale'
 import {useHaptics} from '#/lib/haptics'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
-import {useIsRTL} from '#/lib/rtl'
 import {type NavigationProp} from '#/lib/routes/types'
+import {useIsRTL} from '#/lib/rtl'
 import {emitSoftReset} from '#/state/events'
 import {useUnreadNotifications} from '#/state/queries/notifications/unread'
 import {useSession} from '#/state/session'
@@ -105,6 +105,12 @@ export function HomeHeaderLayoutMobile({
     <Layout.Header.Slot />
   )
 
+  const menuSlot = hasSession ? (
+    <Layout.Header.MenuButton />
+  ) : (
+    <Layout.Header.Slot />
+  )
+
   const composeSlot = hasSession ? (
     <Layout.Header.Slot>
       <Button
@@ -169,9 +175,11 @@ export function HomeHeaderLayoutMobile({
               {composeSlot}
               {centerLogo}
               {notificationSlot}
+              {menuSlot}
             </>
           ) : (
             <>
+              {menuSlot}
               {notificationSlot}
               {centerLogo}
               {composeSlot}

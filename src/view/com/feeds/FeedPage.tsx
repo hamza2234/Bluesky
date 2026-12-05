@@ -13,7 +13,6 @@ import {type NavigationProp, useNavigation} from '@react-navigation/native'
 import {useQueryClient} from '@tanstack/react-query'
 
 import {DISCOVER_FEED_URI, VIDEO_FEED_URIS} from '#/lib/constants'
-import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {getRootNavigation, getTabState, TabState} from '#/lib/routes/helpers'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {listenSoftReset} from '#/state/events'
@@ -31,9 +30,8 @@ import {PostFeed} from '#/view/com/posts/PostFeed'
 import {type ListMethods} from '#/view/com/util/List'
 import {LoadLatestBtn} from '#/view/com/util/load-latest/LoadLatestBtn'
 import {MainScrollProvider} from '#/view/com/util/MainScrollProvider'
-import {useBreakpoints, useTheme} from '#/alf'
+import {useBreakpoints} from '#/alf'
 import {useHeaderOffset} from '#/components/hooks/useHeaderOffset'
-import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE} from '#/env'
 import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
@@ -72,7 +70,6 @@ export function FeedPage({
   const {_} = useLingui()
   const navigation = useNavigation<NavigationProp<CommonNavigatorParams>>()
   const queryClient = useQueryClient()
-  const {openComposer} = useOpenComposer()
   const [isScrolledDown, setIsScrolledDown] = useState(false)
   const [immersiveScrolling] = useImmersiveScrolling()
   const minimalShell = useMinimalShellModeSetters()
@@ -88,7 +85,6 @@ export function FeedPage({
     const _isVideoFeed = isBskyVideoFeed || feedIsVideoMode
     return IS_NATIVE && _isVideoFeed
   }, [feedInfo])
-  const t = useTheme()
   const {gtMobile} = useBreakpoints()
 
   useEffect(() => {
@@ -139,10 +135,6 @@ export function FeedPage({
     }
     return listenSoftReset(onSoftReset)
   }, [onSoftReset, isPageFocused])
-
-  const onPressCompose = useCallback(() => {
-    openComposer({logContext: 'Fab'})
-  }, [openComposer])
 
   const onPressLoadLatest = useCallback(() => {
     scrollToTop()

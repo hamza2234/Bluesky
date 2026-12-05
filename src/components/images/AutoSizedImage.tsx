@@ -18,6 +18,7 @@ import {MediaInsetBorder} from '#/components/MediaInsetBorder'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
 import {type app} from '#/lexicons'
+import {useNoteLayout} from '#/storage/hooks/ui-preferences'
 
 export function ConstrainedImage({
   aspectRatio,
@@ -94,6 +95,8 @@ export function AutoSizedImage({
   const t = useTheme()
   const {_} = useLingui()
   const largeAlt = useLargeAltBadgeEnabled()
+  const [noteLayout] = useNoteLayout()
+  const fullBleed = noteLayout !== 'author_column'
   const containerRef = useAnimatedRef()
   const fetchedDimsRef = useRef<{width: number; height: number} | null>(null)
 
@@ -255,7 +258,7 @@ export function AutoSizedImage({
   } else {
     return (
       <ConstrainedImage
-        fullBleed
+        fullBleed={fullBleed}
         aspectRatio={constrained ?? 1}
         showPlaceholder={false}>
         <Pressable

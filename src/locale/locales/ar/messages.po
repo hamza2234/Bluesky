@@ -12463,7 +12463,7 @@ msgstr "الإبلاغ مقيد"
 #: src/components/PostControls/RepostButtonMenu.tsx:87
 msgctxt "action"
 msgid "Repost"
-msgstr "إعادة النشر"
+msgstr "إعادة نشر"
 
 #. Accessibility label for the repost button when the post has not been reposted, verb form followed by number of reposts and noun form
 #. placeholder {0}: repostCount || 0
@@ -12486,27 +12486,27 @@ msgstr "تمت إزالة إعادة النشر"
 #: src/components/PostControls/PostMenu/PostMenuControlItems.tsx:94
 msgctxt "Toast after reposting"
 msgid "Reposted"
-msgstr "أعيد نشرها"
+msgstr "تمت إعادة النشر"
 
 #: src/screens/Post/PostRepostedBy.tsx:33
 msgid "Reposted By"
-msgstr "تم إعادة النشر بواسطة"
+msgstr "تمت إعادة النشر بواسطة"
 
 #: src/view/com/posts/PostFeedReason.tsx:80
 #: src/view/com/posts/PostFeedReason.tsx:99
 msgid "Reposted by {reposter}"
-msgstr "تم إعادة نشرها بواسطة {reposter}"
+msgstr "تمت إعادة النشر بواسطة {reposter}"
 
 #: src/view/com/posts/PostFeedReason.tsx:80
 #: src/view/com/posts/PostFeedReason.tsx:97
 msgid "Reposted by you"
-msgstr "تم إعادة نشرها بواسطتك"
+msgstr "تمت إعادة النشر بواسطتك"
 
 #: src/lib/hooks/useNotificationHandler.ts:189
 #: src/screens/Settings/NotificationSettings/index.tsx:217
 #: src/screens/Settings/NotificationSettings/index.tsx:358
 msgid "Reposts"
-msgstr "يعيد النشر"
+msgstr "إعادة نشر"
 
 #: src/components/Pills.tsx:230
 msgid "Reposts Hidden"

@@ -109,6 +109,7 @@ export function PostControlButton({
 export function PostControlButtonIcon({
   icon: Comp,
   style,
+  width,
   ...rest
 }: SVGIconProps & {
   icon: React.ComponentType<SVGIconProps>
@@ -119,7 +120,7 @@ export function PostControlButtonIcon({
     <Comp
       style={[color, a.pointer_events_none, style]}
       {...rest}
-      width={big ? 26 : 23}
+      width={width ?? (big ? 26 : 23)}
     />
   )
 }

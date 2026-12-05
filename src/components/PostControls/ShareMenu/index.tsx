@@ -1,5 +1,10 @@
 import {memo, useMemo, useState} from 'react'
-import {type Insets, Platform} from 'react-native'
+import {
+  type Insets,
+  Platform,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {msg} from '@lingui/core/macro'
@@ -13,6 +18,7 @@ import {EventStopper} from '#/view/com/util/EventStopper'
 import {type ThreadItemPostNumbering} from '#/screens/PostThread/components/ThreadItemPostNumber'
 import {native} from '#/alf'
 import {ArrowShareRight_Stroke2_Corner2_Rounded as ArrowShareRightIcon} from '#/components/icons/ArrowShareRight'
+import {type Props as SVGIconProps} from '#/components/icons/common'
 import * as Menu from '#/components/Menu'
 import {useMenuControl} from '#/components/Menu'
 import {useAnalytics} from '#/analytics'
@@ -33,6 +39,11 @@ let ShareMenuButton = ({
   onShare,
   hitSlop,
   logContext,
+  icon: Icon = ArrowShareRightIcon,
+  iconStyle,
+  iconWidth,
+  style,
+  hoverStyle,
 }: {
   testID: string
   post: Shadow<app.bsky.feed.defs.PostView>
@@ -45,6 +56,11 @@ let ShareMenuButton = ({
   onShare: () => void
   hitSlop?: Insets
   logContext: 'FeedItem' | 'PostThreadItem' | 'Post' | 'ImmersiveVideo'
+  icon?: React.ComponentType<SVGIconProps>
+  iconStyle?: SVGIconProps['style']
+  iconWidth?: number
+  style?: StyleProp<ViewStyle>
+  hoverStyle?: StyleProp<ViewStyle>
 }): React.ReactNode => {
   const ax = useAnalytics()
   const {_} = useLingui()
@@ -116,8 +132,14 @@ let ShareMenuButton = ({
                 label={props.accessibilityLabel}
                 {...props}
                 onLongPress={native(onNativeLongPress)}
-                hitSlop={hitSlop}>
-                <PostControlButtonIcon icon={ArrowShareRightIcon} />
+                hitSlop={hitSlop}
+                style={style}
+                hoverStyle={hoverStyle}>
+                <PostControlButtonIcon
+                  icon={Icon}
+                  style={iconStyle}
+                  width={iconWidth}
+                />
               </PostControlButton>
             )
           }}
