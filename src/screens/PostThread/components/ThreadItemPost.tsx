@@ -6,8 +6,8 @@ import {Trans} from '@lingui/react/macro'
 
 import {MAX_POST_LINES} from '#/lib/constants'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
-import {useIsRTL} from '#/lib/rtl'
 import {makeProfileLink} from '#/lib/routes/links'
+import {useIsRTL} from '#/lib/rtl'
 import {countLines} from '#/lib/strings/helpers'
 import {
   POST_TOMBSTONE,

@@ -6,20 +6,20 @@ import {useLingui} from '@lingui/react/macro'
 import {Trans} from '@lingui/react/macro'
 
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
-import {useIsRTL} from '#/lib/rtl'
 import {makeProfileLink} from '#/lib/routes/links'
+import {useIsRTL} from '#/lib/rtl'
 import {useCurrentAccountProfile} from '#/state/queries/useCurrentAccountProfile'
 import {
   type ThreadItem,
   usePostThread,
 } from '#/state/queries/usePostThread'
+import {PostMeta} from '#/view/com/util/PostMeta'
+import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
 import {Button} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
-import {PostMeta} from '#/view/com/util/PostMeta'
-import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {type app} from '#/lexicons'
 
 type ThreadPost = Extract<ThreadItem, {type: 'threadPost'}>
@@ -72,7 +72,7 @@ export function ReelsCommentsSheet({
       <Dialog.Handle />
       <Dialog.InnerFlatList
         data={comments}
-        keyExtractor={item => item.uri}
+        keyExtractor={(item: ThreadPost) => item.uri}
         contentContainerStyle={[a.pb_4xl]}
         ListHeaderComponent={
           <View
@@ -94,7 +94,7 @@ export function ReelsCommentsSheet({
             </Text>
           </View>
         }
-        renderItem={({item}) => (
+        renderItem={({item}: {item: ThreadPost}) => (
           <CommentRow item={item} onReply={replyTo} />
         )}
         footer={
