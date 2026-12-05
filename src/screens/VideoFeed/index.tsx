@@ -1428,7 +1428,9 @@ function Overlay({
         )}
           */}
       </Hider.Content>
-      <ReelsCommentsSheet control={commentsControl} post={post} />
+      {reels && (
+        <ReelsCommentsSheet control={commentsControl} post={post} />
+      )}
     </Hider.Outer>
   )
 }
