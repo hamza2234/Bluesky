@@ -201,6 +201,8 @@ function PostInner({
         testID="postText"
         richText={richText}
         authorHandle={post.author.handle}
+        collapsedLines={post.embed ? 1 : undefined}
+        collapsedChars={post.embed ? 60 : undefined}
       />
       {!simplified && <TranslatedPost hideTranslateLink post={post} />}
     </ContentHider>

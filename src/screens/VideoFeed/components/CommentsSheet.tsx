@@ -9,10 +9,7 @@ import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {makeProfileLink} from '#/lib/routes/links'
 import {useIsRTL} from '#/lib/rtl'
 import {useCurrentAccountProfile} from '#/state/queries/useCurrentAccountProfile'
-import {
-  type ThreadItem,
-  usePostThread,
-} from '#/state/queries/usePostThread'
+import {type ThreadItem, usePostThread} from '#/state/queries/usePostThread'
 import {PostMeta} from '#/view/com/util/PostMeta'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
@@ -49,21 +46,23 @@ export function ReelsCommentsSheet({
 
   const replyTo = (target: app.bsky.feed.defs.PostView) => {
     const record = target.record as app.bsky.feed.post.Main
-    openComposer({
-      replyTo: {
-        uri: target.uri,
-        cid: target.cid,
-        text: record.text,
-        author: target.author,
-        embed: target.embed,
-        langs: record.langs,
-      },
-      onPostSuccess: data => {
-        if (data?.replyToUri && data.posts.length) {
-          thread.actions.insertReplies(data.replyToUri, data.posts)
-        }
-      },
-      logContext: 'PostReply',
+    control.close(() => {
+      openComposer({
+        replyTo: {
+          uri: target.uri,
+          cid: target.cid,
+          text: record.text,
+          author: target.author,
+          embed: target.embed,
+          langs: record.langs,
+        },
+        onPostSuccess: data => {
+          if (data?.replyToUri && data.posts.length) {
+            thread.actions.insertReplies(data.replyToUri, data.posts)
+          }
+        },
+        logContext: 'PostReply',
+      })
     })
   }
 
@@ -76,12 +75,7 @@ export function ReelsCommentsSheet({
         contentContainerStyle={[a.pb_4xl]}
         ListHeaderComponent={
           <View
-            style={[
-              a.px_lg,
-              a.py_md,
-              a.border_b,
-              t.atoms.border_contrast_low,
-            ]}>
+            style={[a.px_lg, a.py_md, a.border_b, t.atoms.border_contrast_low]}>
             <Text style={[a.text_lg, a.font_bold]}>
               <Trans>Replies</Trans>
             </Text>
@@ -197,10 +191,7 @@ function CommentRow({
           ]}
         />
         <View style={[a.flex_row, a.pt_xs]}>
-          <Button
-            label={l`Reply`}
-            onPress={() => onReply(post)}
-            hitSlop={8}>
+          <Button label={l`Reply`} onPress={() => onReply(post)} hitSlop={8}>
             {({pressed}) => (
               <Text
                 style={[

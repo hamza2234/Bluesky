@@ -20,6 +20,7 @@ import {
   type NativeStackScreenProps,
   type NotificationsTabNavigatorParams,
 } from '#/lib/routes/types'
+import {useIsRTL} from '#/lib/rtl'
 import {emitSoftReset} from '#/state/events'
 import {
   getGroupedNotificationsTop,
@@ -544,6 +545,7 @@ function NotificationsHeader({
   const {selectedPage} = Pager.usePager()
   const {gtMobile} = useBreakpoints()
   const insets = useSafeAreaInsets()
+  const isRTL = useIsRTL()
   const headerPinnedHeight = IS_NATIVE ? insets.top : 0
 
   const titleStyle = useAnimatedStyle(() => {
@@ -599,6 +601,25 @@ function NotificationsHeader({
     return {transform: [{scaleY: shownHeight / fullHeight}]}
   })
 
+  const settingsSlot = (
+    <Layout.Header.Slot>
+      <Link
+        to={{screen: 'NotificationSettings'}}
+        label={l`Notification settings`}
+        size="small"
+        variant="ghost"
+        color="secondary"
+        shape="round"
+        // Ghost buttons fill with the screen colour, which shows on the see-through header
+        style={[a.justify_center, a.bg_transparent]}>
+        <ButtonIcon
+          icon={loadingLatestPages.has(selectedPage) ? Loader : SettingsIcon}
+          size="lg"
+        />
+      </Link>
+    </Layout.Header.Slot>
+  )
+
   return (
     <View
       ref={ref}
@@ -649,32 +670,17 @@ function NotificationsHeader({
             style={[a.absolute, a.inset_0, t.atoms.bg]}
           />
         )}
-        <Layout.Header.Outer noBottomBorder sticky={false}>
-          <Layout.Header.Slot />
-          <Layout.Header.Content>
-            <Layout.Header.TitleText>
-              <Trans>Notifications</Trans>
-            </Layout.Header.TitleText>
-          </Layout.Header.Content>
-          <Layout.Header.Slot>
-            <Link
-              to={{screen: 'NotificationSettings'}}
-              label={l`Notification settings`}
-              size="small"
-              variant="ghost"
-              color="secondary"
-              shape="round"
-              // Ghost buttons fill with the screen colour, which shows on the see-through header
-              style={[a.justify_center, a.bg_transparent]}>
-              <ButtonIcon
-                icon={
-                  loadingLatestPages.has(selectedPage) ? Loader : SettingsIcon
-                }
-                size="lg"
-              />
-            </Link>
-          </Layout.Header.Slot>
-        </Layout.Header.Outer>
+        <View style={a.px_sm}>
+          <Layout.Header.Outer noBottomBorder sticky={false}>
+            {isRTL ? settingsSlot : <Layout.Header.Slot />}
+            <Layout.Header.Content>
+              <Layout.Header.TitleText>
+                <Trans>Notifications</Trans>
+              </Layout.Header.TitleText>
+            </Layout.Header.Content>
+            {isRTL ? <Layout.Header.Slot /> : settingsSlot}
+          </Layout.Header.Outer>
+        </View>
       </Animated.View>
       <Animated.View
         style={pillsStyle}

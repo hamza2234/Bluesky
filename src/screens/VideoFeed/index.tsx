@@ -1,10 +1,11 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
   I18nManager,
-  LayoutAnimation,
   type ListRenderItem,
   Pressable,
   ScrollView,
+  type StyleProp,
+  type TextStyle,
   View,
 } from 'react-native'
 import {
@@ -64,7 +65,6 @@ import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {cleanError} from '#/lib/strings/errors'
 import {sanitizeDisplayHandle} from '#/lib/strings/handles'
 import {logger} from '#/logger'
-import {useA11y} from '#/state/a11y'
 import {
   POST_TOMBSTONE,
   type Shadow,
@@ -1017,9 +1017,9 @@ function ReelsActions({
           style={reelsButtonStyle}
           hoverStyle={reelsButtonHoverStyle}>
           {isLiked ? (
-            <HeartFilledIcon width={34} style={{color: t.palette.pink}} />
+            <HeartFilledIcon width={38} style={{color: t.palette.pink}} />
           ) : (
-            <HeartIcon width={34} style={{color: 'white'}} />
+            <HeartIcon width={38} style={{color: 'white'}} />
           )}
         </PostControlButton>
         <Text style={[a.text_xs, a.font_semi_bold, {color: 'white'}]}>
@@ -1033,7 +1033,7 @@ function ReelsActions({
           onPress={onReply}
           style={reelsButtonStyle}
           hoverStyle={reelsButtonHoverStyle}>
-          <BubbleIcon width={34} style={{color: 'white'}} />
+          <BubbleIcon width={38} style={{color: 'white'}} />
         </PostControlButton>
         <Text style={[a.text_xs, a.font_semi_bold, {color: 'white'}]}>
           {formatPostStatCount(post.replyCount ?? 0)}
@@ -1052,11 +1052,11 @@ function ReelsActions({
           hoverStyle={reelsButtonHoverStyle}>
           {isReposted ? (
             <RepostActiveIcon
-              width={34}
+              width={38}
               style={{color: t.palette.positive_500}}
             />
           ) : (
-            <RepostIcon width={34} style={{color: 'white'}} />
+            <RepostIcon width={38} style={{color: 'white'}} />
           )}
         </PostControlButton>
         <Text style={[a.text_xs, a.font_semi_bold, {color: 'white'}]}>
@@ -1074,9 +1074,9 @@ function ReelsActions({
         style={reelsButtonStyle}
         hoverStyle={reelsButtonHoverStyle}>
         {isBookmarked ? (
-          <BookmarkFilledIcon width={34} style={{color: 'white'}} />
+          <BookmarkFilledIcon width={38} style={{color: 'white'}} />
         ) : (
-          <BookmarkIcon width={34} style={{color: 'white'}} />
+          <BookmarkIcon width={38} style={{color: 'white'}} />
         )}
       </PostControlButton>
       {record && (
@@ -1089,7 +1089,7 @@ function ReelsActions({
           onShare={onShare}
           logContext="ImmersiveVideo"
           icon={ShareIcon}
-          iconWidth={34}
+          iconWidth={38}
           iconStyle={{color: 'white'}}
           style={reelsButtonStyle}
           hoverStyle={reelsButtonHoverStyle}
@@ -1205,7 +1205,7 @@ function Overlay({
                   right: 0,
                   bottom: 0,
                   paddingTop: 40,
-                  paddingBottom: bottom + 156,
+                  paddingBottom: bottom + 72,
                   paddingLeft: rtl ? 88 : 16,
                   paddingRight: rtl ? 16 : 88,
                 },
@@ -1213,6 +1213,7 @@ function Overlay({
               pointerEvents="box-none">
               <View
                 style={[
+                  a.w_full,
                   a.gap_xs,
                   {alignItems: rtl ? 'flex-end' : 'flex-start'},
                 ]}>
@@ -1260,18 +1261,21 @@ function Overlay({
                   </View>
                 </View>
                 {record?.text?.trim() ? (
-                  <RichText
+                  <ExpandableRichTextView
                     value={richText}
-                    style={[
+                    authorHandle={post.author.handle}
+                    collapsedLines={1}
+                    textStyle={[
                       a.text_md,
-                      a.pt_xs,
                       {
                         color: 'white',
+                        textAlign: rtl ? 'right' : 'left',
+                        writingDirection: rtl ? 'rtl' : 'ltr',
                         textShadowColor: 'rgba(0,0,0,0.6)',
                         textShadowRadius: 4,
                       },
                     ]}
-                    numberOfLines={4}
+                    toggleStyle={{color: 'white'}}
                   />
                 ) : null}
                 <View style={[a.flex_row, a.align_center, a.gap_xs, a.pt_xs]}>
@@ -1288,7 +1292,7 @@ function Overlay({
                 a.absolute,
                 a.z_30,
                 {
-                  bottom: bottom + 178,
+                  bottom: bottom + 104,
                   [rtl ? 'left' : 'right']: 10,
                 },
               ]}>
@@ -1544,70 +1548,93 @@ function Overlay({
 function ExpandableRichTextView({
   value,
   authorHandle,
+  collapsedLines = 1,
+  textStyle,
+  toggleStyle,
 }: {
   value: RichTextAPI
   authorHandle?: string
+  collapsedLines?: number
+  textStyle?: StyleProp<TextStyle>
+  toggleStyle?: StyleProp<TextStyle>
 }) {
   const {height: screenHeight} = useSafeAreaFrame()
   const [expanded, setExpanded] = useState(false)
-  const [hasBeenExpanded, setHasBeenExpanded] = useState(false)
-  const [constrained, setConstrained] = useState(false)
-  const [contentHeight, setContentHeight] = useState(0)
+  const [measuredLines, setMeasuredLines] = useState(0)
+  const [measured, setMeasured] = useState(false)
   const {t: l} = useLingui()
-  const {screenReaderEnabled} = useA11y()
   const isRTL = useIsRTL()
+  const canExpand = measured && measuredLines > collapsedLines
 
-  if (expanded && !hasBeenExpanded) {
-    setHasBeenExpanded(true)
-  }
+  const text = (
+    <RichText
+      value={value}
+      style={[
+        a.text_sm,
+        a.leading_relaxed,
+        isRTL && {textAlign: 'right', writingDirection: 'rtl'},
+        textStyle,
+      ]}
+      authorHandle={authorHandle}
+      enableTags
+      numberOfLines={expanded ? undefined : collapsedLines}
+    />
+  )
 
   return (
-    <ScrollView
-      scrollEnabled={expanded}
-      onContentSizeChange={(_w, h) => {
-        if (hasBeenExpanded) {
-          LayoutAnimation.configureNext({
-            duration: 500,
-            update: {type: 'spring', springDamping: 0.6},
-          })
-        }
-        setContentHeight(h)
-      }}
-      style={{height: Math.min(contentHeight, screenHeight * 0.5)}}
-      contentContainerStyle={[
-        a.py_sm,
-        a.gap_xs,
-        expanded ? [a.align_start] : a.flex_row,
-      ]}>
-      <RichText
-        value={value}
-        style={[
-          a.text_sm,
-          a.flex_1,
-          a.leading_relaxed,
-          isRTL && {textAlign: 'right', writingDirection: 'rtl'},
-        ]}
-        authorHandle={authorHandle}
-        enableTags
-        numberOfLines={
-          expanded || screenReaderEnabled ? undefined : constrained ? 2 : 2
-        }
-        onTextLayout={evt => {
-          if (!constrained && evt.nativeEvent.lines.length > 1) {
-            setConstrained(true)
-          }
-        }}
-      />
-      {constrained && !screenReaderEnabled && (
+    <View style={[a.w_full, a.pt_xs]}>
+      {expanded ? (
+        <ScrollView
+          style={{maxHeight: screenHeight * 0.35}}
+          contentContainerStyle={[a.gap_xs]}>
+          {text}
+        </ScrollView>
+      ) : (
+        text
+      )}
+      {!measured && (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[a.absolute, {left: 0, right: 0, top: 0, opacity: 0}]}>
+          <RichText
+            value={value}
+            style={[
+              a.text_sm,
+              a.leading_relaxed,
+              isRTL && {textAlign: 'right', writingDirection: 'rtl'},
+              textStyle,
+            ]}
+            authorHandle={authorHandle}
+            enableTags
+            onTextLayout={evt => {
+              setMeasuredLines(evt.nativeEvent.lines.length)
+              setMeasured(true)
+            }}
+          />
+        </View>
+      )}
+      {canExpand && (
         <Pressable
           accessibilityHint={l`Expands or collapses post text`}
           accessibilityLabel={expanded ? l`Read less` : l`Read more`}
+          accessibilityRole="button"
           hitSlop={HITSLOP_20}
           onPress={() => setExpanded(prev => !prev)}
-          style={[a.absolute, a.inset_0]}
-        />
+          style={[a.self_start, a.pt_2xs]}>
+          <Text
+            style={[
+              a.text_xs,
+              a.font_semi_bold,
+              toggleStyle,
+              isRTL && {textAlign: 'right'},
+            ]}>
+            {expanded ? <Trans>Hide</Trans> : <Trans>Show more</Trans>}
+          </Text>
+        </Pressable>
       )}
-    </ScrollView>
+    </View>
   )
 }
 

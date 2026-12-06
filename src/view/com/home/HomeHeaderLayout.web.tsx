@@ -57,67 +57,75 @@ function HomeHeaderLayoutDesktopAndTablet({
     <>
       {hasSession && (
         <Layout.Center>
-          <View
-            style={[a.flex_row, a.align_center, gutters, a.pt_md, t.atoms.bg]}>
+          <View style={a.px_sm}>
             <View
               style={[
-                a.flex_1,
                 a.flex_row,
                 a.align_center,
-                {flexDirection: isRTL ? 'row-reverse' : 'row'},
+                gutters,
+                a.pt_md,
+                t.atoms.bg,
               ]}>
-              <Link
-                to="/notifications"
-                hitSlop={HITSLOP_10}
-                label={_(msg`Notifications`)}
-                size="small"
-                variant="ghost"
-                color="secondary"
-                shape="square"
-                onPress={() => {
-                  ax.metric('nav:click', {
-                    item: 'notifications',
-                    surface: 'topBar',
-                  })
-                }}
-                style={[a.justify_center]}>
-                <View>
-                  <ButtonIcon
-                    icon={notificationCount ? BellFilled : Bell}
-                    size="lg"
-                  />
-                  {notificationCount ? (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        right: 0,
-                        width: 8,
-                        height: 8,
-                        borderRadius: 4,
-                        backgroundColor: t.palette.primary_500,
-                      }}
+              <View
+                style={[
+                  a.flex_1,
+                  a.flex_row,
+                  a.align_center,
+                  {flexDirection: isRTL ? 'row-reverse' : 'row'},
+                ]}>
+                <Link
+                  to="/notifications"
+                  hitSlop={HITSLOP_10}
+                  label={_(msg`Notifications`)}
+                  size="small"
+                  variant="ghost"
+                  color="secondary"
+                  shape="square"
+                  onPress={() => {
+                    ax.metric('nav:click', {
+                      item: 'notifications',
+                      surface: 'topBar',
+                    })
+                  }}
+                  style={[a.justify_center]}>
+                  <View>
+                    <ButtonIcon
+                      icon={notificationCount ? BellFilled : Bell}
+                      size="lg"
                     />
-                  ) : null}
+                    {notificationCount ? (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          right: 0,
+                          width: 8,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: t.palette.primary_500,
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                </Link>
+                <View style={[a.flex_1, a.align_center, a.justify_center]}>
+                  <Logo width={logoVariant === 'kawaii' ? 60 : 28} />
                 </View>
-              </Link>
-              <View style={[a.flex_1, a.align_center, a.justify_center]}>
-                <Logo width={logoVariant === 'kawaii' ? 60 : 28} />
+                <Button
+                  testID="viewHeaderComposeBtn"
+                  label={_(msg`Compose new post`)}
+                  size="small"
+                  variant="ghost"
+                  color="secondary"
+                  shape="round"
+                  onPress={() => {
+                    ax.metric('nav:click', {item: 'compose', surface: 'topBar'})
+                    openComposer({logContext: 'Fab'})
+                  }}
+                  style={[a.justify_center]}>
+                  <ButtonIcon icon={Plus} size="md" />
+                </Button>
               </View>
-              <Button
-                testID="viewHeaderComposeBtn"
-                label={_(msg`Compose new post`)}
-                size="small"
-                variant="ghost"
-                color="secondary"
-                shape="round"
-                onPress={() => {
-                  ax.metric('nav:click', {item: 'compose', surface: 'topBar'})
-                  openComposer({logContext: 'Fab'})
-                }}
-                style={[a.justify_center]}>
-                <ButtonIcon icon={Plus} size="md" />
-              </Button>
             </View>
           </View>
         </Layout.Center>

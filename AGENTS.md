@@ -607,3 +607,15 @@ combined patch. See `patches/react-native/README.md`.
 | Query hooks       | `src/state/queries/*.ts`                     |
 | Session state     | `src/state/session/index.tsx`                |
 | i18n setup        | `src/locale/i18n.ts`                         |
+
+## Live dev reload
+
+To reload connected Expo dev clients without restarting Metro:
+
+```js
+const WebSocket = require('ws')
+const ws = new WebSocket('ws://localhost:12000/message')
+ws.on('open', () => ws.send(JSON.stringify({version: 2, method: 'reload'})))
+```
+
+The message socket requires protocol `version: 2`. Do not send an `Origin` header unless it matches the dev server host, or the trust check will reject the connection.

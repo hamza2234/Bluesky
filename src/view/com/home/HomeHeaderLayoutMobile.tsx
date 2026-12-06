@@ -13,6 +13,7 @@ import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {type NavigationProp} from '#/lib/routes/types'
 import {useIsRTL} from '#/lib/rtl'
 import {emitSoftReset} from '#/state/events'
+import {useUnreadMessageCount} from '#/state/queries/messages/list-conversations'
 import {useUnreadNotifications} from '#/state/queries/notifications/unread'
 import {useSession} from '#/state/session'
 import {useShellHeaderLayout} from '#/state/shell/shell-layout'
@@ -30,6 +31,10 @@ import {
   Bell_Filled_Corner0_Rounded as BellFilled,
   Bell_Stroke2_Corner0_Rounded as Bell,
 } from '#/components/icons/Bell'
+import {
+  Message_Stroke2_Corner0_Rounded as Message,
+  Message_Stroke2_Corner0_Rounded_Filled as MessageFilled,
+} from '#/components/icons/Message'
 import {PlusLarge_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
@@ -50,6 +55,7 @@ export function HomeHeaderLayoutMobile({
   const headerMinimalShellTransform = useHomeHeaderTransform()
   const {hasSession} = useSession()
   const notificationCount = useUnreadNotifications()
+  const unreadMessages = useUnreadMessageCount()
   const haptics = useHaptics()
   const {navigate} = useNavigation<NavigationProp>()
   const {gtMobile} = useBreakpoints()
@@ -105,8 +111,47 @@ export function HomeHeaderLayoutMobile({
     <Layout.Header.Slot />
   )
 
-  const menuSlot = hasSession ? (
-    <Layout.Header.MenuButton />
+  const hasUnreadMessages = unreadMessages.count > 0 || unreadMessages.hasNew
+
+  const messagesSlot = hasSession ? (
+    <Layout.Header.Slot>
+      <Link
+        testID="viewHeaderMessagesBtn"
+        to={{screen: 'Messages'}}
+        hitSlop={HITSLOP_10}
+        label={_(msg`Chat`)}
+        size="small"
+        variant="ghost"
+        color="secondary"
+        shape="square"
+        onPress={() => {
+          ax.metric('nav:click', {
+            item: 'chat',
+            surface: 'topBar',
+          })
+        }}
+        style={[a.justify_center, a.bg_transparent]}>
+        <View>
+          <ButtonIcon
+            icon={hasUnreadMessages ? MessageFilled : Message}
+            size="lg"
+          />
+          {hasUnreadMessages ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: t.palette.primary_500,
+              }}
+            />
+          ) : null}
+        </View>
+      </Link>
+    </Layout.Header.Slot>
   ) : (
     <Layout.Header.Slot />
   )
@@ -169,23 +214,27 @@ export function HomeHeaderLayoutMobile({
           headerMinimalShellTransform,
         ]}
         onLayout={onLayout}>
-        <Layout.Header.Outer noBottomBorder>
-          {isRTL ? (
-            <>
-              {composeSlot}
-              {centerLogo}
-              {notificationSlot}
-              {menuSlot}
-            </>
-          ) : (
-            <>
-              {menuSlot}
-              {notificationSlot}
-              {centerLogo}
-              {composeSlot}
-            </>
-          )}
-        </Layout.Header.Outer>
+        <View style={a.px_sm}>
+          <Layout.Header.Outer noBottomBorder>
+            {isRTL ? (
+              <>
+                {notificationSlot}
+                <Layout.Header.Slot />
+                {centerLogo}
+                {composeSlot}
+                {messagesSlot}
+              </>
+            ) : (
+              <>
+                {messagesSlot}
+                {composeSlot}
+                {centerLogo}
+                <Layout.Header.Slot />
+                {notificationSlot}
+              </>
+            )}
+          </Layout.Header.Outer>
+        </View>
         {children}
       </Animated.View>
     </>

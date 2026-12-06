@@ -7,7 +7,6 @@ import {useLingui} from '@lingui/react/macro'
 import {CountWheel} from '#/lib/custom-animations/CountWheel'
 import {AnimatedLikeIcon} from '#/lib/custom-animations/LikeIcon'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
-import {useIsRTL} from '#/lib/rtl'
 import {type Shadow} from '#/state/cache/types'
 import {
   usePostLikeMutationQueue,
@@ -66,7 +65,6 @@ let PostControls = ({
 }): React.ReactNode => {
   const ax = useAnalytics()
   const t = useTheme()
-  const isRTL = useIsRTL()
   const {t: l} = useLingui()
   const {openComposer} = useOpenComposer()
   const feedItem = useFeedItemFeedback()
@@ -174,9 +172,9 @@ let PostControls = ({
   return (
     <View
       style={[
+        a.w_full,
         a.flex_row,
         a.align_center,
-        isRTL ? a.justify_end : a.justify_between,
         !big && a.pt_2xs,
         a.gap_xs,
         style,
@@ -266,6 +264,8 @@ let PostControls = ({
       />
 
       <BookmarkButton post={post} big={big} logContext={logContext} />
+
+      <View style={[a.flex_1, {minWidth: 12}]} />
 
       <ShareMenuButton
         testID="postShareBtn"

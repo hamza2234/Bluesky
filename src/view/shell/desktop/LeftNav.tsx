@@ -89,6 +89,10 @@ import {
   Message_Stroke2_Corner0_Rounded as MessageIcon,
   Message_Stroke2_Corner0_Rounded_Filled as MessageFilledIcon,
 } from '#/components/icons/Message'
+import {
+  Play_Filled_Corner2_Rounded as ReelsFilledIcon,
+  Play_Stroke2_Corner2_Rounded as ReelsIcon,
+} from '#/components/icons/Play'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {
   SettingsGear2_Filled_Corner0_Rounded as SettingsFilledIcon,
@@ -98,7 +102,6 @@ import {
   UserCircle_Filled_Corner0_Rounded as UserCircleFilledIcon,
   UserCircle_Stroke2_Corner0_Rounded as UserCircleIcon,
 } from '#/components/icons/UserCircle'
-import {VideoClip_Stroke2_Corner0_Rounded as ReelsIcon} from '#/components/icons/VideoClip'
 import {
   CENTER_COLUMN_OFFSET,
   CENTER_COLUMN_WIDTH,
@@ -758,7 +761,7 @@ export function DesktopLeftNav({
             navItem="reels"
             onNavigateTab={onNavigateTab}
             minimal={leftNavMinimal}
-            icons={{inactive: ReelsIcon, active: ReelsIcon}}
+            icons={{inactive: ReelsIcon, active: ReelsFilledIcon}}
           />
           <NavItem
             label={l`Notifications`}

@@ -17,8 +17,8 @@ import {Button} from '#/components/Button'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
 
-const COLLAPSED_LINES = 4
-const COLLAPSED_CHARS = 180
+const DEFAULT_COLLAPSED_LINES = 4
+const DEFAULT_COLLAPSED_CHARS = 180
 
 export function PostCaption({
   richText,
@@ -28,6 +28,8 @@ export function PostCaption({
   textStyle,
   suffix,
   suffixOffset,
+  collapsedLines = DEFAULT_COLLAPSED_LINES,
+  collapsedChars = DEFAULT_COLLAPSED_CHARS,
 }: {
   richText: RichTextAPI
   authorHandle: string
@@ -36,15 +38,22 @@ export function PostCaption({
   textStyle?: TextStyleProp['style']
   suffix?: React.ReactNode
   suffixOffset?: number
+  collapsedLines?: number
+  collapsedChars?: number
 }) {
   const t = useTheme()
   const isRTL = useIsRTL()
   const {t: l} = useLingui()
   const [expanded, setExpanded] = useState(false)
+  const [measuredLines, setMeasuredLines] = useState(0)
+  const [measured, setMeasured] = useState(false)
+  const isCustomLineLimit = collapsedLines !== DEFAULT_COLLAPSED_LINES
 
-  const canCollapse =
-    countLines(richText.text) > COLLAPSED_LINES ||
-    richText.text.length > COLLAPSED_CHARS
+  const canCollapse = isCustomLineLimit
+    ? (measured && measuredLines > collapsedLines) ||
+      richText.text.length > collapsedChars
+    : countLines(richText.text) + 1 > collapsedLines ||
+      richText.text.length > collapsedChars
   const collapsed = canCollapse && !expanded
 
   const onPressToggle = useCallback(
@@ -64,7 +73,7 @@ export function PostCaption({
         enableTags
         testID={testID}
         value={richText}
-        numberOfLines={collapsed ? COLLAPSED_LINES : undefined}
+        numberOfLines={collapsed ? collapsedLines : undefined}
         style={[
           a.flex_1,
           a.text_md,
@@ -76,6 +85,28 @@ export function PostCaption({
         suffixOffset={suffixOffset}
         suffix={!collapsed ? suffix : undefined}
       />
+      {isCustomLineLimit && !measured && (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[a.absolute, {left: 0, right: 0, top: 0, opacity: 0}]}>
+          <RichText
+            value={richText}
+            style={[
+              a.text_md,
+              isRTL && {textAlign: 'right', writingDirection: 'rtl'},
+              textStyle,
+            ]}
+            authorHandle={authorHandle}
+            shouldProxyLinks={true}
+            onTextLayout={evt => {
+              setMeasuredLines(evt.nativeEvent.lines.length)
+              setMeasured(true)
+            }}
+          />
+        </View>
+      )}
       {canCollapse && (
         <Button
           label={expanded ? l`Hide` : l`Show more`}

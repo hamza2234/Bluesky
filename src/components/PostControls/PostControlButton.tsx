@@ -43,10 +43,10 @@ export function PostControlButton({
       big,
       active,
       color: {
-        color: activeColor && active ? activeColor : t.palette.contrast_500,
+        color: activeColor && active ? activeColor : t.atoms.text.color,
       },
     }),
-    [big, active, activeColor, t.palette.contrast_500],
+    [big, active, activeColor, t.atoms.text.color],
   )
 
   const style = useMemo(
@@ -120,7 +120,7 @@ export function PostControlButtonIcon({
     <Comp
       style={[color, a.pointer_events_none, style]}
       {...rest}
-      width={width ?? (big ? 26 : 23)}
+      width={width ?? (big ? 28 : 24)}
     />
   )
 }

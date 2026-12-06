@@ -38,7 +38,10 @@ import {
   Message_Stroke2_Corner0_Rounded as Message,
   Message_Stroke2_Corner0_Rounded_Filled as MessageFilled,
 } from '#/components/icons/Message'
-import {VideoClip_Stroke2_Corner0_Rounded as ReelsIcon} from '#/components/icons/VideoClip'
+import {
+  Play_Filled_Corner2_Rounded as ReelsFilledIcon,
+  Play_Stroke2_Corner2_Rounded as ReelsIcon,
+} from '#/components/icons/Play'
 import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
@@ -148,17 +151,20 @@ export function BottomBarWeb() {
               }}
             </NavItem>
             <NavItem routeName="Reels" href="/reels" navItem="reels">
-              {({isActive}) => (
-                <ReelsIcon
-                  aria-hidden={true}
-                  width={iconWidth}
-                  style={[
-                    styles.ctrlIcon,
-                    t.atoms.text,
-                    isActive && {color: t.palette.primary_500},
-                  ]}
-                />
-              )}
+              {({isActive}) => {
+                const Icon = isActive ? ReelsFilledIcon : ReelsIcon
+                return (
+                  <Icon
+                    aria-hidden={true}
+                    width={iconWidth}
+                    style={[
+                      styles.ctrlIcon,
+                      t.atoms.text,
+                      isActive && {color: t.palette.primary_500},
+                    ]}
+                  />
+                )
+              }}
             </NavItem>
 
             {hasSession && (

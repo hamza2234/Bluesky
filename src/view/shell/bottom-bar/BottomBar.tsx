@@ -2,7 +2,6 @@ import {type JSX, useCallback} from 'react'
 import {type GestureResponderEvent, StyleSheet, View} from 'react-native'
 import Animated from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
-import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {type BottomTabBarProps} from '@react-navigation/bottom-tabs'
 import {StackActions} from '@react-navigation/native'
@@ -19,8 +18,6 @@ import {getTabState, TabState} from '#/lib/routes/helpers'
 import {type SharedNavTab, TAB_TO_NAV_ITEM} from '#/lib/routes/tab-to-nav-item'
 import {emitSoftReset} from '#/state/events'
 import {useHomeBadge} from '#/state/home-badge'
-import {useUnreadMessageCount} from '#/state/queries/messages/list-conversations'
-import {useUpdateAllRead} from '#/state/queries/messages/update-all-read'
 import {useProfileQuery} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
@@ -33,25 +30,18 @@ import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import {SwitchAccountDialog} from '#/components/dialogs/SwitchAccount'
-import {CircleCheck_Stroke2_Corner0_Rounded as CircleCheckIcon} from '#/components/icons/CircleCheck'
 import {
   HomeOpen_Filled_Corner0_Rounded as HomeFilled,
   HomeOpen_Stoke2_Corner0_Rounded as Home,
 } from '#/components/icons/HomeOpen'
-import {Inbox_Stroke2_Corner2_Rounded as InboxIcon} from '#/components/icons/Inbox'
 import {
   MagnifyingGlass_Filled_Stroke2_Corner0_Rounded as MagnifyingGlassFilled,
   MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlass,
 } from '#/components/icons/MagnifyingGlass'
 import {
-  Message_Stroke2_Corner0_Rounded as Message,
-  Message_Stroke2_Corner0_Rounded_Filled as MessageFilled,
-} from '#/components/icons/Message'
-import {VideoClip_Stroke2_Corner0_Rounded as ReelsIcon} from '#/components/icons/VideoClip'
-import * as Menu from '#/components/Menu'
-import * as Toast from '#/components/Toast'
-import {Text} from '#/components/Typography'
-import {useAgeAssurance} from '#/ageAssurance'
+  Play_Filled_Corner2_Rounded as ReelsFilledIcon,
+  Play_Stroke2_Corner2_Rounded as ReelsIcon,
+} from '#/components/icons/Play'
 import {useAnalytics} from '#/analytics'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
@@ -66,18 +56,15 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const ax = useAnalytics()
   const safeAreaInsets = useSafeAreaInsets()
   const {footerHeight} = useShellLayout()
-  const {isAtHome, isAtSearch, isAtReels, isAtMyProfile, isAtMessages} =
+  const {isAtHome, isAtSearch, isAtReels, isAtMyProfile} =
     useNavigationTabState()
-  const numUnreadMessages = useUnreadMessageCount()
   const hasHomeBadge = useHomeBadge()
-  const aa = useAgeAssurance()
   const footerMinimalShellTransform = useMinimalShellFooterTransform()
   const {data: profile} = useProfileQuery({did: currentAccount?.did})
   const {requestSwitchToAccount} = useLoggedOutViewControls()
   const closeAllActiveElements = useCloseAllActiveElements()
   const dedupe = useDedupe()
   const accountSwitchControl = useDialogControl()
-  const messagesMenuControl = Menu.useMenuControl()
   const haptics = useHaptics()
   const hideBorder = useHideBottomBarBorder()
   const [navigationLayout] = useNavigationLayout()
@@ -155,20 +142,11 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const onPressProfile = useCallback(() => {
     onPressTab('MyProfile')
   }, [onPressTab])
-  const onPressMessages = useCallback(() => {
-    onPressTab('Messages')
-  }, [onPressTab])
 
   const onLongPressProfile = useCallback(() => {
     haptics.longPress()
     accountSwitchControl.open()
   }, [accountSwitchControl, haptics])
-
-  const onLongPressMessages = useCallback(() => {
-    if (aa.flags.chatDisabled) return
-    haptics.longPress()
-    messagesMenuControl.open()
-  }, [aa.flags.chatDisabled, messagesMenuControl, haptics])
 
   const [demoMode] = useDemoMode()
   const {isActive: live} = useActorStatus(profile)
@@ -177,7 +155,6 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   return (
     <>
       <SwitchAccountDialog control={accountSwitchControl} />
-      <MessagesTabMenu control={messagesMenuControl} />
       <Animated.View
         style={[
           styles.bottomBar,
@@ -238,60 +215,26 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarReelsBtn"
               icon={
-                <ReelsIcon
-                  width={iconWidth}
-                  style={[
-                    styles.ctrlIcon,
-                    t.atoms.text,
-                    isAtReels && {color: t.palette.primary_500},
-                  ]}
-                />
+                isAtReels ? (
+                  <ReelsFilledIcon
+                    width={iconWidth}
+                    style={[
+                      styles.ctrlIcon,
+                      t.atoms.text,
+                      {color: t.palette.primary_500},
+                    ]}
+                  />
+                ) : (
+                  <ReelsIcon
+                    width={iconWidth}
+                    style={[styles.ctrlIcon, t.atoms.text]}
+                  />
+                )
               }
               onPress={onPressReels}
               accessibilityRole="tab"
               accessibilityLabel={l`Reels`}
               accessibilityHint=""
-            />
-            <Btn
-              testID="bottomBarMessagesBtn"
-              icon={
-                isAtMessages ? (
-                  <MessageFilled
-                    width={iconWidth - 1}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
-                  />
-                ) : (
-                  <Message
-                    width={iconWidth - 1}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
-                  />
-                )
-              }
-              onPress={onPressMessages}
-              onLongPress={onLongPressMessages}
-              notificationCount={
-                aa.flags.chatDisabled ? undefined : numUnreadMessages.numUnread
-              }
-              hasNew={aa.flags.chatDisabled ? false : numUnreadMessages.hasNew}
-              accessible={true}
-              accessibilityRole="tab"
-              accessibilityLabel={l`Chat`}
-              accessibilityHint={
-                !aa.flags.chatDisabled && numUnreadMessages.count > 0
-                  ? numUnreadMessages.numUnread?.includes('+')
-                    ? l({
-                        message: `${numUnreadMessages.numUnread} unread items`,
-                        comment:
-                          'Accessibility hint for the bottom bar chat icon when the number of unread messages exceeds the cap, with the + symbol already included – for example, 99+ unread items',
-                      })
-                    : l({
-                        message: plural(numUnreadMessages.numUnread ?? 0, {
-                          one: '# unread item',
-                          other: '# unread items',
-                        }),
-                      })
-                  : ''
-              }
             />
             <Btn
               testID="bottomBarProfileBtn"
@@ -387,7 +330,6 @@ interface BtnProps extends Pick<
 > {
   testID?: string
   icon: JSX.Element
-  notificationCount?: string
   hasNew?: boolean
   onPress?: (event: GestureResponderEvent) => void
   onLongPress?: (event: GestureResponderEvent) => void
@@ -397,7 +339,6 @@ function Btn({
   testID,
   icon,
   hasNew,
-  notificationCount,
   onPress,
   onLongPress,
   accessible,
@@ -419,71 +360,11 @@ function Btn({
       accessibilityLargeContentTitle={accessibilityLabel}
       accessibilityShowsLargeContentViewer>
       {icon}
-      {notificationCount ? (
-        <View
-          style={[
-            styles.notificationCount,
-            a.rounded_full,
-            {backgroundColor: t.palette.primary_500},
-          ]}>
-          <Text
-            style={styles.notificationCountLabel}
-            maxFontSizeMultiplier={1.5}>
-            {notificationCount}
-          </Text>
-        </View>
-      ) : hasNew ? (
+      {hasNew ? (
         <View
           style={[styles.hasNewBadge, {backgroundColor: t.palette.primary_500}]}
         />
       ) : null}
     </PressableScale>
-  )
-}
-
-function MessagesTabMenu({control}: {control: Menu.MenuControlProps}) {
-  const {t: l} = useLingui()
-
-  const {mutate: markAllChatsRead} = useUpdateAllRead('accepted', {
-    onMutate: () => {
-      Toast.show(l`Marked all chats as read`, {type: 'success'})
-    },
-    onError: () => {
-      Toast.show(l`Failed to mark all chats as read`, {type: 'error'})
-    },
-  })
-
-  const {mutate: markAllRequestsRead} = useUpdateAllRead('request', {
-    onMutate: () => {
-      Toast.show(l`Marked all requests as read`, {type: 'success'})
-    },
-    onError: () => {
-      Toast.show(l`Failed to mark all requests as read`, {type: 'error'})
-    },
-  })
-
-  return (
-    <Menu.Root control={control}>
-      <Menu.Outer showCancel>
-        <Menu.Group>
-          <Menu.Item
-            label={l`Mark all chats as read`}
-            onPress={() => markAllChatsRead()}>
-            <Menu.ItemIcon icon={CircleCheckIcon} />
-            <Menu.ItemText>
-              <Trans>Mark all chats as read</Trans>
-            </Menu.ItemText>
-          </Menu.Item>
-          <Menu.Item
-            label={l`Mark all requests as read`}
-            onPress={() => markAllRequestsRead()}>
-            <Menu.ItemIcon icon={InboxIcon} />
-            <Menu.ItemText>
-              <Trans>Mark all requests as read</Trans>
-            </Menu.ItemText>
-          </Menu.Item>
-        </Menu.Group>
-      </Menu.Outer>
-    </Menu.Root>
   )
 }

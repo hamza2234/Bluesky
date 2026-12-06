@@ -592,6 +592,8 @@ let PostContent = ({
           richText={richText}
           authorHandle={postAuthor.handle}
           suffixOffset={POST_NUMBER_INLINE_OFFSET}
+          collapsedLines={postEmbed ? 1 : undefined}
+          collapsedChars={postEmbed ? 60 : undefined}
           suffix={
             showPostNumber ? (
               <ThreadItemPostNumber value={postNumbering} />

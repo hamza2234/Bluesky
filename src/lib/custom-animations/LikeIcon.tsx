@@ -76,7 +76,7 @@ export function AnimatedLikeIcon({
   hasBeenToggled: boolean
 }) {
   const t = useTheme()
-  const size = big ? 26 : 23
+  const size = big ? 28 : 24
   const shouldAnimate = !useReducedMotion() && hasBeenToggled
 
   return (
@@ -89,7 +89,7 @@ export function AnimatedLikeIcon({
           </Animated.View>
         ) : (
           <HeartIconOutline
-            style={[{color: t.palette.contrast_500}, {pointerEvents: 'none'}]}
+            style={[{color: t.atoms.text.color}, {pointerEvents: 'none'}]}
             width={size}
           />
         )}
