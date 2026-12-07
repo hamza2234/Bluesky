@@ -7,3 +7,11 @@ CREATE TABLE IF NOT EXISTS story_users (
   last_seen  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS story_users_exp ON story_users(expires_at);
+
+CREATE TABLE IF NOT EXISTS story_compat (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  title    TEXT NOT NULL,
+  subtitle TEXT NOT NULL DEFAULT '',
+  keywords TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS story_compat_title ON story_compat(title);
