@@ -58,6 +58,7 @@ import {
   type SearchTabNavigatorParams,
 } from '#/lib/routes/types'
 import {useIsRTL} from '#/lib/rtl'
+import {PhoneXScreen} from '#/screens/PhoneX/PhoneXScreen'
 import {bskyTitle} from '#/lib/strings/headings'
 import {emitSoftReset} from '#/state/events'
 import {useUnreadNotifications} from '#/state/queries/notifications/unread'
@@ -666,6 +667,14 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         }}
         options={{
           title: title(msg`Reels`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="PhoneX"
+        getComponent={() => PhoneXScreen}
+        options={{
+          title: 'فون إكس',
           requireAuth: true,
         }}
       />

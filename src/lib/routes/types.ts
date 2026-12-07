@@ -143,6 +143,7 @@ export type CommonNavigatorParams = {
   StarterPackEdit: {rkey?: string}
   VideoFeed: VideoFeedSourceContext
   Reels: VideoFeedSourceContext
+  PhoneX: undefined
   Bookmarks: undefined
   FindContactsFlow: undefined
 }

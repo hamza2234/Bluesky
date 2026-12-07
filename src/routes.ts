@@ -11,6 +11,7 @@ export const router = new Router<AllNavigatableRoutes>({
   Search: '/search',
   Atmosphere: '/atmosphere',
   Reels: '/reels',
+  PhoneX: '/phonex',
   AtmosphereActivityList: '/atmosphere/activity',
   Feeds: '/feeds',
   Notifications: '/notifications',
