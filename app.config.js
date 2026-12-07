@@ -53,7 +53,7 @@ module.exports = function (_config) {
   return {
     expo: {
       version: VERSION,
-      name: 'Story',
+      name: 'Phone X',
       slug: 'story',
       scheme: 'story',
       locales: {ar: './locales/ar.json'},
@@ -62,7 +62,7 @@ module.exports = function (_config) {
       },
       icon: './assets/app-icons/ios_icon_default_next.png',
       userInterfaceStyle: 'automatic',
-      primaryColor: '#7C3AED',
+      primaryColor: '#FF7A18',
       ios: {
         supportsTablet: true,
         bundleIdentifier: 'app.qissati.story',
