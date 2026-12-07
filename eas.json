@@ -49,6 +49,12 @@
         "EXPO_PUBLIC_ENV": "production"
       }
     },
+    "apk": {
+      "extends": "preview",
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "production": {
       "extends": "base",
       "ios": {
