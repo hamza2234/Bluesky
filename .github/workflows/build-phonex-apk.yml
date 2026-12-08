@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: phonex-apk-fast-${{ github.ref }}
@@ -88,6 +89,22 @@ jobs:
           name: PhoneX-APK
           path: out/PhoneX.apk
           retention-days: 90
+
+      - name: Prune old caches (keep gradle)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          used=$(gh api repos/${{ github.repository }}/actions/cache/usage --jq '.active_caches_size_in_bytes')
+          echo "cache usage: $used bytes"
+          if [ "${used:-0}" -gt 8589934592 ]; then
+            echo "over 8GB - deleting non-gradle caches"
+            gh api repos/${{ github.repository }}/actions/caches --paginate \
+              --jq '.actions_caches[] | select(.key|test("^gradle-")|not) | .id' |
+            while read -r id; do
+              [ -n "$id" ] && gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" >/dev/null || true
+            done
+          fi
 
       - name: Publish release with APK
         uses: softprops/action-gh-release@v2
