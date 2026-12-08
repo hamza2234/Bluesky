@@ -52,7 +52,8 @@
     "apk": {
       "extends": "preview",
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "resourceClass": "large"
       }
     },
     "production": {

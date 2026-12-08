@@ -1,0 +1,33 @@
+name: Build PhoneX Android APK (EAS cloud)
+
+# The Android build runs on Expo's cloud with the `large` worker (high memory).
+# This avoids running the memory-heavy Gradle build on the dev container or a
+# local machine. Requires an EXPO_TOKEN repository secret.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start EAS build (APK, large worker)
+        run: eas build --platform android --profile apk --non-interactive --no-wait

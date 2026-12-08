@@ -10,6 +10,7 @@ import {useUnreadNotifications} from '#/state/queries/notifications/unread'
 import {useSession} from '#/state/session'
 import {useShellHeaderLayout} from '#/state/shell/shell-layout'
 import {HomeHeaderLayoutMobile} from '#/view/com/home/HomeHeaderLayoutMobile'
+import {SubscriptionIcon} from '#/features/phonex/SubscriptionIcon'
 import {Logo} from '#/view/icons/Logo'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
 import {atoms as a, useBreakpoints, useGutters, useTheme} from '#/alf'
@@ -111,6 +112,7 @@ function HomeHeaderLayoutDesktopAndTablet({
                 <View style={[a.flex_1, a.align_center, a.justify_center]}>
                   <Logo width={logoVariant === 'kawaii' ? 60 : 28} />
                 </View>
+                <SubscriptionIcon size={24} />
                 <Button
                   testID="viewHeaderComposeBtn"
                   label={_(msg`Compose new post`)}
