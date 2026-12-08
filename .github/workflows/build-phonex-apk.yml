@@ -6,10 +6,6 @@ name: Build PhoneX APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [phonex-isolated]
-    paths:
-      - '.github/workflows/build-phonex-apk.yml'
 
 permissions:
   contents: write
@@ -48,6 +44,9 @@ jobs:
 
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
+
+      - name: Restore signing keystore
+        run: cp keystore/phonex-debug.keystore android/app/debug.keystore
 
       - name: Tune Gradle
         working-directory: android
