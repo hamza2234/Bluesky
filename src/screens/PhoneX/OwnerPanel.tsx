@@ -1,3 +1,4 @@
+import {useTheme} from '#/alf'
 import {useCallback, useEffect, useState} from 'react'
 import {
   ActivityIndicator,
@@ -6,7 +7,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   View,
 } from 'react-native'
 
@@ -39,7 +39,7 @@ export function OwnerPanel({
   isOwner: boolean
   onClaimed: () => void
 }) {
-  const c = palette(useColorScheme())
+  const c = palette(useTheme().name)
   const [ownerKey, setOwnerKey] = useState('')
   const [stats, setStats] = useState<OwnerStats | null>(null)
   const [handle, setHandle] = useState('')

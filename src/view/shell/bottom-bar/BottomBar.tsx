@@ -1,5 +1,5 @@
 import {type JSX, useCallback} from 'react'
-import {type GestureResponderEvent, StyleSheet, Text, View} from 'react-native'
+import {type GestureResponderEvent, StyleSheet, View} from 'react-native'
 import Animated from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -42,7 +42,8 @@ import {
   Play_Filled_Corner2_Rounded as ReelsFilledIcon,
   Play_Stroke2_Corner2_Rounded as ReelsIcon,
 } from '#/components/icons/Play'
-import {Window_Stroke2_Corner2_Rounded as WindowIcon} from '#/components/icons/Window'
+import {ChainLink_Stroke2_Corner0_Rounded as CompatIcon} from '#/components/icons/ChainLink'
+import {DotGrid2x3_Stroke2_Corner0_Rounded as SchematicsIcon} from '#/components/icons/DotGrid'
 import {useAnalytics} from '#/analytics'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
@@ -245,16 +246,14 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarPhoneXBtn"
               icon={
-                <Text
-                  style={{
-                    fontSize: 20,
-                    fontWeight: '900',
-                    color: isAtPhoneX
-                      ? t.palette.primary_500
-                      : t.atoms.text.color,
-                  }}>
-                  X
-                </Text>
+                <CompatIcon
+                  width={iconWidth}
+                  style={[
+                    styles.ctrlIcon,
+                    t.atoms.text,
+                    isAtPhoneX && {color: t.palette.primary_500},
+                  ]}
+                />
               }
               onPress={onPressPhoneX}
               accessibilityRole="tab"
@@ -264,7 +263,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarSchematicsBtn"
               icon={
-                <WindowIcon
+                <SchematicsIcon
                   width={iconWidth}
                   style={[
                     styles.ctrlIcon,

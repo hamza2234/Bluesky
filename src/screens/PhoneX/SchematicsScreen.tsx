@@ -1,3 +1,4 @@
+import {useTheme} from '#/alf'
 import {useCallback, useEffect, useMemo, useState} from 'react'
 import {
   ActivityIndicator,
@@ -6,7 +7,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native'
@@ -83,7 +83,7 @@ export function SchematicsScreen({
   accessJwt: string
   handle?: string
 }) {
-  const scheme = useColorScheme()
+  const scheme = useTheme().name
   const c = palette(scheme)
   const {width} = useWindowDimensions()
   const cardW = (width - 28 - 24) / 3

@@ -1,4 +1,5 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {DISCOVER_FEED_URI} from '#/lib/constants'
 import {
   I18nManager,
   type ListRenderItem,
@@ -180,6 +181,7 @@ export function VideoFeed({}: NativeStackScreenProps<
 
   const isFocused = useIsFocused()
   useSetLightStatusBar(isFocused)
+  const [reelsTab, setReelsTab] = useState<'you' | 'discover'>('you')
 
   return (
     <ThemeProvider theme="dark">
@@ -196,16 +198,39 @@ export function VideoFeed({}: NativeStackScreenProps<
             {top: 0, left: 0, right: 0, paddingTop: top},
           ]}>
           {params.mode === 'reels' ? (
-            <View style={[a.align_center, a.justify_center, {height: 44}]}>
-              <Text style={[a.text_lg, a.font_bold, {color: 'white'}]}>
-                <Trans>Reels</Trans>
-              </Text>
+            <View
+              style={[
+                a.flex_row,
+                a.align_center,
+                a.justify_center,
+                {height: 44, gap: 26},
+              ]}>
+              {(['you', 'discover'] as const).map(k => (
+                <Pressable
+                  key={k}
+                  onPress={() => setReelsTab(k)}
+                  hitSlop={12}
+                  accessibilityRole="tab"
+                  accessibilityState={{selected: reelsTab === k}}>
+                  <Text
+                    style={[
+                      a.text_md,
+                      k === reelsTab && a.font_bold,
+                      {
+                        color:
+                          k === reelsTab ? 'white' : 'rgba(255,255,255,0.6)',
+                      },
+                    ]}>
+                    {k === 'you' ? 'لك' : 'اكتشف'}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
           ) : (
             <Header sourceContext={params} />
           )}
         </View>
-        <Feed />
+        <Feed key={reelsTab} reelsTab={reelsTab} />
       </Layout.Screen>
     </ThemeProvider>
   )
@@ -228,7 +253,7 @@ type VideoItem = {
   reqId: string | undefined
 }
 
-function Feed() {
+function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
   const {params} = useRoute<RouteProp<CommonNavigatorParams, 'VideoFeed'>>()
   const isFocused = useIsFocused()
   const {hasSession} = useSession()
@@ -241,12 +266,21 @@ function Feed() {
       case 'author':
         return `author|${params.did}|${params.filter}` as const
       case 'phonex':
-        return 'phonex|phone' as unknown as FeedDescriptor
+        return (
+          reelsTab === 'discover'
+            ? `feedgen|${DISCOVER_FEED_URI}`
+            : 'phonex|phone'
+        ) as unknown as FeedDescriptor
       default:
         throw new Error(`Invalid video feed params ${JSON.stringify(params)}`)
     }
-  }, [params])
-  const feedUri = params.type === 'feedgen' ? params.uri : undefined
+  }, [params, reelsTab])
+  const feedUri =
+    params.type === 'feedgen'
+      ? params.uri
+      : params.type === 'phonex' && reelsTab === 'discover'
+        ? DISCOVER_FEED_URI
+        : undefined
   const {data: feedInfo} = useFeedInfo(feedUri)
   const feedFeedback = useFeedFeedback(
     feedInfo ?? undefined,
@@ -319,6 +353,19 @@ function Feed() {
   const [players, setPlayers] = useState<
     [VideoPlayer, VideoPlayer, VideoPlayer] | null
   >(null)
+
+  // أوقف الفيديو فورًا عند مغادرة الشاشة (تبويب آخر أو شاشة فوقها)
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        players?.forEach(p => {
+          try {
+            p.pause()
+          } catch {}
+        })
+      }
+    }, [players]),
+  )
 
   const [currentIndex, setCurrentIndex] = useState(0)
 

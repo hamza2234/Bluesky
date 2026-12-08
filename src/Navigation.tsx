@@ -731,7 +731,7 @@ function TabsNavigator({
 
   return (
     <Tab.Navigator
-      initialRouteName="HomeTab"
+      initialRouteName="PhoneXTab"
       backBehavior="initialRoute"
       screenOptions={{headerShown: false, lazy: true}}
       tabBar={tabBar}

@@ -69,7 +69,7 @@ export function ProfileHeaderHandle({
           {invalidHandle
             ? _(msg`⚠Invalid Handle`)
             : sanitizeHandle(
-                profile.handle,
+                profile.handle.replace(/\.bsky\.social$/i, ''),
                 '@',
                 // forceLTR handled by CSS above on web
                 IS_NATIVE,

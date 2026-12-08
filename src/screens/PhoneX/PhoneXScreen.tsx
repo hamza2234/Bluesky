@@ -1,10 +1,10 @@
+import {useTheme} from '#/alf'
 import {useEffect, useState} from 'react'
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
-  useColorScheme,
   View,
 } from 'react-native'
 import Animated, {useAnimatedStyle} from 'react-native-reanimated'
@@ -32,7 +32,7 @@ function formatDate(ms: number): string {
  * وتبقى بقية تطبيق Story (الشبكة الاجتماعية) تعمل كالمعتاد.
  */
 export function PhoneXScreen() {
-  const c = palette(useColorScheme())
+  const c = palette(useTheme().name)
   const T = phoneXText()
   const {footerHeight} = useShellLayout()
   const route = useRoute()

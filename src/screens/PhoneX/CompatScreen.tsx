@@ -1,3 +1,4 @@
+import {useTheme} from '#/alf'
 import {useCallback, useEffect, useMemo, useState} from 'react'
 import {
   ActivityIndicator,
@@ -6,7 +7,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native'
@@ -44,7 +44,7 @@ function typeMeta(type: string) {
  * شبكة شركات بأيقوناتها، وبالنقر على شركة يظهر اختيار النوع ثم البحث.
  */
 export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string}) {
-  const scheme = useColorScheme()
+  const scheme = useTheme().name
   const c = palette(scheme)
   const {width} = useWindowDimensions()
   const cardW = (width - 28 - 24) / 3

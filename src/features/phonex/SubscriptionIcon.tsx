@@ -4,12 +4,11 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native'
 
-import {atoms as a} from '#/alf'
+import {useTheme, atoms as a} from '#/alf'
 import {Button} from '#/components/Button'
 import {Clock_Stroke2_Corner0_Rounded as Clock} from '#/components/icons/Clock'
 
@@ -72,7 +71,7 @@ export function SubscriptionDetailsModal({
   visible: boolean
   onClose: () => void
 }) {
-  const c = palette(useColorScheme())
+  const c = palette(useTheme().name)
   const {width} = useWindowDimensions()
   const {subscription, isOwner} = usePhoneXSession()
   const active = !!subscription?.active

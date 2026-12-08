@@ -1,10 +1,10 @@
+import {useTheme} from '#/alf'
 import {useEffect, useState} from 'react'
 import {
   Modal,
   Pressable,
   StyleSheet,
   Text,
-  useColorScheme,
   View,
 } from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
@@ -262,7 +262,7 @@ export function SchematicViewer({
   kind?: string
   onClose: () => void
 }) {
-  const c = palette(useColorScheme())
+  const c = palette(useTheme().name)
   const T = phoneXText()
   const insets = useSafeAreaInsets()
   const [error, setError] = useState<string | null>(null)
