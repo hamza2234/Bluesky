@@ -1,0 +1,10 @@
+name = "story-api-preview"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# نسخة معاينة بلا روابط تخزين: تعمل ببيانات مدمجة (compat + مخطط نموذجي).
+# لا تلمس أي مورد من فون إكس. عند توفّر توكن Cloudflare يُستخدم wrangler.toml
+# مع D1/R2/KV الحقيقية (story-*).
+
+[vars]
+AUTO_TRIAL_DAYS = "7"

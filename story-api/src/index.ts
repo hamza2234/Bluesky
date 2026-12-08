@@ -7,15 +7,83 @@
 // البوابة على مسارات المحتوى فقط (المخططات)، لا على تسجيل الدخول.
 
 interface Env {
-  STORY_DB: D1Database
-  STORY_SCHEMATICS: R2Bucket
-  STORY_MEDIA: R2Bucket
-  STORY_QUOTA: KVNamespace
-  STORY_OWNER_KEY: string
-  AUTO_TRIAL_DAYS: string
+  STORY_DB?: D1Database
+  STORY_SCHEMATICS?: R2Bucket
+  STORY_MEDIA?: R2Bucket
+  STORY_QUOTA?: KVNamespace
+  STORY_OWNER_KEY?: string
+  AUTO_TRIAL_DAYS?: string
 }
 
 const DAY = 86_400_000
+const SAMPLE_KEY = 'clean/sample-schematic.pdf'
+const SAMPLE_PDF_B64 =
+  'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA0MDAgMzAwXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA1NyA+PgpzdHJlYW0KQlQgL0YxIDIwIFRmIDUwIDI1MCBUZCAoUGhvbmUgWCAtIFNhbXBsZSBTY2hlbWF0aWMpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI0MSAwMDAwMCBuIAowMDAwMDAwMzQ4IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNDE4CiUlRU9GCg=='
+const SAMPLE_PDF_BYTES = Uint8Array.from(atob(SAMPLE_PDF_B64), c =>
+  c.charCodeAt(0),
+)
+const SEED_COMPAT: {title: string; subtitle: string; keywords: string}[] = [
+  {
+    title: 'شاشة آيفون 13',
+    subtitle: 'شاشة OLED أصلية — آيفون 13 / 13 Pro',
+    keywords: 'شاشة ايفون iphone 13 oled screen display',
+  },
+  {
+    title: 'شاشة آيفون 14',
+    subtitle: 'شاشة OLED — آيفون 14 / 14 Plus',
+    keywords: 'شاشة ايفون iphone 14 oled screen display',
+  },
+  {
+    title: 'شاشة سامسونج S23',
+    subtitle: 'شاشة AMOLED — جالاكسي S23',
+    keywords: 'شاشة سامسونج galaxy s23 amoled screen display',
+  },
+  {
+    title: 'شاشة شاومي 13',
+    subtitle: 'شاشة AMOLED — شاومي 13',
+    keywords: 'شاشة شاومي xiaomi 13 amoled screen display',
+  },
+  {
+    title: 'بطارية آيفون 12',
+    subtitle: 'بطارية بديلة عالية السعة — آيفون 12',
+    keywords: 'بطارية ايفون iphone 12 battery',
+  },
+  {
+    title: 'بطارية سامسونج A54',
+    subtitle: 'بطارية أصلية — جالاكسي A54',
+    keywords: 'بطارية سامسونج galaxy a54 battery',
+  },
+  {
+    title: 'منفذ شحن آيفون 13',
+    subtitle: 'منفذ Lightning + كابل مرن — آيفون 13',
+    keywords: 'منفذ شحن ايفون iphone 13 charging port flex',
+  },
+  {
+    title: 'منفذ شحن تايب سي — شاومي',
+    subtitle: 'منفذ USB-C — شاومي ريدمي',
+    keywords: 'منفذ شحن usb-c type-c xiaomi redmi charging port',
+  },
+  {
+    title: 'كاميرا خلفية آيفون 13',
+    subtitle: 'كاميرا خلفية أصلية — آيفون 13',
+    keywords: 'كاميرا ايفون iphone 13 rear camera',
+  },
+  {
+    title: 'كاميرا أمامية سامسونج S22',
+    subtitle: 'كاميرا أمامية — جالاكسي S22',
+    keywords: 'كاميرا سامسونج galaxy s22 front camera',
+  },
+  {
+    title: 'لوحة أم آيفون 11',
+    subtitle: 'لوحة أم (Motherboard) — آيفون 11',
+    keywords: 'لوحة ام ايفون iphone 11 motherboard logic board',
+  },
+  {
+    title: 'مكبر صوت آيفون 12',
+    subtitle: 'مكبر صوت سفلي — آيفون 12',
+    keywords: 'مكبر صوت سماعة ايفون iphone 12 loudspeaker speaker',
+  },
+]
 const CORS: Record<string, string> = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers':
@@ -44,6 +112,7 @@ async function rateLimit(
   const slot = Math.floor(Date.now() / (windowSec * 1000))
   const key = `rl:${bucket}:${ip}:${slot}`
   try {
+    if (!env.STORY_QUOTA) return true
     const cur = Number((await env.STORY_QUOTA.get(key)) || '0') + 1
     await env.STORY_QUOTA.put(key, String(cur), {expirationTtl: windowSec * 2})
     return cur <= limit
@@ -131,6 +200,7 @@ async function authFromHeaders(
 }
 
 async function touchUser(env: Env, v: Verified): Promise<void> {
+  if (!env.STORY_DB) return
   const now = Date.now()
   const iso = new Date(now).toISOString()
   const trialDays = Math.max(0, Math.floor(Number(env.AUTO_TRIAL_DAYS) || 0))
@@ -162,6 +232,9 @@ interface Sub {
 }
 
 async function subscriptionOf(env: Env, did: string): Promise<Sub> {
+  if (!env.STORY_DB) {
+    return {plan: 'demo', expires_at: Date.now() + 7 * DAY, active: true}
+  }
   const row = await env.STORY_DB.prepare(
     'SELECT plan, expires_at FROM story_users WHERE did = ?1',
   )
@@ -227,6 +300,12 @@ export default {
     if (path === '/v1/schematics' && request.method === 'GET') {
       const gate = await requireActive(env, request)
       if (gate instanceof Response) return gate
+      if (!env.STORY_SCHEMATICS) {
+        return json({
+          ok: true,
+          files: [{id: SAMPLE_KEY, size: SAMPLE_PDF_BYTES.length}],
+        })
+      }
       const prefix = url.searchParams.get('prefix') || 'clean/'
       const listed = await env.STORY_SCHEMATICS.list({prefix, limit: 200})
       const files = listed.objects.map(o => ({
@@ -244,6 +323,16 @@ export default {
       if (gate instanceof Response) return gate
       const key = decodeURIComponent(fileMatch[1])
       if (key.includes('..')) return err(400, 'مسار غير صالح')
+      if (!env.STORY_SCHEMATICS) {
+        if (key !== SAMPLE_KEY) return err(404, 'الملف غير موجود')
+        return new Response(SAMPLE_PDF_BYTES, {
+          headers: {
+            ...CORS,
+            'content-type': 'application/pdf',
+            'cache-control': 'no-store',
+          },
+        })
+      }
       const obj = await env.STORY_SCHEMATICS.get(key)
       if (!obj) return err(404, 'الملف غير موجود')
       return new Response(obj.body, {
@@ -261,6 +350,7 @@ export default {
       const key = request.headers.get('x-owner-key') || ''
       if (!env.STORY_OWNER_KEY || key !== env.STORY_OWNER_KEY)
         return err(403, 'غير مصرّح')
+      if (!env.STORY_DB) return err(501, 'غير متاح في وضع المعاينة')
       const body = (await request.json().catch(() => ({}))) as {
         did?: string
         plan?: string
@@ -288,6 +378,21 @@ export default {
       if (gate instanceof Response) return gate
       const q = (url.searchParams.get('q') || '').trim()
       if (!q) return json({ok: true, query: q, results: []})
+      if (!env.STORY_DB) {
+        const needle = q.toLowerCase()
+        const results = SEED_COMPAT.filter(r =>
+          `${r.title} ${r.subtitle} ${r.keywords}`
+            .toLowerCase()
+            .includes(needle),
+        )
+          .slice(0, 50)
+          .map((r, i) => ({
+            id: String(i + 1),
+            title: r.title,
+            subtitle: r.subtitle,
+          }))
+        return json({ok: true, query: q, results})
+      }
       const like = `%${q}%`
       const {results} = await env.STORY_DB.prepare(
         `SELECT id, title, subtitle FROM story_compat
