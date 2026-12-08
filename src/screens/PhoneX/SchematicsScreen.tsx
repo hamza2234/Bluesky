@@ -36,6 +36,7 @@ const NAMES: Record<string, string> = {
   ONEPLUS: 'OnePlus',
   LENOVO: 'Lenovo',
   ITEL: 'Itel',
+  HONOR: 'Honor',
   CLEAN: 'Clean',
 }
 
