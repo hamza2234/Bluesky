@@ -63,8 +63,11 @@ const ENGINE = `
   function apply(){ content.style.transform='translate3d('+tx+'px,'+ty+'px,0) scale('+s+')';
     pct.textContent=Math.round(s*100)+'%'; }
   function measure(){ W=stage.clientWidth; H=stage.clientHeight; cw=content.offsetWidth; ch=content.offsetHeight; }
+  var fitMode='contain';
   function fit(){ measure(); if(!cw||!ch) return; s=Math.min(W/cw,H/ch);
     tx=(W-cw*s)/2; ty=(H-ch*s)/2; apply(); }
+  function fitWidth(){ measure(); if(!cw) return; s=W/cw; tx=0; ty=0; apply(); }
+  function doFit(){ if(fitMode==='width') fitWidth(); else fit(); }
   function zoomAt(f,cx,cy){ var ns=Math.max(MIN,Math.min(MAX,s*f)); var k=ns/s;
     tx=cx-(cx-tx)*k; ty=cy-(cy-ty)*k; s=ns; apply(); }
   var pts={}, lastDist=0, lastMid=null, panning=false, last=null;
@@ -107,11 +110,12 @@ const ENGINE = `
   });
   document.getElementById('in').onclick=function(){zoomAt(1.4,W/2,H/2);onZoomEnd();};
   document.getElementById('out').onclick=function(){zoomAt(1/1.4,W/2,H/2);onZoomEnd();};
-  document.getElementById('fit').onclick=function(){fit();onZoomEnd();};
+  document.getElementById('fit').onclick=function(){doFit();onZoomEnd();};
   function fail(t){msg.style.display='flex';msg.textContent=t;}
   var onZoomEnd=function(){};
-  window.__engine={stage:stage,content:content,msg:msg,fit:fit,zoomAt:zoomAt,
-    setZoomEnd:function(f){onZoomEnd=f;},fail:fail,getScale:function(){return s;}};
+  window.__engine={stage:stage,content:content,msg:msg,fit:doFit,zoomAt:zoomAt,
+    setFitMode:function(m){fitMode=m;},setZoomEnd:function(f){onZoomEnd=f;},fail:fail,
+    getScale:function(){return s;}};
 })();
 </script>
 `
@@ -122,8 +126,8 @@ function imageHtml(url: string, watermark: string): string {
   return `<!doctype html>
 <html><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-${ENGINE}
 </head><body>
+${ENGINE}
 <script>
 (function(){
   var E=window.__engine;
@@ -152,8 +156,8 @@ function pdfHtml(url: string, watermark: string): string {
   return `<!doctype html>
 <html><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-${ENGINE}
 </head><body>
+${ENGINE}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 (function(){
@@ -162,17 +166,17 @@ ${ENGINE}
   var MAXW=4096;
   function renderPage(i,quality){
     var p=pages[i]; if(!p||p.rendering) return;
-    var vp1=p.page.getViewport({scale:1});
+    var vpCss=p.page.getViewport({scale:base});
     var target=base*quality;
-    if(vp1.width*target*DPR>MAXW) target=MAXW/(vp1.width*DPR);
+    if(vpCss.width*target*DPR>MAXW) target=MAXW/(vpCss.width*DPR);
     if(p.renderedQuality&&p.renderedQuality>=target*0.98) return;
     p.rendering=true;
     var vp=p.page.getViewport({scale:target});
     var canvas=p.canvas, ctx=canvas.getContext('2d');
     canvas.width=Math.floor(vp.width*DPR);
     canvas.height=Math.floor(vp.height*DPR);
-    canvas.style.width=vp.width+'px';
-    canvas.style.height=vp.height+'px';
+    canvas.style.width=Math.floor(vpCss.width)+'px';
+    canvas.style.height=Math.floor(vpCss.height)+'px';
     ctx.setTransform(1,0,0,1,0,0);
     ctx.scale(DPR,DPR);
     p.page.render({canvasContext:ctx,viewport:vp}).promise.then(function(){
@@ -216,6 +220,7 @@ ${ENGINE}
       return Promise.all(jobs);
     }).then(function(){
       E.msg.style.display='none';
+      E.setFitMode('width');
       renderAll(2);
       E.fit();
       setTimeout(function(){renderAll(2);E.fit();},80);
