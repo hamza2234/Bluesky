@@ -10,6 +10,7 @@ import {
 import Animated, {useAnimatedStyle} from 'react-native-reanimated'
 import {useShellLayout} from '#/state/shell/shell-layout'
 import {PX, palette} from '#/features/phonex/theme'
+import {SubscriptionIcon} from '#/features/phonex/SubscriptionIcon'
 import {usePhoneX} from '#/features/phonex/usePhoneX'
 
 import {CompatScreen} from './CompatScreen'
@@ -48,36 +49,7 @@ export function PhoneXScreen() {
           <Text style={[styles.brand, {color: c.text}]}>فون إكس</Text>
           <Text style={[styles.brandSub, {color: c.dim}]}>توافقات ومخططات</Text>
         </View>
-        {subscription ? (
-          <View
-            style={[
-              styles.badge,
-              {
-                borderColor: active ? PX.ok : PX.danger,
-                backgroundColor: (active ? PX.ok : PX.danger) + '1A',
-              },
-            ]}>
-            <Text style={styles.badgeIcon}>{active ? '👑' : '⛔'}</Text>
-            <View>
-              <Text
-                style={[
-                  styles.badgeTitle,
-                  {color: active ? PX.ok : PX.danger},
-                ]}>
-                {active ? 'مشترك' : 'منتهي'}
-              </Text>
-              <Text
-                style={[
-                  styles.badgeDate,
-                  {color: active ? PX.ok : PX.danger},
-                ]}>
-                {subscription.expires_at > 0
-                  ? `ينتهي ${formatDate(subscription.expires_at)}`
-                  : 'لا يوجد اشتراك'}
-              </Text>
-            </View>
-          </View>
-        ) : null}
+        <SubscriptionIcon size={22} />
       </View>
 
       <View style={[styles.segment, {backgroundColor: c.surface2}]}>
@@ -111,7 +83,7 @@ export function PhoneXScreen() {
         <View style={styles.center}>
           <Text style={[styles.stateText, {color: PX.danger}]}>{error}</Text>
           <Pressable
-            onPress={refresh}
+            onPress={() => refresh()}
             style={({pressed}) => [
               styles.retry,
               {borderColor: PX.accent, opacity: pressed ? 0.7 : 1},
@@ -192,18 +164,6 @@ const styles = StyleSheet.create({
   headerText: {flexShrink: 1},
   brand: {fontSize: 22, fontWeight: '900'},
   brandSub: {fontSize: 12.5, marginTop: 2},
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    borderWidth: 1.2,
-    borderRadius: 14,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-  },
-  badgeIcon: {fontSize: 15},
-  badgeTitle: {fontSize: 12.5, fontWeight: '900'},
-  badgeDate: {fontSize: 10.5, fontWeight: '700', marginTop: 1},
   segment: {
     flexDirection: 'row',
     marginHorizontal: 16,

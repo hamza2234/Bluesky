@@ -39,6 +39,7 @@ import {PlusLarge_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
+import {SubscriptionIcon} from '#/features/phonex/SubscriptionIcon'
 import {IS_DEV, IS_LIQUID_GLASS, IS_NATIVE} from '#/env'
 
 export function HomeHeaderLayoutMobile({
@@ -177,6 +178,12 @@ export function HomeHeaderLayoutMobile({
     <Layout.Header.Slot />
   )
 
+  const subscriptionSlot = (
+    <Layout.Header.Slot>
+      <SubscriptionIcon size={18} />
+    </Layout.Header.Slot>
+  )
+
   const centerLogo = (
     <View style={[a.flex_1, a.align_center]}>
       <PressableScale
@@ -219,7 +226,7 @@ export function HomeHeaderLayoutMobile({
             {isRTL ? (
               <>
                 {notificationSlot}
-                <Layout.Header.Slot />
+                {subscriptionSlot}
                 {centerLogo}
                 {composeSlot}
                 {messagesSlot}
@@ -229,7 +236,7 @@ export function HomeHeaderLayoutMobile({
                 {messagesSlot}
                 {composeSlot}
                 {centerLogo}
-                <Layout.Header.Slot />
+                {subscriptionSlot}
                 {notificationSlot}
               </>
             )}

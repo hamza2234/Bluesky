@@ -1,48 +1,45 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import {useCallback, useEffect, useState} from 'react'
+import {useEffect} from 'react'
 import {Platform} from 'react-native'
+import {useQuery} from '@tanstack/react-query'
 
 import {useSession} from '#/state/session'
 
-import {registerInstall, verifySession, type Subscription} from './api'
+import {registerInstall, verifySession} from './api'
 
 const INSTALL_KEY = 'story_install_id'
 
 /**
- * حالة Story: هوية الحساب (من جلسة AT Protocol) + اشتراكه + كونه مالكاً.
- * تُستدعى مرة واحدة في حاوية الشاشات.
+ * حالة اشتراك الحساب الحالي، مشتركة بين شريط التطبيق الأعلى وشاشة فون إكس
+ * عبر كاش React Query نفسه.
  */
-export function usePhoneX() {
+export function usePhoneXSession() {
   const {currentAccount, hasSession} = useSession()
   const did = currentAccount?.did ?? ''
   const accessJwt = currentAccount?.accessJwt ?? ''
 
-  const [subscription, setSubscription] = useState<Subscription | null>(null)
-  const [isOwner, setIsOwner] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const query = useQuery({
+    queryKey: ['phonex-session', did],
+    queryFn: () => verifySession(did, accessJwt),
+    enabled: hasSession && !!did && !!accessJwt,
+    staleTime: 60_000,
+  })
 
-  const refresh = useCallback(async () => {
-    if (!hasSession || !did || !accessJwt) {
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    setError(null)
-    try {
-      const info = await verifySession(did, accessJwt)
-      setSubscription(info.subscription)
-      setIsOwner(!!info.is_owner)
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'تعذّر الاتصال بالخادم')
-    } finally {
-      setLoading(false)
-    }
-  }, [did, accessJwt, hasSession])
+  return {
+    did,
+    accessJwt,
+    hasSession,
+    subscription: query.data?.subscription ?? null,
+    isOwner: !!query.data?.is_owner,
+    loading: query.isLoading,
+    error: query.error ? (query.error as Error).message : null,
+    refresh: query.refetch,
+  }
+}
 
-  useEffect(() => {
-    refresh()
-  }, [refresh])
+export function usePhoneX() {
+  const session = usePhoneXSession()
+  const {did} = session
 
   useEffect(() => {
     let alive = true
@@ -63,5 +60,5 @@ export function usePhoneX() {
     }
   }, [did])
 
-  return {did, accessJwt, hasSession, subscription, isOwner, loading, error, refresh}
+  return session
 }
