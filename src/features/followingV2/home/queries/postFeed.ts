@@ -50,7 +50,7 @@ import {
   type ReasonFeedSource,
 } from '#/features/followingV2/home/api/types'
 import {type NewPostsCheckTrigger} from '#/features/followingV2/home/useNewPostsCheck'
-import {type app} from '#/lexicons'
+import {app} from '#/lexicons'
 
 type ActorDid = string
 export type AuthorFilter =
@@ -159,6 +159,31 @@ export interface FeedPage {
  * than half, `useAutoPagination` fetches another page.
  */
 const MIN_POSTS = 30
+
+const PHONE_PRIMARY_TAG = 'هاتف'
+const PHONE_EXTRA_TAGS = [
+  'هواتف',
+  'موبايل',
+  'مبايل',
+  'جوال',
+  'جوالات',
+  'صيانة_الهواتف',
+  'صيانة_موبايل',
+  'صيانة_مبايل',
+  'صيانة_الجوال',
+  'اصلاح_الهواتف',
+  'إصلاح_الهواتف',
+  'اصلاح_موبايل',
+  'تصليح_هواتف',
+  'تصليح_موبايل',
+  'شاشات_هواتف',
+  'بطاريات_هواتف',
+  'قطع_غيار_هواتف',
+  'برمجة_هواتف',
+  'phonerepair',
+  'mobile_repair',
+  'phone_repair',
+]
 
 export function usePostFeedQuery(
   feedDesc: FeedDescriptor,
@@ -426,6 +451,44 @@ export function usePostFeedFetcher(feedDesc: FeedDescriptor) {
   const {hasSession} = useSession()
   const client = useAppviewClient()
 
+  // خلاصة الهواتف: نفس محرك الخلاصة، لكنها تدمج نتائج وسوم الهواتف المخفية
+  // بترتيب البحث (top) بدل الاستعلام عن feed generator بعيد.
+  const fetchPhonePage = async (
+    pageParam: RQPageParam,
+    limit: number,
+  ): Promise<FeedPageUnselected> => {
+    const cursor = pageParam?.cursor
+    const tags = cursor
+      ? [PHONE_PRIMARY_TAG]
+      : [PHONE_PRIMARY_TAG, ...PHONE_EXTRA_TAGS]
+    const settled = await Promise.allSettled(
+      tags.map(tag =>
+        client.call(app.bsky.feed.searchPostsV2, {
+          query: `#${tag}`,
+          limit,
+          sort: 'top',
+          ...(cursor ? {cursor} : {}),
+        }),
+      ),
+    )
+    const seen = new Set<string>()
+    const feed: app.bsky.feed.defs.FeedViewPost[] = []
+    for (const s of settled) {
+      if (s.status !== 'fulfilled') continue
+      for (const p of s.value.posts) {
+        if (seen.has(p.uri)) continue
+        seen.add(p.uri)
+        feed.push({post: p})
+      }
+    }
+    const primary = settled[0]
+    return {
+      cursor: primary?.status === 'fulfilled' ? primary.value.cursor : undefined,
+      feed,
+      fetchedAt: Date.now(),
+    }
+  }
+
   /**
    * The number of posts to fetch in a single request. Because we filter
    * unwanted content, we may over-fetch here to try and fill pages by
@@ -447,6 +510,9 @@ export function usePostFeedFetcher(feedDesc: FeedDescriptor) {
     pageParam: RQPageParam,
     {since, limit = fetchLimit}: {since?: string; limit?: number} = {},
   ): Promise<FeedPageUnselected> => {
+    if (feedDesc.startsWith('phonex|')) {
+      return fetchPhonePage(pageParam, limit)
+    }
     const api = createFeedApi()
     const res = await api.fetch({
       cursor: pageParam?.cursor,

@@ -5,6 +5,7 @@ import {
   withSpring,
 } from 'react-native-reanimated'
 import {useLingui} from '@lingui/react/macro'
+import {RichText} from '@bsky/sdk/richtext'
 import {useFocusEffect} from '@react-navigation/native'
 
 import {
@@ -23,6 +24,7 @@ import {
 import {getLocalizedFeedName} from '#/lib/strings/feed-names'
 import {emitSoftReset} from '#/state/events'
 import {
+  type FeedSourceInfo,
   type SavedFeedSourceInfo,
   usePinnedFeedsInfos,
 } from '#/state/queries/feed'
@@ -49,11 +51,25 @@ import {useAnalytics} from '#/analytics'
 import {IS_NATIVE, IS_WEB} from '#/env'
 import {useDemoMode} from '#/storage/hooks/demo-mode'
 import {FeedPage} from './FeedPage'
-import {PhoneFeedPage} from './PhoneFeedPage'
 import {type FeedDescriptor} from './queries/postFeed'
 
 const PHONE_FEED_DESCRIPTOR = 'phonex|phone' as unknown as FeedDescriptor
-const DISCOVER_FEED_DESCRIPTOR = `feedgen|${DISCOVER_FEED_URI}`
+
+const PHONE_FEED_INFO: FeedSourceInfo = {
+  type: 'feed',
+  uri: PHONE_FEED_DESCRIPTOR,
+  feedDescriptor: PHONE_FEED_DESCRIPTOR,
+  route: {href: '#', name: 'Home', params: {}},
+  cid: '',
+  avatar: undefined,
+  displayName: 'هواتف',
+  description: new RichText({text: ''}),
+  creatorDid: '',
+  creatorHandle: '',
+  likeCount: undefined,
+  likeUri: undefined,
+  contentMode: undefined,
+}
 
 type Props = NativeStackScreenProps<HomeTabNavigatorParams, 'Home' | 'Start'>
 export function HomeScreen(props: Props) {
@@ -138,18 +154,6 @@ function HomeScreenReady({
   const selectedFeedInfo =
     selectedIndex > 0 ? pinnedFeedInfos[selectedIndex - 1] : undefined
   const requestNotificationsPermission = useRequestNotificationsPermission()
-
-  // اجعل «هواتف» التبويب الافتراضي عند أول تشغيل بعد التحديث، مع احترام
-  // اختيار المستخدم اللاحق لأي تبويب آخر.
-  const didDefaultToPhone = useRef(false)
-  useEffect(() => {
-    if (didDefaultToPhone.current) return
-    if (storedFeed === undefined) return
-    didDefaultToPhone.current = true
-    if (storedFeed === DISCOVER_FEED_DESCRIPTOR) {
-      setSelectedFeed(PHONE_FEED_DESCRIPTOR)
-    }
-  }, [storedFeed, setSelectedFeed])
 
   useSetTitle(
     selectedIndex === 0
@@ -324,9 +328,14 @@ function HomeScreenReady({
       onPageSelected={onPageSelected}
       onPageScrollStateChanged={onPageScrollStateChanged}
       renderTabBar={renderTabBar}>
-      <PhoneFeedPage
+      <FeedPage
         key="phoneFeedPage"
+        testID="phoneFeedPage"
         isPageFocused={maybeSelectedFeed === PHONE_FEED_DESCRIPTOR}
+        isPageAdjacent={Math.abs(selectedIndex - 0) === 1}
+        feed={PHONE_FEED_DESCRIPTOR}
+        renderEmptyState={renderCustomFeedEmptyState}
+        feedInfo={PHONE_FEED_INFO}
       />
       {pinnedFeedInfos.map((feedInfo, index) => {
         const feed = feedInfo.feedDescriptor
