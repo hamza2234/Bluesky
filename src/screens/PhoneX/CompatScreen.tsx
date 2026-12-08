@@ -28,9 +28,9 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
     try {
       const found = await searchCompat(did, accessJwt, q)
       setResults(found)
-      if (found.length === 0) setMessage('لا نتائج بعد — سيُربط مصدر التوافقات لاحقًا')
-    } catch (e: any) {
-      setMessage(e?.message || 'تعذّر البحث')
+      if (found.length === 0) setMessage('لا نتائج مطابقة — جرّب كلمة أخرى')
+    } catch (e: unknown) {
+      setMessage(e instanceof Error ? e.message : 'تعذّر البحث')
     } finally {
       setBusy(false)
     }
