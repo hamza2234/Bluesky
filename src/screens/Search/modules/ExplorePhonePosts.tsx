@@ -6,17 +6,20 @@ import {Post} from '#/view/com/post/Post'
 import {Text} from '#/components/Typography'
 import {useTheme} from '#/alf'
 
+// الوسوم مخفية عن المستخدم — تُجلب منشوراتها فقط وتُدمج بلا تكرار.
 const PHONE_TAGS = [
   'هاتف',
   'موبايل',
+  'مبايل',
   'صيانة_الهواتف',
   'صيانة_موبايل',
+  'صيانة_مبايل',
+  'اصلاح_الهواتف',
   'إصلاح_الهواتف',
 ]
 
 /**
  * وحدة «صيانة الهواتف» داخل اكتشف.
- * الوسوم مخفية عن المستخدم؛ تُجلب منشوراتها وتُدمج بلا تكرار.
  */
 export function ExplorePhonePosts() {
   const t = useTheme()
@@ -25,10 +28,13 @@ export function ExplorePhonePosts() {
   const q3 = useSearchPostsV2Query({query: `#${PHONE_TAGS[2]}`, sort: 'latest'})
   const q4 = useSearchPostsV2Query({query: `#${PHONE_TAGS[3]}`, sort: 'latest'})
   const q5 = useSearchPostsV2Query({query: `#${PHONE_TAGS[4]}`, sort: 'latest'})
+  const q6 = useSearchPostsV2Query({query: `#${PHONE_TAGS[5]}`, sort: 'latest'})
+  const q7 = useSearchPostsV2Query({query: `#${PHONE_TAGS[6]}`, sort: 'latest'})
+  const q8 = useSearchPostsV2Query({query: `#${PHONE_TAGS[7]}`, sort: 'latest'})
 
   const posts = useMemo(() => {
     const seen = new Set<string>()
-    const all = [q1, q2, q3, q4, q5]
+    const all = [q1, q2, q3, q4, q5, q6, q7, q8]
       .flatMap(q => q.data?.pages.flatMap(p => p.posts) ?? [])
       .filter(p => {
         if (seen.has(p.uri)) return false
@@ -37,7 +43,16 @@ export function ExplorePhonePosts() {
       })
     all.sort((a, b) => (b.indexedAt || '').localeCompare(a.indexedAt || ''))
     return all.slice(0, 6)
-  }, [q1.data, q2.data, q3.data, q4.data, q5.data])
+  }, [
+    q1.data,
+    q2.data,
+    q3.data,
+    q4.data,
+    q5.data,
+    q6.data,
+    q7.data,
+    q8.data,
+  ])
 
   if (posts.length === 0) return null
 
