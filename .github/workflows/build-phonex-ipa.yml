@@ -5,10 +5,6 @@ name: Build PhoneX iOS IPA
 
 on:
   workflow_dispatch:
-  push:
-    branches: [phonex-isolated]
-    paths:
-      - '.github/workflows/build-phonex-ipa.yml'
 
 permissions:
   contents: write
@@ -40,6 +36,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile || pnpm install --no-frozen-lockfile
+
+      - name: Compile translations
+        run: pnpm intl:compile
 
       - name: Generate native iOS project
         run: npx expo prebuild --platform ios --no-install
