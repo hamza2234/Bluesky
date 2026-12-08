@@ -226,8 +226,9 @@ export function HomeHeaderLayoutMobile({
             {isRTL ? (
               <>
                 {notificationSlot}
-                {subscriptionSlot}
+                <Layout.Header.Slot />
                 {centerLogo}
+                {subscriptionSlot}
                 {composeSlot}
                 {messagesSlot}
               </>
@@ -235,8 +236,9 @@ export function HomeHeaderLayoutMobile({
               <>
                 {messagesSlot}
                 {composeSlot}
-                {centerLogo}
                 {subscriptionSlot}
+                {centerLogo}
+                <Layout.Header.Slot />
                 {notificationSlot}
               </>
             )}
