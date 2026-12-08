@@ -600,11 +600,12 @@ async function handle(req: Request, env: Env): Promise<Response> {
 }
 
 async function resolveHandle(handle: string): Promise<{did: string; handle: string} | null> {
-  const h = String(handle || '')
+  let h = String(handle || '')
     .trim()
     .replace(/^@/, '')
     .toLowerCase()
   if (!h) return null
+  if (!h.includes('.')) h = `${h}.bsky.social`
   try {
     const r = await fetch(
       `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(h)}`,

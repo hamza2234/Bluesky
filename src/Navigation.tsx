@@ -676,6 +676,7 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         options={{
           title: 'فون إكس',
           requireAuth: true,
+          headerShown: false,
         }}
       />
       <Stack.Screen

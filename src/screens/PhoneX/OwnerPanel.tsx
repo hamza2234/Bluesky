@@ -22,6 +22,12 @@ import {
 } from '#/features/phonex/api'
 import {PX, palette} from '#/features/phonex/theme'
 
+function formatDate(ms: number): string {
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())}`
+}
+
 export function OwnerPanel({
   did,
   accessJwt,
@@ -71,11 +77,17 @@ export function OwnerPanel({
   }
 
   const search = async () => {
+    const q = handle.trim().replace(/^@/, '').toLowerCase()
+    if (!q) {
+      setMsg('اكتب اسم المستخدم')
+      return
+    }
     setBusy(true)
     setMsg(null)
     setFound(null)
     try {
-      setFound(await ownerLookup(did, accessJwt, handle.trim()))
+      const normalized = q.includes('.') ? q : `${q}.bsky.social`
+      setFound(await ownerLookup(did, accessJwt, normalized))
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : 'تعذّر البحث')
     } finally {
@@ -187,7 +199,11 @@ export function OwnerPanel({
               styles.smallBtn,
               {backgroundColor: PX.accent, opacity: pressed ? 0.85 : 1},
             ]}>
-            <Text style={styles.btnText}>بحث</Text>
+            {busy ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.btnText}>بحث</Text>
+            )}
           </Pressable>
         </View>
 
@@ -199,6 +215,11 @@ export function OwnerPanel({
                 ? `المتبقي: ${found.days_left} يوم`
                 : 'غير مسجّل بعد — سيُضاف عند أول دخول'}
             </Text>
+            {found.exists && found.expires_at > 0 ? (
+              <Text style={[styles.hint, {color: c.dim}]}>
+                ينتهي: {formatDate(found.expires_at)}
+              </Text>
+            ) : null}
             <View style={styles.row}>
               <TextInput
                 value={days}
