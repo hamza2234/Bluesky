@@ -11,6 +11,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {WebView} from 'react-native-webview'
 
 import {PX, palette} from './theme'
+import {phoneXText} from './i18n'
 
 function jsString(value: string): string {
   return value
@@ -21,150 +22,224 @@ function jsString(value: string): string {
 
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif'])
 
-function buildImageHtml(url: string, watermark: string): string {
-  const src = jsString(url)
-  return `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes"/>
+/**
+ * محرّك العرض: تكبير بإصبعين، سحب حر، تكبير لا نهائي (حتى 64×)، نقر مزدوج،
+ * وإعادة رسم صفحات PDF بدقة أعلى عند التكبير حتى تبقى المسارات حادة.
+ */
+const ENGINE = `
 <style>
-  html,body{margin:0;padding:0;background:#0b0b0f;color:#fff;font-family:-apple-system,system-ui,sans-serif}
-  #bar{position:fixed;top:0;left:0;right:0;height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;background:#15151c;z-index:20}
-  #bar .btn{background:#1083FE;border:0;color:#fff;font-weight:800;border-radius:9px;padding:7px 14px;font-size:17px}
-  #bar #info{font-size:12px;opacity:.75}
-  #wrap{padding:56px 8px 24px;text-align:center}
-  #img{display:inline-block;background:#fff;box-shadow:0 3px 16px #0009;max-width:none}
-  #err{display:none;padding:90px 24px;text-align:center;color:#FF5470;font-size:15px}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:-apple-system,system-ui,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#000}
+  #content{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0;will-change:transform}
+  #content img{display:block;max-width:none;image-rendering:auto}
+  .page{position:relative;background:#fff;margin:0 auto 12px;box-shadow:0 2px 14px #000a;width:max-content}
+  .page canvas{display:block}
+  .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
+  .wm span{color:rgba(0,0,0,.06);font-size:22px;font-weight:900;transform:rotate(-28deg);white-space:nowrap}
+  #hud{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:10px;
+    padding:12px 12px 18px;background:linear-gradient(to top,#000e,#0000);z-index:30}
+  .btn{background:#1b1b23;color:#fff;border:1px solid #2e2e3a;border-radius:14px;min-width:52px;height:48px;
+    font-size:20px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .btn:active{background:#FF7A18;border-color:#FF7A18}
+  #pct{color:#fff;font-size:13px;font-weight:800;min-width:62px;text-align:center;background:#1b1b23;
+    border:1px solid #2e2e3a;border-radius:14px;height:48px;display:flex;align-items:center;justify-content:center}
+  #msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#8a8a96;font-size:14px;
+    text-align:center;padding:28px;line-height:24px;z-index:10}
 </style>
-</head>
-<body>
-<div id="bar"><button class="btn" id="out">−</button><span id="info">جارٍ التحميل…</span><button class="btn" id="in">+</button></div>
-<div id="err"></div>
-<div id="wrap"><img id="img" src="${src}" alt=""/></div>
+<div id="stage"><div id="content"></div></div>
+<div id="msg">جارٍ التحميل…</div>
+<div id="hud">
+  <button class="btn" id="out">−</button>
+  <button class="btn" id="fit">⤢</button>
+  <div id="pct">100%</div>
+  <button class="btn" id="in">+</button>
+</div>
 <script>
 (function(){
-  var img=document.getElementById('img'), info=document.getElementById('info'), err=document.getElementById('err');
-  var zoom=1, base=0;
-  function apply(){ if(!base) return; img.style.width=Math.round(base*zoom)+'px'; info.textContent=Math.round(zoom*100)+'%'; }
-  function fit(){ base=Math.min(window.innerWidth-16, img.naturalWidth||window.innerWidth-16); zoom=1; apply(); }
-  img.addEventListener('load',fit);
-  img.addEventListener('error',function(){ err.style.display='block'; err.textContent='تعذّر فتح المخطط. تحقق من الاتصال.'; info.textContent='خطأ'; });
-  document.getElementById('in').onclick=function(){ zoom=Math.min(8, zoom*1.25); apply(); };
-  document.getElementById('out').onclick=function(){ zoom=Math.max(0.2, zoom/1.25); apply(); };
-  window.addEventListener('resize',function(){ if(img.complete&&img.naturalWidth) fit(); });
+  var stage=document.getElementById('stage'), content=document.getElementById('content'),
+      pct=document.getElementById('pct'), msg=document.getElementById('msg');
+  var s=1, tx=0, ty=0, W=0, H=0, cw=0, ch=0, MIN=0.05, MAX=64;
+  function apply(){ content.style.transform='translate3d('+tx+'px,'+ty+'px,0) scale('+s+')';
+    pct.textContent=Math.round(s*100)+'%'; }
+  function measure(){ W=stage.clientWidth; H=stage.clientHeight; cw=content.offsetWidth; ch=content.offsetHeight; }
+  function fit(){ measure(); if(!cw||!ch) return; s=Math.min(W/cw,H/ch);
+    tx=(W-cw*s)/2; ty=(H-ch*s)/2; apply(); }
+  function zoomAt(f,cx,cy){ var ns=Math.max(MIN,Math.min(MAX,s*f)); var k=ns/s;
+    tx=cx-(cx-tx)*k; ty=cy-(cy-ty)*k; s=ns; apply(); }
+  var pts={}, lastDist=0, lastMid=null, panning=false, last=null;
+  function dist(a,b){var dx=a.x-b.x,dy=a.y-b.y;return Math.sqrt(dx*dx+dy*dy);}
+  function mid(a,b){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};}
+  stage.addEventListener('touchstart',function(e){
+    for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];pts[t.identifier]={x:t.clientX,y:t.clientY};}
+    var ids=Object.keys(pts);
+    if(ids.length===1){panning=true;last=pts[ids[0]];}
+    else if(ids.length>=2){panning=false;lastDist=dist(pts[ids[0]],pts[ids[1]]);lastMid=mid(pts[ids[0]],pts[ids[1]]);}
+  },{passive:false});
+  stage.addEventListener('touchmove',function(e){
+    e.preventDefault();
+    for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];if(pts[t.identifier])pts[t.identifier]={x:t.clientX,y:t.clientY};}
+    var ids=Object.keys(pts);
+    if(ids.length>=2){
+      var a=pts[ids[0]],b=pts[ids[1]],d=dist(a,b),m=mid(a,b);
+      if(lastDist>0) zoomAt(d/lastDist,m.x,m.y);
+      if(lastMid){tx+=m.x-lastMid.x;ty+=m.y-lastMid.y;apply();}
+      lastDist=d;lastMid=m;
+    } else if(ids.length===1&&panning){
+      var p=pts[ids[0]];if(last){tx+=p.x-last.x;ty+=p.y-last.y;apply();}last=p;
+    }
+  },{passive:false});
+  function endTouch(e){
+    for(var i=0;i<e.changedTouches.length;i++) delete pts[e.changedTouches[i].identifier];
+    var n=Object.keys(pts).length;
+    if(n<2){lastDist=0;lastMid=null;}
+    if(n===1){panning=true;last=pts[Object.keys(pts)[0]];}
+    if(n===0){panning=false;last=null;onZoomEnd();}
+  }
+  stage.addEventListener('touchend',endTouch);
+  stage.addEventListener('touchcancel',endTouch);
+  var lastTap=0,lx=0,ly=0;
+  stage.addEventListener('click',function(e){
+    var now=Date.now();
+    if(now-lastTap<300&&Math.abs(e.clientX-lx)<40&&Math.abs(e.clientY-ly)<40){
+      zoomAt(s>1.2?1/s:2.6,e.clientX,e.clientY);onZoomEnd();lastTap=0;
+    } else {lastTap=now;lx=e.clientX;ly=e.clientY;}
+  });
+  document.getElementById('in').onclick=function(){zoomAt(1.4,W/2,H/2);onZoomEnd();};
+  document.getElementById('out').onclick=function(){zoomAt(1/1.4,W/2,H/2);onZoomEnd();};
+  document.getElementById('fit').onclick=function(){fit();onZoomEnd();};
+  function fail(t){msg.style.display='flex';msg.textContent=t;}
+  var onZoomEnd=function(){};
+  window.__engine={stage:stage,content:content,msg:msg,fit:fit,zoomAt:zoomAt,
+    setZoomEnd:function(f){onZoomEnd=f;},fail:fail,getScale:function(){return s;}};
 })();
 </script>
-</body>
-</html>`
+`
+
+function imageHtml(url: string, watermark: string): string {
+  const src = jsString(url)
+  const wm = jsString(watermark)
+  return `<!doctype html>
+<html><head><meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+${ENGINE}
+</head><body>
+<script>
+(function(){
+  var E=window.__engine;
+  var img=new Image();
+  img.onload=function(){
+    var wrap=document.createElement('div');
+    wrap.style.position='relative';wrap.style.display='inline-block';
+    wrap.appendChild(img);
+    if("${wm}"){var w=document.createElement('div');w.className='wm';
+      var sp=document.createElement('span');sp.textContent="${wm}";w.appendChild(sp);wrap.appendChild(w);}
+    E.content.appendChild(wrap);
+    E.msg.style.display='none';
+    E.fit();
+  };
+  img.onerror=function(){E.fail('تعذّر فتح المخطط. تحقق من الاتصال.');};
+  img.src="${src}";
+  window.addEventListener('resize',function(){E.fit();});
+})();
+</script>
+</body></html>`
 }
 
-function buildHtml(url: string, watermark: string, kind = ''): string {
-  if (IMAGE_EXT.has(String(kind).toLowerCase())) return buildImageHtml(url, watermark)
+function pdfHtml(url: string, watermark: string): string {
   const pdfUrl = jsString(url)
   const wm = jsString(watermark)
   return `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes"/>
-<style>
-  html,body{margin:0;padding:0;background:#0b0b0f;color:#fff;font-family:-apple-system,system-ui,sans-serif}
-  #bar{position:fixed;top:0;left:0;right:0;height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;background:#15151c;z-index:20}
-  #bar .btn{background:#1083FE;border:0;color:#fff;font-weight:800;border-radius:9px;padding:7px 14px;font-size:17px}
-  #bar #info{font-size:12px;opacity:.75}
-  #pages{padding:58px 8px 30px;overflow-x:auto}
-  .page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 3px 16px #0009;width:max-content}
-  .page canvas{display:block}
-  .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
-  .wm span{color:rgba(0,0,0,.09);font-size:22px;font-weight:900;transform:rotate(-28deg);white-space:nowrap;letter-spacing:1px}
-  #err{display:none;padding:90px 24px;text-align:center;color:#FF5470;font-size:15px;line-height:24px}
-  #load{position:fixed;top:48px;left:0;right:0;padding:16px;text-align:center;font-size:13px;opacity:.75}
-</style>
-</head>
-<body>
-<div id="bar">
-  <button class="btn" id="out">−</button>
-  <span id="info">جارٍ التحميل…</span>
-  <button class="btn" id="in">+</button>
-</div>
-<div id="err"></div>
-<div id="load">جارٍ تجهيز المخطط…</div>
-<div id="pages"></div>
+<html><head><meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+${ENGINE}
+</head><body>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 (function(){
-  var PDF_URL = "${pdfUrl}";
-  var WATERMARK = "${wm}";
-  var pagesEl = document.getElementById('pages');
-  var errEl = document.getElementById('err');
-  var infoEl = document.getElementById('info');
-  var loadEl = document.getElementById('load');
-  function fail(msg){ loadEl.style.display='none'; errEl.style.display='block'; errEl.textContent=msg; pagesEl.innerHTML=''; infoEl.textContent=''; }
-  if(!window.pdfjsLib){ fail('تعذّر تحميل عارض المخططات. تحقق من الاتصال بالإنترنت.'); return; }
-  var pdfDoc=null, zoom=1, baseScale=1, busy=false;
-  function renderAll(){
-    if(!pdfDoc || busy) return;
-    busy=true;
-    pagesEl.innerHTML='';
-    var tasks=[];
-    for(var n=1;n<=pdfDoc.numPages;n++){
-      tasks.push((function(num){
-        return pdfDoc.getPage(num).then(function(page){
-          var vp1=page.getViewport({scale:1});
-          var scale=baseScale*zoom;
-          var vp=page.getViewport({scale:scale});
-          var wrap=document.createElement('div'); wrap.className='page';
-          var canvas=document.createElement('canvas');
-          var ctx=canvas.getContext('2d');
-          var ratio=Math.min(window.devicePixelRatio||1, 2);
-          canvas.width=Math.floor(vp.width*ratio);
-          canvas.height=Math.floor(vp.height*ratio);
-          canvas.style.width=vp.width+'px';
-          canvas.style.height=vp.height+'px';
-          ctx.scale(ratio, ratio);
-          wrap.appendChild(canvas);
-          var wmEl=document.createElement('div'); wmEl.className='wm';
-          var wmText=document.createElement('span'); wmText.textContent=WATERMARK; wmEl.appendChild(wmText);
-          wrap.appendChild(wmEl);
-          pagesEl.appendChild(wrap);
-          return page.render({canvasContext:ctx, viewport:vp}).promise;
-        });
-      })(n));
+  var E=window.__engine, doc=null, base=1, pages=[], timer=null;
+  var DPR=Math.min(window.devicePixelRatio||1,3);
+  var MAXW=4096;
+  function renderPage(i,quality){
+    var p=pages[i]; if(!p||p.rendering) return;
+    var vp1=p.page.getViewport({scale:1});
+    var target=base*quality;
+    if(vp1.width*target*DPR>MAXW) target=MAXW/(vp1.width*DPR);
+    if(p.renderedQuality&&p.renderedQuality>=target*0.98) return;
+    p.rendering=true;
+    var vp=p.page.getViewport({scale:target});
+    var canvas=p.canvas, ctx=canvas.getContext('2d');
+    canvas.width=Math.floor(vp.width*DPR);
+    canvas.height=Math.floor(vp.height*DPR);
+    canvas.style.width=vp.width+'px';
+    canvas.style.height=vp.height+'px';
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.scale(DPR,DPR);
+    p.page.render({canvasContext:ctx,viewport:vp}).promise.then(function(){
+      p.renderedQuality=target;p.rendering=false;
+    }).catch(function(){p.rendering=false;});
+  }
+  function renderAll(q){ for(var i=0;i<pages.length;i++) renderPage(i,q); }
+  function visiblePages(){
+    var st=E.stage.getBoundingClientRect(), out=[];
+    for(var i=0;i<pages.length;i++){
+      var r=pages[i].canvas.getBoundingClientRect();
+      if(r.bottom>st.top-80&&r.top<st.bottom+80) out.push(i);
     }
-    Promise.all(tasks).then(function(){
-      loadEl.style.display='none';
-      infoEl.textContent = pdfDoc.numPages + ' صفحة · تكبير ' + Math.round(zoom*100) + '%';
-      busy=false;
-    }).catch(function(e){ fail('تعذّر عرض المخطط: ' + (e && e.message ? e.message : 'خطأ غير معروف')); busy=false; });
+    return out;
   }
-  document.getElementById('in').onclick=function(){ zoom=Math.min(zoom+0.5,16); renderAll(); };
-  document.getElementById('out').onclick=function(){ zoom=Math.max(zoom-0.5,0.5); renderAll(); };
+  function sharpNow(){
+    if(!doc) return;
+    var q=Math.min(8,Math.max(2,E.getScale()));
+    var vis=visiblePages();
+    for(var i=0;i<vis.length;i++) renderPage(vis[i],q);
+  }
+  E.setZoomEnd(function(){ if(timer) clearTimeout(timer); timer=setTimeout(sharpNow,220); });
   function start(){
-    pdfjsLib.getDocument({url: PDF_URL, withCredentials: false}).promise.then(function(doc){
-      pdfDoc=doc;
-      return doc.getPage(1).then(function(p){
-        var vp=p.getViewport({scale:1});
-        baseScale=Math.max(0.3, (window.innerWidth - 16) / vp.width);
-        renderAll();
-      });
-    }).catch(function(e){
-      fail('تعذّر فتح المخطط. ' + (e && e.message ? e.message : ''));
-    });
+    var W=window.innerWidth;
+    doc.getPage(1).then(function(first){
+      base=W/first.getViewport({scale:1}).width;
+      var jobs=[];
+      for(var n=1;n<=doc.numPages;n++){
+        jobs.push((function(num){
+          return doc.getPage(num).then(function(pg){
+            var wrap=document.createElement('div');wrap.className='page';
+            var canvas=document.createElement('canvas');
+            wrap.appendChild(canvas);
+            if("${wm}"){var w=document.createElement('div');w.className='wm';
+              var sp=document.createElement('span');sp.textContent="${wm}";w.appendChild(sp);wrap.appendChild(w);}
+            E.content.appendChild(wrap);
+            pages.push({page:pg,canvas:canvas,renderedQuality:0,rendering:false});
+          });
+        })(n));
+      }
+      return Promise.all(jobs);
+    }).then(function(){
+      E.msg.style.display='none';
+      renderAll(2);
+      E.fit();
+      setTimeout(function(){renderAll(2);E.fit();},80);
+    }).catch(function(e){E.fail('تعذّر عرض المخطط: '+(e&&e.message?e.message:'خطأ'));});
   }
-  var WORKER_URL='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  fetch(WORKER_URL).then(function(r){return r.text()}).then(function(t){
-    var blob=new Blob([t],{type:'application/javascript'});
-    pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(blob);
-    start();
-  }).catch(function(){
-    pdfjsLib.GlobalWorkerOptions.workerSrc=WORKER_URL;
-    start();
-  });
+  var WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  function boot(){
+    pdfjsLib.getDocument({url:"${pdfUrl}",withCredentials:false}).promise
+      .then(function(d){doc=d;start();})
+      .catch(function(e){E.fail('تعذّر فتح المخطط. '+(e&&e.message?e.message:''));});
+  }
+  if(!window.pdfjsLib){E.fail('تعذّر تحميل العارض. تحقق من الاتصال.');return;}
+  fetch(WORKER).then(function(r){return r.text();}).then(function(t){
+    pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([t],{type:'application/javascript'}));
+    boot();
+  }).catch(function(){pdfjsLib.GlobalWorkerOptions.workerSrc=WORKER;boot();});
 })();
 </script>
-</body>
-</html>`
+</body></html>`
+}
+
+function buildHtml(url: string, watermark: string, kind = ''): string {
+  if (IMAGE_EXT.has(String(kind).toLowerCase())) return imageHtml(url, watermark)
+  return pdfHtml(url, watermark)
 }
 
 export function SchematicViewer({
@@ -183,6 +258,7 @@ export function SchematicViewer({
   onClose: () => void
 }) {
   const c = palette(useColorScheme())
+  const T = phoneXText()
   const insets = useSafeAreaInsets()
   const [error, setError] = useState<string | null>(null)
 
@@ -191,27 +267,18 @@ export function SchematicViewer({
   }, [url])
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View
         style={[
           styles.root,
-          {
-            backgroundColor: c.bg,
-            paddingTop: insets.top,
-            paddingBottom: insets.bottom,
-          },
+          {backgroundColor: '#000', paddingTop: insets.top},
         ]}>
-        <View style={[styles.bar, {borderBottomColor: c.surface2}]}>
-          <Text style={[styles.title, {color: c.text}]} numberOfLines={1}>
-            {title || 'المخطط'}
+        <View style={[styles.bar, {borderBottomColor: '#22222c'}]}>
+          <Text style={[styles.title, {color: '#fff'}]} numberOfLines={1}>
+            {title || T.schematic}
           </Text>
-          <Pressable
-            onPress={onClose}
-            style={[styles.close, {borderColor: c.surface2}]}>
-            <Text style={[styles.closeText, {color: c.text}]}>إغلاق</Text>
+          <Pressable onPress={onClose} style={styles.close}>
+            <Text style={styles.closeText}>{T.close}</Text>
           </Pressable>
         </View>
         {error ? (
@@ -226,8 +293,9 @@ export function SchematicViewer({
             javaScriptEnabled
             domStorageEnabled
             allowsInlineMediaPlayback
-            setBuiltInZoomControls
+            setBuiltInZoomControls={false}
             setDisplayZoomControls={false}
+            scalesPageToFit={false}
             onError={() => setError('تعذّر فتح المخطط. تحقق من الاتصال.')}
           />
         ) : null}
@@ -245,16 +313,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    backgroundColor: '#111118',
   },
-  title: {fontSize: 16, fontWeight: '900'},
+  title: {fontSize: 15, fontWeight: '900', flex: 1, textAlign: 'left'},
   close: {
     borderWidth: 1.2,
+    borderColor: '#33333f',
     borderRadius: PX.r.sm,
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
-  closeText: {fontSize: 13, fontWeight: '800'},
-  web: {flex: 1, backgroundColor: '#0b0b0f'},
+  closeText: {fontSize: 13, fontWeight: '800', color: '#fff'},
+  web: {flex: 1, backgroundColor: '#000'},
   center: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
   error: {fontSize: 14, textAlign: 'center', lineHeight: 22},
 })

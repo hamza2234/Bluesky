@@ -77,6 +77,7 @@ import {
   usePostRepostMutationQueue,
 } from '#/state/queries/post'
 import {
+  type FeedDescriptor,
   type FeedPostSliceItem,
   usePostFeedQuery,
 } from '#/state/queries/post-feed'
@@ -239,6 +240,8 @@ function Feed() {
         return `feedgen|${params.uri}` as const
       case 'author':
         return `author|${params.did}|${params.filter}` as const
+      case 'phonex':
+        return 'phonex|phone' as unknown as FeedDescriptor
       default:
         throw new Error(`Invalid video feed params ${JSON.stringify(params)}`)
     }

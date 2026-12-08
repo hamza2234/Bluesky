@@ -665,9 +665,7 @@ function commonScreens(
         name="Reels"
         getComponent={() => VideoFeed}
         initialParams={{
-          type: 'feedgen',
-          uri: VIDEO_FEED_URI,
-          sourceInterstitial: 'none',
+          type: 'phonex',
           mode: 'reels',
         }}
         options={{

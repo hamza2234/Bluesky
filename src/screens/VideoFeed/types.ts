@@ -24,3 +24,11 @@ export type VideoFeedSourceContext =
       initialPostUri?: string
       mode?: 'reels'
     }
+  | {
+      /** ريلز الصيانة: نفس محرّك تغذية «هواتف» مع فلترة الفيديو فقط. */
+      type: 'phonex'
+      uri?: string
+      sourceInterstitial?: 'discover' | 'explore' | 'none'
+      initialPostUri?: string
+      mode?: 'reels'
+    }

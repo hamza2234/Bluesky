@@ -67,6 +67,34 @@ export interface OwnerStats {
   schem_today: number
 }
 
+const INSTALL_KEY = 'story_install_id'
+let cachedInstallId = ''
+let installPromise: Promise<string> | null = null
+
+export function setInstallId(id: string) {
+  if (id) cachedInstallId = id
+}
+
+/** معرّف التثبيت يُرسل مع كل طلب حتى يربط الخادم الاشتراك بهاتف واحد. */
+async function loadInstallId(): Promise<string> {
+  if (cachedInstallId) return cachedInstallId
+  if (!installPromise) {
+    installPromise = (async () => {
+      const AsyncStorage = (
+        await import('@react-native-async-storage/async-storage')
+      ).default
+      let id = await AsyncStorage.getItem(INSTALL_KEY)
+      if (!id) {
+        id = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+        await AsyncStorage.setItem(INSTALL_KEY, id)
+      }
+      cachedInstallId = id
+      return id
+    })().catch(() => '')
+  }
+  return installPromise
+}
+
 export interface OwnerLookup {
   exists: boolean
   did: string
@@ -87,7 +115,12 @@ function ownerHeaders(did: string, accessJwt: string, ownerKey?: string): Record
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(BASE + path, init)
+  const iid = await loadInstallId()
+  const headers: Record<string, string> = {
+    ...((init?.headers as Record<string, string> | undefined) || {}),
+  }
+  if (iid) headers['x-install-id'] = iid
+  const res = await fetch(BASE + path, {...init, headers})
   const data = (await res.json().catch(() => ({}))) as {error?: string; days_left?: number}
   if (!res.ok) throw new ApiError(data.error || `HTTP ${res.status}`, res.status, data.days_left)
   return data as T

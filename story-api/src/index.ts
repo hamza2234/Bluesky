@@ -273,10 +273,27 @@ async function guardHourly(env: Env, did: string, ip: string, kind: 'files' | 'c
   }
 }
 
-async function loadUserChecked(env: Env, did: string, handle: string, trialDays: number): Promise<UserRow> {
+async function loadUserChecked(
+  env: Env,
+  did: string,
+  handle: string,
+  trialDays: number,
+  installId: string,
+): Promise<UserRow> {
   await assertNotBanned(env, 'did', did)
+  if (!installId) throw new HttpError(403, 'حدّث التطبيق لتفعيل حماية الجهاز')
   let user = await userRow(env, did)
   if (!user) user = await ensureUser(env, did, handle, trialDays)
+  if (!user.device_id) {
+    await env.STORY_DB.prepare('UPDATE story_users SET device_id=?, device_at=? WHERE did=?')
+      .bind(installId, Date.now(), did)
+      .run()
+    await logEvent(env, did, 'device-bind', installId)
+    user = {...user, device_id: installId, device_at: Date.now()}
+  } else if (user.device_id !== installId) {
+    await logEvent(env, did, 'device-mismatch', installId)
+    throw new HttpError(403, 'الحساب مربوط بهاتف آخر', {device_bound: true})
+  }
   const expected = await signUser(env, user)
   if (user.sig && user.sig !== expected) {
     await logEvent(env, did, 'tamper', JSON.stringify({plan: user.plan, expires_at: user.expires_at}))
@@ -324,6 +341,8 @@ interface UserRow {
   updated_at: number
   sig?: string | null
   revoked?: number
+  device_id?: string | null
+  device_at?: number | null
 }
 
 interface FileTok {
@@ -370,7 +389,8 @@ async function requireActive(req: Request, env: Env) {
   const v = await cachedVerify(env, did, jwt)
   if (!v) throw new HttpError(401, 'جلسة غير صالحة')
   const settings = await getSettings(env)
-  const user = await loadUserChecked(env, did, v.handle, settings.trialDays)
+  const installId = String(req.headers.get('x-install-id') || '').slice(0, 128)
+  const user = await loadUserChecked(env, did, v.handle, settings.trialDays, installId)
   if (Number(user.revoked || 0) === 1) throw new HttpError(403, 'تم إيقاف الاشتراك', {revoked: true})
   const info = subInfo(user)
   if (!info.active) throw new HttpError(402, info.reason, {days_left: 0, subscription: info})
@@ -460,7 +480,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const v = await verifySession(String(body.did || ''), String(body.accessJwt || ''))
     if (!v) throw new HttpError(401, 'جلسة غير صالحة')
     const settings = await getSettings(env)
-    let user = await loadUserChecked(env, v.did, v.handle, settings.trialDays)
+    const iid = String(req.headers.get('x-install-id') || '').slice(0, 128)
+    let user = await loadUserChecked(env, v.did, v.handle, settings.trialDays, iid)
     if (Number(user.revoked || 0) === 1) throw new HttpError(403, 'تم إيقاف الاشتراك', {revoked: true})
     if (user.handle !== v.handle) {
       await env.STORY_DB.prepare('UPDATE story_users SET handle=?, updated_at=? WHERE did=?')
@@ -485,7 +506,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const v = await cachedVerify(env, did, jwt)
     if (!v) throw new HttpError(401, 'جلسة غير صالحة')
     const settings = await getSettings(env)
-    let user = await loadUserChecked(env, did, v.handle, settings.trialDays)
+    const iid = String(req.headers.get('x-install-id') || '').slice(0, 128)
+    let user = await loadUserChecked(env, did, v.handle, settings.trialDays, iid)
     if (Number(user.revoked || 0) === 1) throw new HttpError(403, 'تم إيقاف الاشتراك', {revoked: true})
     if (user.handle !== v.handle) {
       await env.STORY_DB.prepare('UPDATE story_users SET handle=?, updated_at=? WHERE did=?')
@@ -875,6 +897,17 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     }
   }
   if (!owner) throw new HttpError(403, 'مفتاح المالك غير صحيح')
+
+  if (path === '/v1/owner/reset-device' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as {did?: string}
+    const did = String(body.did || '').trim()
+    if (!did.startsWith('did:')) throw new HttpError(400, 'did مطلوب')
+    await env.STORY_DB.prepare('UPDATE story_users SET device_id=NULL, device_at=NULL WHERE did=?')
+      .bind(did)
+      .run()
+    await logEvent(env, did, 'device-reset', '{}')
+    return json({ok: true, did, device_reset: true})
+  }
 
   if (path === '/v1/owner/ban' && req.method === 'POST') {
     const body = (await req.json().catch(() => ({}))) as {

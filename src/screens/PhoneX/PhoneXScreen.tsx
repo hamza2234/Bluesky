@@ -13,6 +13,7 @@ import {useShellLayout} from '#/state/shell/shell-layout'
 import {PX, palette} from '#/features/phonex/theme'
 import {SubscriptionIcon} from '#/features/phonex/SubscriptionIcon'
 import {usePhoneX} from '#/features/phonex/usePhoneX'
+import {phoneXText} from '#/features/phonex/i18n'
 
 import {CompatScreen} from './CompatScreen'
 import {SchematicsScreen} from './SchematicsScreen'
@@ -32,6 +33,7 @@ function formatDate(ms: number): string {
  */
 export function PhoneXScreen() {
   const c = palette(useColorScheme())
+  const T = phoneXText()
   const {footerHeight} = useShellLayout()
   const route = useRoute()
   const paramTab = (route.params as {tab?: Tab} | undefined)?.tab
@@ -51,8 +53,8 @@ export function PhoneXScreen() {
     <View style={[styles.root, {backgroundColor: c.bg}]}>
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={[styles.brand, {color: c.text}]}>فون إكس</Text>
-          <Text style={[styles.brandSub, {color: c.dim}]}>توافقات ومخططات</Text>
+          <Text style={[styles.brand, {color: c.text}]}>{T.brand}</Text>
+          <Text style={[styles.brandSub, {color: c.dim}]}>{T.subtitle}</Text>
         </View>
         <SubscriptionIcon size={24} />
       </View>
@@ -67,7 +69,7 @@ export function PhoneXScreen() {
               style={[styles.segBtn, isActive && {backgroundColor: PX.accent}]}>
               <Text
                 style={[styles.segText, {color: isActive ? '#fff' : c.dim}]}>
-                {t === 'compat' ? 'التوافقات' : 'المخططات'}
+                {t === 'compat' ? T.compat : T.schem}
               </Text>
             </Pressable>
           )
@@ -75,7 +77,7 @@ export function PhoneXScreen() {
       </View>
 
       {!hasSession ? (
-        <Center color={c.dim} text="سجّل الدخول بحسابك للمتابعة." />
+        <Center color={c.dim} text={T.loginPrompt} />
       ) : loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={PX.accent} />
@@ -90,7 +92,7 @@ export function PhoneXScreen() {
               {borderColor: PX.accent, opacity: pressed ? 0.7 : 1},
             ]}>
             <Text style={[styles.retryText, {color: PX.accent}]}>
-              إعادة المحاولة
+              {T.retry}
             </Text>
           </Pressable>
         </View>
@@ -102,22 +104,21 @@ export function PhoneXScreen() {
               {backgroundColor: c.surface, borderColor: PX.danger},
             ]}>
             <Text style={[styles.paywallTitle, {color: c.text}]}>
-              انتهى الاشتراك
+              {T.expiredTitle}
             </Text>
             <Text style={[styles.paywallDays, {color: PX.danger}]}>
-              المتبقي: {subscription?.days_left ?? 0} يوم
+              {T.remaining}: {subscription?.days_left ?? 0} {T.day}
             </Text>
             {subscription?.expires_at ? (
               <Text style={[styles.paywallBody, {color: PX.danger}]}>
-                تاريخ الانتهاء: {formatDate(subscription.expires_at)}
+                {T.expiresOn}: {formatDate(subscription.expires_at)}
               </Text>
             ) : null}
             <Text style={[styles.paywallBody, {color: c.dim}]}>
-              {subscription?.reason || 'انتهى اشتراك هذا الحساب.'}
+              {subscription?.reason || T.expiredBody}
             </Text>
             <Text style={[styles.paywallBody, {color: c.dim}]}>
-              تُقفل شاشتا «التوافقات» و«المخططات» فقط، وتبقى بقية التطبيق تعمل
-              كالمعتاد.
+              {T.lockNote}
             </Text>
           </View>
         </View>

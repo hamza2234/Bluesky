@@ -60,7 +60,7 @@ export class PhoneFeedAPI implements FeedAPI {
       {
         query: `#${tag}`,
         limit,
-        sort: 'top',
+        sort: 'latest',
         ...(cursor ? {cursor} : {}),
       },
       {signal},

@@ -100,7 +100,7 @@ export function FeedHeader({
     data: info,
     isLoading,
     error,
-  } = useFeedSourceInfoQuery({uri: sourceContext.uri})
+  } = useFeedSourceInfoQuery({uri: sourceContext.uri ?? ''})
 
   if (sourceContext.sourceInterstitial !== undefined) {
     // For now, don't show the header if coming from an interstitial.

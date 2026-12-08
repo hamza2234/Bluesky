@@ -44,7 +44,7 @@ export const Logo = forwardRef(function LogoImpl(props: Props, ref) {
             ? require('../../../assets/kawaii.png')
             : require('../../../assets/kawaii_smol.png')
         }
-        accessibilityLabel="Story"
+        accessibilityLabel="Phone X"
         accessibilityHint=""
         accessibilityIgnoresInvertColors
         style={[{height: size, aspectRatio: 1.4}]}
@@ -70,21 +70,12 @@ export const Logo = forwardRef(function LogoImpl(props: Props, ref) {
       )}
 
       <G transform="scale(0.0625)">
-        <Circle
-          cx={512}
-          cy={512}
-          r={318}
-          stroke={_fill}
-          strokeWidth={40}
-          opacity={0.35}
-        />
         <Path
           fill="none"
           stroke={_fill}
-          strokeWidth={84}
+          strokeWidth={96}
           strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M646 372 C618 320 548 300 486 318 C410 340 372 414 404 474 C430 524 496 540 556 556 C620 573 668 606 664 664 C660 730 588 762 518 748 C458 736 412 700 392 650"
+          d="M176 176 L848 848 M848 176 L176 848"
         />
       </G>
     </Svg>
