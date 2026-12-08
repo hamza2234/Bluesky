@@ -46,7 +46,7 @@ import {type ImagePickerAsset} from 'expo-image-picker'
 import {type Client, type UriString} from '@atproto/lex'
 import {AtUri, type AtUriString} from '@atproto/syntax'
 import {BottomSheetPortalProvider} from '@bsky.app/bottom-sheet'
-import {type RichText} from '@bsky/sdk/richtext'
+import {RichText} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
@@ -1084,7 +1084,8 @@ export const ComposePost = ({
       return
     }
 
-    const {type: emptyType, filteredThread} = getFilteredThread()
+    const {type: emptyType, filteredThread: rawThread} = getFilteredThread()
+    const filteredThread = ensurePhoneHashtag(rawThread)
 
     if (emptyType === 'non-trailing' && !skipEmptyConfirmedRef.current) {
       emptyPostsPromptControl.open()
@@ -2558,6 +2559,35 @@ async function whenAppViewReady(
         branchingFactor: 0,
       }),
   )
+}
+
+const PHONE_HASHTAG = '#هاتف'
+const PHONE_TAG_RE = /#(هاتف|موبايل|صيانة_الهواتف|صيانة_موبايل|إصلاح_الهواتف)/
+
+/**
+ * الوسم إجباري في كل منشور: يُضاف #هاتف تلقائياً إن لم يكن موجوداً،
+ * مع احترام حدّ الطول (300 حرف مرئي).
+ */
+function ensurePhoneHashtag(thread: ThreadDraft): ThreadDraft {
+  const first = thread.posts[0]
+  if (!first) return thread
+  const text = first.richtext.text
+  if (PHONE_TAG_RE.test(text)) return thread
+  const suffix = `${text.trim() ? '\n\n' : ''}${PHONE_HASHTAG}`
+  const max = 300
+  let base = text
+  if (first.richtext.graphemeLength + suffix.length > max) {
+    base = Array.from(text).slice(0, Math.max(0, max - suffix.length)).join('')
+  }
+  const nextText = `${base}${suffix}`
+  const richtext = new RichText({text: nextText})
+  return {
+    ...thread,
+    posts: [
+      {...first, richtext, shortenedGraphemeLength: richtext.graphemeLength},
+      ...thread.posts.slice(1),
+    ],
+  }
 }
 
 function isEmptyPost(post: PostDraft) {

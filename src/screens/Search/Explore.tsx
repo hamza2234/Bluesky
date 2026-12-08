@@ -43,6 +43,7 @@ import {
 import {ExploreInterestsCard} from '#/screens/Search/modules/ExploreInterestsCard'
 import {ExploreTrendingTopics} from '#/screens/Search/modules/ExploreTrendingTopics'
 import {ExploreTrendingVideos} from '#/screens/Search/modules/ExploreTrendingVideos'
+import {ExplorePhonePosts} from '#/screens/Search/modules/ExplorePhonePosts'
 import {atoms as a, native, platform, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button} from '#/components/Button'
@@ -147,6 +148,10 @@ type ExploreScreenItems =
     }
   | {
       type: 'trendingVideos'
+      key: string
+    }
+  | {
+      type: 'phonePosts'
       key: string
     }
   | {
@@ -724,6 +729,7 @@ export function Explore({
     // Dynamic module ordering
 
     i.push(topBorder)
+    i.push({type: 'phonePosts', key: 'phone-posts'})
     i.push(...interestsNuxModule)
 
     i.push({type: 'liveEventFeedsBanner', key: 'liveEventFeedsBanner'})
@@ -804,6 +810,9 @@ export function Explore({
         }
         case 'trendingVideos': {
           return <ExploreTrendingVideos />
+        }
+        case 'phonePosts': {
+          return <ExplorePhonePosts />
         }
         case 'profile': {
           return (
