@@ -536,8 +536,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     } catch {
       info = null
     }
-    if (!info || info.exp < Date.now()) throw new HttpError(401, 'الرابط منتهٍ أو مستخدم')
-    await env.STORY_QUOTA.delete(`filetok:${token}`)
+    if (!info || info.exp < Date.now()) throw new HttpError(401, 'الرابط منتهٍ')
     const obj = await env.STORY_SCHEMATICS.get(info.key)
     if (!obj) throw new HttpError(404, 'الملف غير موجود')
     return new Response(obj.body, {
@@ -564,8 +563,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
         info = null
       }
       if (!info || info.key !== key || info.exp < Date.now())
-        throw new HttpError(401, 'الرابط منتهٍ أو مستخدم')
-      await env.STORY_QUOTA.delete(`filetok:${tok}`)
+        throw new HttpError(401, 'الرابط منتهٍ')
       const obj = await env.STORY_SCHEMATICS.get(key)
       if (!obj) throw new HttpError(404, 'الملف غير موجود')
       return new Response(obj.body, {

@@ -1,0 +1,203 @@
+import {useEffect, useState} from 'react'
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native'
+import {useSafeAreaInsets} from 'react-native-safe-area-context'
+import {WebView} from 'react-native-webview'
+
+import {PX, palette} from './theme'
+
+function jsString(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r?\n/g, ' ')
+}
+
+function buildHtml(url: string, watermark: string): string {
+  const pdfUrl = jsString(url)
+  const wm = jsString(watermark)
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes"/>
+<style>
+  html,body{margin:0;padding:0;background:#0b0b0f;color:#fff;font-family:-apple-system,system-ui,sans-serif}
+  #bar{position:fixed;top:0;left:0;right:0;height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;background:#15151c;z-index:20}
+  #bar .btn{background:#FF7A18;border:0;color:#fff;font-weight:800;border-radius:9px;padding:7px 14px;font-size:17px}
+  #bar #info{font-size:12px;opacity:.75}
+  #pages{padding:58px 8px 30px;overflow-x:auto}
+  .page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 3px 16px #0009;width:max-content}
+  .page canvas{display:block}
+  .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
+  .wm span{color:rgba(0,0,0,.09);font-size:22px;font-weight:900;transform:rotate(-28deg);white-space:nowrap;letter-spacing:1px}
+  #err{display:none;padding:90px 24px;text-align:center;color:#FF5470;font-size:15px;line-height:24px}
+  #load{position:fixed;top:48px;left:0;right:0;padding:16px;text-align:center;font-size:13px;opacity:.75}
+</style>
+</head>
+<body>
+<div id="bar">
+  <button class="btn" id="out">−</button>
+  <span id="info">جارٍ التحميل…</span>
+  <button class="btn" id="in">+</button>
+</div>
+<div id="err"></div>
+<div id="load">جارٍ تجهيز المخطط…</div>
+<div id="pages"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(function(){
+  var PDF_URL = "${pdfUrl}";
+  var WATERMARK = "${wm}";
+  var pagesEl = document.getElementById('pages');
+  var errEl = document.getElementById('err');
+  var infoEl = document.getElementById('info');
+  var loadEl = document.getElementById('load');
+  function fail(msg){ loadEl.style.display='none'; errEl.style.display='block'; errEl.textContent=msg; pagesEl.innerHTML=''; infoEl.textContent=''; }
+  if(!window.pdfjsLib){ fail('تعذّر تحميل عارض المخططات. تحقق من الاتصال بالإنترنت.'); return; }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  var pdfDoc=null, zoom=1, baseScale=1, busy=false;
+  function renderAll(){
+    if(!pdfDoc || busy) return;
+    busy=true;
+    pagesEl.innerHTML='';
+    var tasks=[];
+    for(var n=1;n<=pdfDoc.numPages;n++){
+      tasks.push((function(num){
+        return pdfDoc.getPage(num).then(function(page){
+          var vp1=page.getViewport({scale:1});
+          var scale=baseScale*zoom;
+          var vp=page.getViewport({scale:scale});
+          var wrap=document.createElement('div'); wrap.className='page';
+          var canvas=document.createElement('canvas');
+          var ctx=canvas.getContext('2d');
+          var ratio=Math.min(window.devicePixelRatio||1, 2);
+          canvas.width=Math.floor(vp.width*ratio);
+          canvas.height=Math.floor(vp.height*ratio);
+          canvas.style.width=vp.width+'px';
+          canvas.style.height=vp.height+'px';
+          ctx.scale(ratio, ratio);
+          wrap.appendChild(canvas);
+          var wmEl=document.createElement('div'); wmEl.className='wm';
+          var wmText=document.createElement('span'); wmText.textContent=WATERMARK; wmEl.appendChild(wmText);
+          wrap.appendChild(wmEl);
+          pagesEl.appendChild(wrap);
+          return page.render({canvasContext:ctx, viewport:vp}).promise;
+        });
+      })(n));
+    }
+    Promise.all(tasks).then(function(){
+      loadEl.style.display='none';
+      infoEl.textContent = pdfDoc.numPages + ' صفحة · تكبير ' + Math.round(zoom*100) + '%';
+      busy=false;
+    }).catch(function(e){ fail('تعذّر عرض المخطط: ' + (e && e.message ? e.message : 'خطأ غير معروف')); busy=false; });
+  }
+  document.getElementById('in').onclick=function(){ zoom=Math.min(zoom+0.25,4); renderAll(); };
+  document.getElementById('out').onclick=function(){ zoom=Math.max(zoom-0.25,0.5); renderAll(); };
+  pdfjsLib.getDocument({url: PDF_URL, withCredentials: false}).promise.then(function(doc){
+    pdfDoc=doc;
+    return doc.getPage(1).then(function(p){
+      var vp=p.getViewport({scale:1});
+      baseScale=Math.max(0.3, (window.innerWidth - 16) / vp.width);
+      renderAll();
+    });
+  }).catch(function(e){
+    fail('تعذّر فتح المخطط. ' + (e && e.message ? e.message : ''));
+  });
+})();
+</script>
+</body>
+</html>`
+}
+
+export function SchematicViewer({
+  visible,
+  url,
+  watermark,
+  onClose,
+}: {
+  visible: boolean
+  url: string
+  watermark: string
+  onClose: () => void
+}) {
+  const c = palette(useColorScheme())
+  const insets = useSafeAreaInsets()
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setError(null)
+  }, [url])
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}>
+      <View
+        style={[
+          styles.root,
+          {
+            backgroundColor: c.bg,
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+          },
+        ]}>
+        <View style={[styles.bar, {borderBottomColor: c.surface2}]}>
+          <Text style={[styles.title, {color: c.text}]}>المخطط</Text>
+          <Pressable
+            onPress={onClose}
+            style={[styles.close, {borderColor: c.surface2}]}>
+            <Text style={[styles.closeText, {color: c.text}]}>إغلاق</Text>
+          </Pressable>
+        </View>
+        {error ? (
+          <View style={styles.center}>
+            <Text style={[styles.error, {color: PX.danger}]}>{error}</Text>
+          </View>
+        ) : visible && url ? (
+          <WebView
+            originWhitelist={['*']}
+            source={{html: buildHtml(url, watermark)}}
+            style={styles.web}
+            javaScriptEnabled
+            domStorageEnabled
+            allowsInlineMediaPlayback
+            setBuiltInZoomControls
+            setDisplayZoomControls={false}
+            onError={() => setError('تعذّر فتح المخطط. تحقق من الاتصال.')}
+          />
+        ) : null}
+      </View>
+    </Modal>
+  )
+}
+
+const styles = StyleSheet.create({
+  root: {flex: 1},
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  title: {fontSize: 16, fontWeight: '900'},
+  close: {
+    borderWidth: 1.2,
+    borderRadius: PX.r.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  closeText: {fontSize: 13, fontWeight: '800'},
+  web: {flex: 1, backgroundColor: '#0b0b0f'},
+  center: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
+  error: {fontSize: 14, textAlign: 'center', lineHeight: 22},
+})

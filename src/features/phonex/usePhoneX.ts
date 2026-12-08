@@ -28,6 +28,7 @@ export function usePhoneXSession() {
   return {
     did,
     accessJwt,
+    handle: query.data?.handle ?? currentAccount?.handle ?? '',
     hasSession,
     subscription: query.data?.subscription ?? null,
     isOwner: !!query.data?.is_owner,

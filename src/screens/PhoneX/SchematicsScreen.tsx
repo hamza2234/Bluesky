@@ -2,7 +2,6 @@ import {useCallback, useEffect, useMemo, useState} from 'react'
 import {
   ActivityIndicator,
   FlatList,
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -20,6 +19,7 @@ import {
   type SchematicFile,
 } from '#/features/phonex/api'
 import {BrandLogo} from '#/features/phonex/BrandLogo'
+import {SchematicViewer} from '#/features/phonex/SchematicViewer'
 import {PX, palette} from '#/features/phonex/theme'
 
 const NAMES: Record<string, string> = {
@@ -47,7 +47,15 @@ function prettyBrand(key: string): string {
  * شاشة المخططات — مطابقة لتصميم فون إكس:
  * شبكة شركات بأيقوناتها، وبالنقر على شركة تظهر ملفاتها مباشرة.
  */
-export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: string}) {
+export function SchematicsScreen({
+  did,
+  accessJwt,
+  handle,
+}: {
+  did: string
+  accessJwt: string
+  handle?: string
+}) {
   const scheme = useColorScheme()
   const c = palette(scheme)
   const {width} = useWindowDimensions()
@@ -64,6 +72,8 @@ export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: stri
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null)
+  const [opening, setOpening] = useState(false)
 
   const loadBrands = useCallback(async () => {
     setLoading(true)
@@ -122,11 +132,14 @@ export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: stri
 
   const openFile = async (key: string) => {
     setNote(null)
+    setOpening(true)
     try {
       const t = await getFileToken(did, accessJwt, key)
-      await Linking.openURL(t.url)
+      setViewerUrl(t.url)
     } catch (e: unknown) {
       setNote(e instanceof Error ? e.message : 'تعذّر فتح الملف')
+    } finally {
+      setOpening(false)
     }
   }
 
@@ -209,6 +222,20 @@ export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: stri
           />
         )}
         {note ? <Text style={[styles.note, {color: PX.danger}]}>{note}</Text> : null}
+        {opening ? (
+          <View style={styles.opening}>
+            <ActivityIndicator color={PX.accent} />
+            <Text style={[styles.openingText, {color: c.dim}]}>
+              جارٍ فتح المخطط…
+            </Text>
+          </View>
+        ) : null}
+        <SchematicViewer
+          visible={!!viewerUrl}
+          url={viewerUrl ?? ''}
+          watermark={handle || did}
+          onClose={() => setViewerUrl(null)}
+        />
       </View>
     )
   }
@@ -335,4 +362,16 @@ const styles = StyleSheet.create({
   fileSub: {fontSize: 11.5, marginTop: 3},
   openBtn: {borderWidth: 1.4, borderRadius: PX.r.sm, paddingHorizontal: 12, paddingVertical: 7},
   note: {textAlign: 'center', padding: 10, fontSize: 13},
+  opening: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#00000055',
+  },
+  openingText: {fontSize: 13, fontWeight: '700'},
 })

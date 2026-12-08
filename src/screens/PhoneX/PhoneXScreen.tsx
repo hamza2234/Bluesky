@@ -33,7 +33,7 @@ function formatDate(ms: number): string {
 export function PhoneXScreen() {
   const c = palette(useColorScheme())
   const {footerHeight} = useShellLayout()
-  const {did, accessJwt, hasSession, subscription, isOwner, loading, error, refresh} =
+  const {did, accessJwt, handle, hasSession, subscription, isOwner, loading, error, refresh} =
     usePhoneX()
   const [tab, setTab] = useState<Tab>('compat')
 
@@ -134,7 +134,7 @@ export function PhoneXScreen() {
           {tab === 'compat' ? (
             <CompatScreen did={did} accessJwt={accessJwt} />
           ) : (
-            <SchematicsScreen did={did} accessJwt={accessJwt} />
+            <SchematicsScreen did={did} accessJwt={accessJwt} handle={handle} />
           )}
         </Animated.View>
       )}
