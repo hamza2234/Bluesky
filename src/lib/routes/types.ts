@@ -143,7 +143,8 @@ export type CommonNavigatorParams = {
   StarterPackEdit: {rkey?: string}
   VideoFeed: VideoFeedSourceContext
   Reels: VideoFeedSourceContext
-  PhoneX: undefined
+  PhoneX: {tab?: 'compat' | 'schem'} | undefined
+  PhoneXOwner: undefined
   Bookmarks: undefined
   FindContactsFlow: undefined
 }
@@ -153,6 +154,7 @@ export type BottomTabNavigatorParams = {
   SearchTab: NavigatorScreenParams<SearchTabNavigatorParams> | undefined
   ReelsTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
   PhoneXTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
+  SchematicsTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
   NotificationsTab:
     NavigatorScreenParams<NotificationsTabNavigatorParams> | undefined
   MyProfileTab: NavigatorScreenParams<MyProfileTabNavigatorParams> | undefined

@@ -42,6 +42,7 @@ import {
   Play_Filled_Corner2_Rounded as ReelsFilledIcon,
   Play_Stroke2_Corner2_Rounded as ReelsIcon,
 } from '#/components/icons/Play'
+import {Window_Stroke2_Corner2_Rounded as WindowIcon} from '#/components/icons/Window'
 import {useAnalytics} from '#/analytics'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
@@ -56,7 +57,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const ax = useAnalytics()
   const safeAreaInsets = useSafeAreaInsets()
   const {footerHeight} = useShellLayout()
-  const {isAtHome, isAtSearch, isAtReels, isAtPhoneX, isAtMyProfile} =
+  const {isAtHome, isAtSearch, isAtReels, isAtPhoneX, isAtSchematics, isAtMyProfile} =
     useNavigationTabState()
   const hasHomeBadge = useHomeBadge()
   const footerMinimalShellTransform = useMinimalShellFooterTransform()
@@ -140,6 +141,10 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const onPressSearch = useCallback(() => onPressTab('Search'), [onPressTab])
   const onPressReels = useCallback(() => onPressTab('Reels'), [onPressTab])
   const onPressPhoneX = useCallback(() => onPressTab('PhoneX'), [onPressTab])
+  const onPressSchematics = useCallback(
+    () => onPressTab('Schematics'),
+    [onPressTab],
+  )
   const onPressProfile = useCallback(() => {
     onPressTab('MyProfile')
   }, [onPressTab])
@@ -254,6 +259,23 @@ export function BottomBar({navigation}: BottomTabBarProps) {
               onPress={onPressPhoneX}
               accessibilityRole="tab"
               accessibilityLabel="فون إكس"
+              accessibilityHint=""
+            />
+            <Btn
+              testID="bottomBarSchematicsBtn"
+              icon={
+                <WindowIcon
+                  width={iconWidth}
+                  style={[
+                    styles.ctrlIcon,
+                    t.atoms.text,
+                    isAtSchematics && {color: t.palette.primary_500},
+                  ]}
+                />
+              }
+              onPress={onPressSchematics}
+              accessibilityRole="tab"
+              accessibilityLabel="المخططات"
               accessibilityHint=""
             />
             <Btn

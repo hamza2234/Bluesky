@@ -30,7 +30,7 @@ function buildHtml(url: string, watermark: string): string {
 <style>
   html,body{margin:0;padding:0;background:#0b0b0f;color:#fff;font-family:-apple-system,system-ui,sans-serif}
   #bar{position:fixed;top:0;left:0;right:0;height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;background:#15151c;z-index:20}
-  #bar .btn{background:#FF7A18;border:0;color:#fff;font-weight:800;border-radius:9px;padding:7px 14px;font-size:17px}
+  #bar .btn{background:#1083FE;border:0;color:#fff;font-weight:800;border-radius:9px;padding:7px 14px;font-size:17px}
   #bar #info{font-size:12px;opacity:.75}
   #pages{padding:58px 8px 30px;overflow-x:auto}
   .page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 3px 16px #0009;width:max-content}
@@ -97,8 +97,8 @@ function buildHtml(url: string, watermark: string): string {
       busy=false;
     }).catch(function(e){ fail('تعذّر عرض المخطط: ' + (e && e.message ? e.message : 'خطأ غير معروف')); busy=false; });
   }
-  document.getElementById('in').onclick=function(){ zoom=Math.min(zoom+0.25,4); renderAll(); };
-  document.getElementById('out').onclick=function(){ zoom=Math.max(zoom-0.25,0.5); renderAll(); };
+  document.getElementById('in').onclick=function(){ zoom=Math.min(zoom+0.5,16); renderAll(); };
+  document.getElementById('out').onclick=function(){ zoom=Math.max(zoom-0.5,0.5); renderAll(); };
   function start(){
     pdfjsLib.getDocument({url: PDF_URL, withCredentials: false}).promise.then(function(doc){
       pdfDoc=doc;
@@ -129,11 +129,13 @@ function buildHtml(url: string, watermark: string): string {
 export function SchematicViewer({
   visible,
   url,
+  title,
   watermark,
   onClose,
 }: {
   visible: boolean
   url: string
+  title?: string
   watermark: string
   onClose: () => void
 }) {
@@ -160,7 +162,9 @@ export function SchematicViewer({
           },
         ]}>
         <View style={[styles.bar, {borderBottomColor: c.surface2}]}>
-          <Text style={[styles.title, {color: c.text}]}>المخطط</Text>
+          <Text style={[styles.title, {color: c.text}]} numberOfLines={1}>
+            {title || 'المخطط'}
+          </Text>
           <Pressable
             onPress={onClose}
             style={[styles.close, {borderColor: c.surface2}]}>

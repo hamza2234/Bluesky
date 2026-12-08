@@ -1,8 +1,8 @@
 // ألوان هوية «فون إكس» — مطابقة لتطبيق فون إكس (Flutter).
 // تُستخدم فقط في شاشات Story الخاصة (التوافقات/المخططات) دون لمس نواة Story.
 export const PX = {
-  accent: '#FF7A18',
-  accent2: '#FFB020',
+  accent: '#1083FE',
+  accent2: '#4A9EFF',
   cyan: '#22D3EE',
   gold: '#F5B942',
   danger: '#FF5470',

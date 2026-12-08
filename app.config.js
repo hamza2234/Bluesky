@@ -93,7 +93,7 @@ module.exports = function (_config) {
             'Used to save images to your library.',
           NSPhotoLibraryUsageDescription:
             'Used for profile pictures, posts, and other kinds of content',
-          CFBundleSpokenName: 'Story',
+          CFBundleSpokenName: 'Phone X',
           CFBundleLocalizations: [
             'en',
             'ar',
@@ -317,7 +317,7 @@ module.exports = function (_config) {
               {
                 name: 'TrendingTopicsWidget',
                 displayName: 'Trending Topics',
-                description: 'See what people are talking about on Story.',
+                description: 'See what people are talking about on Phone X.',
                 ios: {
                   contentMarginsDisabled: true,
                   supportedFamilies: [
@@ -573,7 +573,7 @@ module.exports = function (_config) {
           'expo-location',
           {
             locationWhenInUsePermission:
-              'Story uses your approximate location via GPS to determine the content and features available in your region.',
+              'Phone X uses your approximate location via GPS to determine the content and features available in your region.',
             locationAlwaysAndWhenInUsePermission: false,
             locationAlwaysPermission: false,
             motionUsagePermission: false,
@@ -585,7 +585,7 @@ module.exports = function (_config) {
           'expo-contacts',
           {
             contactsPermission:
-              'I agree to allow Story to use my contacts for friend discovery until I opt out.',
+              'I agree to allow Phone X to use my contacts for friend discovery until I opt out.',
           },
         ],
       ],

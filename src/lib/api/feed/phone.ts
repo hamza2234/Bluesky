@@ -28,6 +28,16 @@ const EXTRA_TAGS = [
   'phone_repair',
 ]
 
+function withRealTime(
+  post: app.bsky.feed.defs.PostView,
+): app.bsky.feed.defs.PostView {
+  // searchPostsV2 sets indexedAt to the search-index time, which makes old
+  // posts look freshly published. The record's createdAt is the real time.
+  const rec = post.record as {createdAt?: string} | undefined
+  if (rec?.createdAt) post.indexedAt = rec.createdAt as typeof post.indexedAt
+  return post
+}
+
 /**
  * A feed over phone-related hashtags, merged into one stream. Used by the
  * "هواتف" Home tab, so it goes through the same feed engine as Discover.
@@ -61,7 +71,7 @@ export class PhoneFeedAPI implements FeedAPI {
     const data = await this.search(PRIMARY_TAG, 1)
     const post = data.posts[0]
     if (!post) throw new Error('No phone posts')
-    return {post}
+    return {post: withRealTime(post)}
   }
 
   async fetch({
@@ -84,7 +94,7 @@ export class PhoneFeedAPI implements FeedAPI {
       for (const p of s.value.posts) {
         if (seen.has(p.uri)) continue
         seen.add(p.uri)
-        feed.push({post: p})
+        feed.push({post: withRealTime(p)})
       }
     }
     const primary = settled[0]

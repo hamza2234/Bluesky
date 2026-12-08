@@ -59,6 +59,7 @@ import {
 } from '#/lib/routes/types'
 import {useIsRTL} from '#/lib/rtl'
 import {PhoneXScreen} from '#/screens/PhoneX/PhoneXScreen'
+import {PhoneXOwnerScreen} from '#/screens/PhoneX/PhoneXOwnerScreen'
 import {bskyTitle} from '#/lib/strings/headings'
 import {emitSoftReset} from '#/state/events'
 import {useUnreadNotifications} from '#/state/queries/notifications/unread'
@@ -188,7 +189,11 @@ const Tab = createBottomTabNavigator<BottomTabNavigatorParams>()
 /**
  * These "common screens" are reused across stacks.
  */
-function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
+function commonScreens(
+  Stack: typeof Flat,
+  unreadCountLabel?: string,
+  phonexTab?: 'compat' | 'schem',
+) {
   const title = (page: MessageDescriptor) =>
     bskyTitle(i18n._(page), unreadCountLabel)
 
@@ -673,8 +678,18 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="PhoneX"
         getComponent={() => PhoneXScreen}
+        initialParams={{tab: phonexTab ?? 'compat'}}
         options={{
           title: 'فون إكس',
+          requireAuth: true,
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name="PhoneXOwner"
+        getComponent={() => PhoneXOwnerScreen}
+        options={{
+          title: 'لوحة التحكم',
           requireAuth: true,
           headerShown: false,
         }}
@@ -728,6 +743,10 @@ function TabsNavigator({
       <Tab.Screen name="ReelsTab" getComponent={() => ReelsTabNavigator} />
       <Tab.Screen name="PhoneXTab" getComponent={() => PhoneXTabNavigator} />
       <Tab.Screen
+        name="SchematicsTab"
+        getComponent={() => SchematicsTabNavigator}
+      />
+      <Tab.Screen
         name="MessagesTab"
         getComponent={() => MessagesTabNavigator}
       />
@@ -759,15 +778,17 @@ function TabsNavigator({
 
 function SecondaryTabNavigator({
   initialRouteName,
+  phonexTab,
 }: {
   initialRouteName: keyof CommonNavigatorParams
+  phonexTab?: 'compat' | 'schem'
 }) {
   const t = useTheme()
   return (
     <SecondaryTab.Navigator
       screenOptions={screenOptions(t)}
       initialRouteName={initialRouteName}>
-      {commonScreens(SecondaryTab as typeof Flat)}
+      {commonScreens(SecondaryTab as typeof Flat, undefined, phonexTab)}
     </SecondaryTab.Navigator>
   )
 }
@@ -781,7 +802,11 @@ function ReelsTabNavigator() {
 }
 
 function PhoneXTabNavigator() {
-  return <SecondaryTabNavigator initialRouteName="PhoneX" />
+  return <SecondaryTabNavigator initialRouteName="PhoneX" phonexTab="compat" />
+}
+
+function SchematicsTabNavigator() {
+  return <SecondaryTabNavigator initialRouteName="PhoneX" phonexTab="schem" />
 }
 
 function FeedsTabNavigator() {

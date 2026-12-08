@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {
   ActivityIndicator,
   Pressable,
@@ -8,16 +8,16 @@ import {
   View,
 } from 'react-native'
 import Animated, {useAnimatedStyle} from 'react-native-reanimated'
+import {useRoute} from '@react-navigation/native'
 import {useShellLayout} from '#/state/shell/shell-layout'
 import {PX, palette} from '#/features/phonex/theme'
 import {SubscriptionIcon} from '#/features/phonex/SubscriptionIcon'
 import {usePhoneX} from '#/features/phonex/usePhoneX'
 
 import {CompatScreen} from './CompatScreen'
-import {OwnerPanel} from './OwnerPanel'
 import {SchematicsScreen} from './SchematicsScreen'
 
-type Tab = 'compat' | 'schem' | 'owner'
+type Tab = 'compat' | 'schem'
 
 function formatDate(ms: number): string {
   const d = new Date(ms)
@@ -33,9 +33,14 @@ function formatDate(ms: number): string {
 export function PhoneXScreen() {
   const c = palette(useColorScheme())
   const {footerHeight} = useShellLayout()
-  const {did, accessJwt, handle, hasSession, subscription, isOwner, loading, error, refresh} =
+  const route = useRoute()
+  const paramTab = (route.params as {tab?: Tab} | undefined)?.tab
+  const [tab, setTab] = useState<Tab>(paramTab === 'schem' ? 'schem' : 'compat')
+  useEffect(() => {
+    if (paramTab === 'compat' || paramTab === 'schem') setTab(paramTab)
+  }, [paramTab])
+  const {did, accessJwt, handle, hasSession, subscription, loading, error, refresh} =
     usePhoneX()
-  const [tab, setTab] = useState<Tab>('compat')
 
   const active = !!subscription?.active
   const bodyStyle = useAnimatedStyle(() => ({
@@ -53,7 +58,7 @@ export function PhoneXScreen() {
       </View>
 
       <View style={[styles.segment, {backgroundColor: c.surface2}]}>
-        {(['compat', 'schem', 'owner'] as Tab[]).map(t => {
+        {(['compat', 'schem'] as Tab[]).map(t => {
           const isActive = tab === t
           return (
             <Pressable
@@ -62,11 +67,7 @@ export function PhoneXScreen() {
               style={[styles.segBtn, isActive && {backgroundColor: PX.accent}]}>
               <Text
                 style={[styles.segText, {color: isActive ? '#fff' : c.dim}]}>
-                {t === 'compat'
-                  ? 'التوافقات'
-                  : t === 'schem'
-                    ? 'المخططات'
-                    : 'لوحة المالك'}
+                {t === 'compat' ? 'التوافقات' : 'المخططات'}
               </Text>
             </Pressable>
           )
@@ -93,15 +94,6 @@ export function PhoneXScreen() {
             </Text>
           </Pressable>
         </View>
-      ) : tab === 'owner' ? (
-        <Animated.View style={[styles.body, bodyStyle]}>
-          <OwnerPanel
-            did={did}
-            accessJwt={accessJwt}
-            isOwner={isOwner}
-            onClaimed={refresh}
-          />
-        </Animated.View>
       ) : !subscription?.active ? (
         <View style={styles.center}>
           <View

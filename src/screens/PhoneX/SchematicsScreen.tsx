@@ -44,9 +44,35 @@ function prettyBrand(key: string): string {
 }
 
 /**
- * شاشة المخططات — مطابقة لتصميم فون إكس:
- * شبكة شركات بأيقوناتها، وبالنقر على شركة تظهر ملفاتها مباشرة.
+ * R2 keys look like `BRAND/DEVICE MODEL/HARDWARE SOLUTION/file.pdf`.
+ * The original app shows them as brand -> device -> solution folder -> files.
  */
+function pathParts(key: string): {
+  device: string
+  category: string
+  name: string
+} {
+  const parts = key.split('/')
+  const name = parts[parts.length - 1] || key
+  const device = parts.length > 1 ? parts[1] : 'أخرى'
+  const category = parts.length > 2 ? parts[2] : 'ملفات'
+  return {device, category, name}
+}
+
+function countBy(
+  files: SchematicFile[],
+  pick: (f: SchematicFile) => string,
+): Array<{name: string; count: number}> {
+  const m = new Map<string, number>()
+  for (const f of files) {
+    const k = pick(f)
+    m.set(k, (m.get(k) || 0) + 1)
+  }
+  return Array.from(m, ([name, count]) => ({name, count})).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )
+}
+
 export function SchematicsScreen({
   did,
   accessJwt,
@@ -69,10 +95,13 @@ export function SchematicsScreen({
   const [selected, setSelected] = useState<SchemBrand | null>(null)
   const [files, setFiles] = useState<SchematicFile[]>([])
   const [total, setTotal] = useState(0)
+  const [device, setDevice] = useState<string | null>(null)
+  const [category, setCategory] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [viewerUrl, setViewerUrl] = useState<string | null>(null)
+  const [viewerTitle, setViewerTitle] = useState('')
   const [opening, setOpening] = useState(false)
 
   const loadBrands = useCallback(async () => {
@@ -97,10 +126,40 @@ export function SchematicsScreen({
     return brands.filter(b => prettyBrand(b.key).toLowerCase().includes(f))
   }, [brands, filter])
 
+  const devices = useMemo(() => {
+    const all = countBy(files, f => pathParts(f.id).device)
+    const q = query.trim().toLowerCase()
+    return q ? all.filter(d => d.name.toLowerCase().includes(q)) : all
+  }, [files, query])
+
+  const categories = useMemo(
+    () =>
+      device
+        ? countBy(
+            files.filter(f => pathParts(f.id).device === device),
+            f => pathParts(f.id).category,
+          )
+        : [],
+    [files, device],
+  )
+
+  const categoryFiles = useMemo(
+    () =>
+      device && category
+        ? files.filter(f => {
+            const p = pathParts(f.id)
+            return p.device === device && p.category === category
+          })
+        : [],
+    [files, device, category],
+  )
+
   const openBrand = async (b: SchemBrand) => {
     setSelected(b)
     setFiles([])
     setTotal(0)
+    setDevice(null)
+    setCategory(null)
     setQuery('')
     setNote(null)
     setBusy(true)
@@ -115,22 +174,27 @@ export function SchematicsScreen({
     }
   }
 
-  const search = async (q: string) => {
-    if (!selected) return
-    setBusy(true)
-    setNote(null)
-    try {
-      const r = await listSchematics(did, accessJwt, q.trim(), selected.key)
-      setFiles(r.files)
-      setTotal(r.total)
-    } catch (e: unknown) {
-      setNote(e instanceof Error ? e.message : 'تعذّر البحث')
-    } finally {
-      setBusy(false)
+  const search = (q: string) => {
+    setQuery(q)
+    setDevice(null)
+    setCategory(null)
+  }
+
+  const back = () => {
+    if (category) {
+      setCategory(null)
+      return
     }
+    if (device) {
+      setDevice(null)
+      return
+    }
+    setSelected(null)
   }
 
   const openFile = async (key: string) => {
+    const p = pathParts(key)
+    setViewerTitle(`${p.device} · ${p.category}`)
     setNote(null)
     setOpening(true)
     try {
@@ -144,19 +208,33 @@ export function SchematicsScreen({
   }
 
   if (selected) {
+    const isSearch = !!query.trim()
+    const items: Array<{name: string; count: number} | SchematicFile> = !device
+      ? devices
+      : !category
+        ? categories
+        : categoryFiles
+
     return (
       <View style={[styles.root, {backgroundColor: c.bg}]}>
         <View style={styles.detailHeader}>
-          <Pressable onPress={() => setSelected(null)}>
+          <Pressable onPress={back}>
             <Text style={[styles.backText, {color: PX.accent}]}>‹ رجوع</Text>
           </Pressable>
           <View style={styles.detailTitleRow}>
             <BrandLogo name={selected.key} size={34} />
-            <View>
-              <Text style={[styles.detailTitle, {color: c.text}]}>
+            <View style={{flex: 1}}>
+              <Text style={[styles.detailTitle, {color: c.text}]} numberOfLines={1}>
                 {prettyBrand(selected.key)}
               </Text>
-              <Text style={[styles.detailSub, {color: c.dim}]}>{total} ملف</Text>
+              <Text style={[styles.detailSub, {color: c.dim}]} numberOfLines={1}>
+                {isSearch
+                  ? `نتائج البحث · ${items.length}`
+                  : device
+                    ? `${device}${category ? ` / ${category}` : ''}`
+                    : 'اختر جهازًا'}{' '}
+                · {total} ملف
+              </Text>
             </View>
           </View>
         </View>
@@ -183,16 +261,43 @@ export function SchematicsScreen({
           </View>
         ) : (
           <FlatList
-            data={files}
-            keyExtractor={f => f.id}
+            data={items}
+            keyExtractor={it => ('id' in it ? it.id : it.name)}
             contentContainerStyle={styles.list}
             ListEmptyComponent={
-              <Text style={[styles.empty, {color: c.dim}]}>لا توجد ملفات.</Text>
+              <Text style={[styles.empty, {color: c.dim}]}>لا توجد نتائج.</Text>
             }
             renderItem={({item}) => {
-              const parts = item.id.split('/')
-              const name = parts.pop() || item.id
-              const group = parts.slice(1).join(' / ')
+              if ('count' in item) {
+                return (
+                  <Pressable
+                    onPress={() => {
+                      if (!device) setDevice(item.name)
+                      else setCategory(item.name)
+                      setQuery('')
+                    }}
+                    style={[
+                      styles.fileCard,
+                      {backgroundColor: c.surface, borderColor: c.surface2},
+                    ]}>
+                    <View style={[styles.folderIcon, {backgroundColor: PX.accent + '1A'}]}>
+                      <Text style={{fontSize: 20}}>📁</Text>
+                    </View>
+                    <View style={{flex: 1}}>
+                      <Text style={[styles.fileName, {color: c.text}]} numberOfLines={2}>
+                        {item.name}
+                      </Text>
+                      <Text style={[styles.fileSub, {color: c.dim}]}>
+                        {item.count} ملف
+                      </Text>
+                    </View>
+                    <Text style={{color: PX.accent, fontSize: 22, fontWeight: '800'}}>
+                      ›
+                    </Text>
+                  </Pressable>
+                )
+              }
+              const p = pathParts(item.id)
               return (
                 <Pressable
                   onPress={() => openFile(item.id)}
@@ -205,10 +310,10 @@ export function SchematicsScreen({
                   </View>
                   <View style={{flex: 1}}>
                     <Text style={[styles.fileName, {color: c.text}]} numberOfLines={2}>
-                      {name}
+                      {p.name}
                     </Text>
                     <Text style={[styles.fileSub, {color: c.dim}]} numberOfLines={1}>
-                      {group}
+                      {p.device} / {p.category}
                     </Text>
                   </View>
                   <View style={[styles.openBtn, {borderColor: PX.accent}]}>
@@ -233,6 +338,7 @@ export function SchematicsScreen({
         <SchematicViewer
           visible={!!viewerUrl}
           url={viewerUrl ?? ''}
+          title={viewerTitle}
           watermark={handle || did}
           onClose={() => setViewerUrl(null)}
         />
@@ -286,7 +392,8 @@ export function SchematicsScreen({
                 style={[
                   styles.logoWrap,
                   {
-                    backgroundColor: scheme === 'light' ? '#fff' : 'rgba(255,255,255,0.06)',
+                    backgroundColor:
+                      scheme === 'light' ? '#fff' : 'rgba(255,255,255,0.06)',
                     borderColor: c.dim + '22',
                   },
                 ]}>
@@ -355,6 +462,13 @@ const styles = StyleSheet.create({
     borderRadius: PX.r.md,
     borderWidth: 1,
     padding: 14,
+  },
+  folderIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: PX.r.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   badge: {borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4},
   badgeText: {color: '#fff', fontSize: 10, fontWeight: '800'},

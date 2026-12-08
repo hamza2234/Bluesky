@@ -9,6 +9,7 @@ import {useNavigation} from '@react-navigation/native'
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
 import {HELP_DESK_URL, HITSLOP_10} from '#/lib/constants'
+import {usePhoneX} from '#/features/phonex/usePhoneX'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
 import {useApplyPullRequestOTAUpdate} from '#/lib/hooks/useOTAUpdates'
 import {getHomeNavigationAction} from '#/lib/routes/navigation'
@@ -83,6 +84,7 @@ type Props = NativeStackScreenProps<CommonNavigatorParams, 'Settings'>
 export function SettingsScreen({}: Props) {
   const ax = useAnalytics()
   const {t: l} = useLingui()
+  const {isOwner} = usePhoneX()
   const unreadCountQuery = useModerationInboxUnreadCountQuery()
   const unreadCount = unreadCountQuery.data?.unreadCounts.total ?? 0
   const reducedMotion = useReducedMotion()
@@ -193,6 +195,14 @@ export function SettingsScreen({}: Props) {
             <SettingsList.ItemIcon icon={BeakerIcon} />
             <SettingsList.ItemText>فون إكس</SettingsList.ItemText>
           </SettingsList.LinkItem>
+          {isOwner ? (
+            <SettingsList.LinkItem
+              to="/phonex/owner"
+              label={l`لوحة التحكم`}>
+              <SettingsList.ItemIcon icon={BeakerIcon} />
+              <SettingsList.ItemText>لوحة التحكم</SettingsList.ItemText>
+            </SettingsList.LinkItem>
+          ) : null}
           <SettingsList.LinkItem
             to="/settings/privacy-and-security"
             label={l`Privacy and security`}>

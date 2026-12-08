@@ -70,6 +70,8 @@ import {
   BulletList_Stroke2_Corner0_Rounded as ListIcon,
 } from '#/components/icons/BulletList'
 import {type Props as SVGIconProps} from '#/components/icons/common'
+import {Beaker_Stroke2_Corner2_Rounded as BeakerIcon} from '#/components/icons/Beaker'
+import {Window_Stroke2_Corner2_Rounded as WindowIcon} from '#/components/icons/Window'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as EllipsisIcon} from '#/components/icons/DotGrid'
 import {Earth_Stroke2_Corner0_Rounded as EarthIcon} from '#/components/icons/Earth'
 import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
@@ -762,6 +764,22 @@ export function DesktopLeftNav({
             onNavigateTab={onNavigateTab}
             minimal={leftNavMinimal}
             icons={{inactive: ReelsIcon, active: ReelsFilledIcon}}
+          />
+          <NavItem
+            label={l`التوافقات`}
+            href="/phonex?tab=compat"
+            navItem="phonex"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            icons={{inactive: BeakerIcon, active: BeakerIcon}}
+          />
+          <NavItem
+            label={l`المخططات`}
+            href="/phonex?tab=schem"
+            navItem="phonex"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            icons={{inactive: WindowIcon, active: WindowIcon}}
           />
           <NavItem
             label={l`Notifications`}
