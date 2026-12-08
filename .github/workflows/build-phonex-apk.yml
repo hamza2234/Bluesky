@@ -15,8 +15,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: phonex-apk-${{ github.ref }}
-  cancel-in-progress: true
+  group: phonex-apk-fast-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -46,14 +46,20 @@ jobs:
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
 
+      - name: Tune Gradle
+        working-directory: android
+        run: |
+          printf '\norg.gradle.parallel=true\norg.gradle.caching=true\norg.gradle.configureondemand=true\n' >> gradle.properties
+
       - name: Build APK
         working-directory: android
         env:
-          GRADLE_OPTS: '-Xmx4g -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false'
+          GRADLE_OPTS: '-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false'
+          NODE_OPTIONS: '--max-old-space-size=4096'
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon -x lint -x test \
-            || ./gradlew :app:assembleDebug --no-daemon -x lint -x test
+          ./gradlew :app:assembleRelease --no-daemon --build-cache -x lint -x test \
+            -PreactNativeArchitectures=arm64-v8a
 
       - name: Collect APK
         run: |
