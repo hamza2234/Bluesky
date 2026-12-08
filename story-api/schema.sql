@@ -39,3 +39,9 @@ CREATE TABLE IF NOT EXISTS story_sub_events (
   hash       TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS story_user_flags (
+  did             TEXT PRIMARY KEY,
+  screens_blocked INTEGER NOT NULL DEFAULT 0,
+  updated_at      INTEGER NOT NULL
+);

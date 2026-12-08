@@ -157,11 +157,56 @@ export async function registerInstall(
   }
 }
 
+let memBrands: Brand[] | null = null
+let memSchemBrands: SchemBrand[] | null = null
+
+async function readStore<T>(key: string): Promise<T | null> {
+  try {
+    const AS = (await import('@react-native-async-storage/async-storage')).default
+    const raw = await AS.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+async function writeStore(key: string, value: unknown) {
+  try {
+    const AS = (await import('@react-native-async-storage/async-storage')).default
+    await AS.setItem(key, JSON.stringify(value))
+  } catch {}
+}
+
+/** القائمة المحفوظة محليًا — تُعرض فورًا بلا انتظار الشبكة. */
+export function peekBrands(): Brand[] {
+  return memBrands || []
+}
+
+export function peekSchemBrands(): SchemBrand[] {
+  return memSchemBrands || []
+}
+
+export async function hydrateBrands(): Promise<Brand[]> {
+  if (memBrands) return memBrands
+  const stored = await readStore<Brand[]>('phonex_brands_cache')
+  if (stored?.length) memBrands = stored
+  return memBrands || []
+}
+
+export async function hydrateSchemBrands(): Promise<SchemBrand[]> {
+  if (memSchemBrands) return memSchemBrands
+  const stored = await readStore<SchemBrand[]>('phonex_schem_brands_cache')
+  if (stored?.length) memSchemBrands = stored
+  return memSchemBrands || []
+}
+
 export async function listBrands(did: string, accessJwt: string): Promise<Brand[]> {
   const d = await req<{brands: Brand[]}>('/v1/brands', {
     headers: authHeaders(did, accessJwt),
   })
-  return d.brands || []
+  memBrands = d.brands || []
+  void writeStore('phonex_brands_cache', memBrands)
+  return memBrands
 }
 
 export async function listSchematics(
@@ -210,7 +255,9 @@ export async function listSchemBrands(
   const d = await req<{brands: SchemBrand[]}>('/v1/schem-brands', {
     headers: authHeaders(did, accessJwt),
   })
-  return d.brands || []
+  memSchemBrands = d.brands || []
+  void writeStore('phonex_schem_brands_cache', memSchemBrands)
+  return memSchemBrands
 }
 
 export async function searchCompat(
@@ -307,4 +354,129 @@ export async function claimOwner(
     headers: {...authHeaders(did, accessJwt), 'x-owner-key': ownerKey, 'content-type': 'application/json'},
     body: '{}',
   })
+}
+
+export interface OwnerEvent {
+  id: number
+  did: string
+  kind: string
+  payload: string
+  created_at: number
+  handle?: string | null
+}
+
+export interface OwnerUser {
+  did: string
+  handle: string
+  plan: string | null
+  expires_at: number
+  created_at: number
+  updated_at: number
+  revoked?: number
+}
+
+export interface OwnerBan {
+  kind: string
+  target: string
+  reason: string
+  until: number
+  created_at: number
+}
+
+export interface OwnerSettings {
+  compatPerDay: number
+  schemPerDay: number
+  trialDays: number
+  compatLocked: boolean
+  schematicsLocked: boolean
+  freeAccess: boolean
+  ownerDids: string[]
+}
+
+export async function ownerRecent(
+  did: string,
+  accessJwt: string,
+  limit = 10,
+  ownerKey?: string,
+): Promise<{users: OwnerUser[]; events: OwnerEvent[]}> {
+  return req(`/v1/owner/recent?limit=${limit}`, {
+    headers: ownerHeaders(did, accessJwt, ownerKey),
+  })
+}
+
+export async function ownerAttacks(
+  did: string,
+  accessJwt: string,
+  limit = 20,
+  ownerKey?: string,
+): Promise<{events: OwnerEvent[]; bans: OwnerBan[]}> {
+  return req(`/v1/owner/attacks?limit=${limit}`, {
+    headers: ownerHeaders(did, accessJwt, ownerKey),
+  })
+}
+
+export async function blockScreens(
+  did: string,
+  accessJwt: string,
+  targetDid: string,
+  blocked: boolean,
+  ownerKey?: string,
+): Promise<{screens_blocked: boolean}> {
+  return req('/v1/owner/block-screens', {
+    method: 'POST',
+    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    body: JSON.stringify({did: targetDid, blocked}),
+  })
+}
+
+export async function banUser(
+  did: string,
+  accessJwt: string,
+  targetDid: string,
+  opts: {hours?: number; permanent?: boolean; reason?: string} = {},
+  ownerKey?: string,
+): Promise<void> {
+  await req('/v1/owner/ban', {
+    method: 'POST',
+    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    body: JSON.stringify({did: targetDid, ...opts}),
+  })
+}
+
+export async function unbanUser(
+  did: string,
+  accessJwt: string,
+  targetDid: string,
+  ownerKey?: string,
+): Promise<void> {
+  await req('/v1/owner/unban', {
+    method: 'POST',
+    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    body: JSON.stringify({did: targetDid}),
+  })
+}
+
+export async function getOwnerSettings(
+  did: string,
+  accessJwt: string,
+  ownerKey?: string,
+): Promise<OwnerSettings> {
+  const d = await req<{settings: OwnerSettings}>('/v1/owner/settings', {
+    headers: ownerHeaders(did, accessJwt, ownerKey),
+  })
+  return d.settings
+}
+
+export async function saveOwnerSettings(
+  did: string,
+  accessJwt: string,
+  patch: Partial<OwnerSettings>,
+  ownerKey?: string,
+): Promise<OwnerSettings> {
+  const d = await req<{settings: OwnerSettings}>('/v1/owner/settings', {
+    method: 'POST',
+    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    body: JSON.stringify(patch),
+  })
+  return d.settings
 }

@@ -1,5 +1,5 @@
 import {useTheme} from '#/alf'
-import {useCallback, useEffect, useMemo, useState} from 'react'
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -12,12 +12,15 @@ import {
 } from 'react-native'
 
 import {
+  hydrateBrands,
   listBrands,
+  peekBrands,
   searchCompat,
   type Brand,
   type CompatResult,
 } from '#/features/phonex/api'
 import {BrandLogo} from '#/features/phonex/BrandLogo'
+import {highlightParts, smartScore} from '#/features/phonex/search'
 import {PX, palette} from '#/features/phonex/theme'
 
 const TYPES = [
@@ -49,15 +52,16 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
   const {width} = useWindowDimensions()
   const cardW = (width - 28 - 24) / 3
 
-  const [brands, setBrands] = useState<Brand[]>([])
+  const [brands, setBrands] = useState<Brand[]>(() => peekBrands())
   const [filter, setFilter] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => peekBrands().length === 0)
   const [error, setError] = useState<string | null>(null)
 
   const [selected, setSelected] = useState<Brand | null>(null)
   const [type, setType] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<CompatResult[]>([])
+  const [pool, setPool] = useState<CompatResult[]>([])
+  const poolRef = useRef<Map<string, CompatResult[]>>(new Map())
   const [searching, setSearching] = useState(false)
   const [note, setNote] = useState<string | null>(null)
 
@@ -74,6 +78,9 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
   }, [did, accessJwt])
 
   useEffect(() => {
+    hydrateBrands().then(list => {
+      if (list.length) setBrands(list)
+    })
     load()
   }, [load])
 
@@ -91,27 +98,34 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
     setSelected(b)
     setType(null)
     setQuery('')
-    setResults([])
+    setPool([])
     setNote(null)
   }
 
-  const runSearch = useCallback(
-    async (t: string, q: string) => {
+  const ensurePool = useCallback(
+    async (t: string) => {
       if (!selected) return
+      const key = `${selected.file}|${t}`
+      const cached = poolRef.current.get(key)
+      if (cached) {
+        setPool(cached)
+        return
+      }
       setSearching(true)
       setNote(null)
       try {
         const r = await searchCompat(
           did,
           accessJwt,
-          q,
+          '',
           selected.file.replace(/\.json$/i, ''),
           t,
         )
-        setResults(r.results)
+        poolRef.current.set(key, r.results)
+        setPool(r.results)
       } catch (e: unknown) {
         setNote(e instanceof Error ? e.message : 'تعذّر البحث')
-        setResults([])
+        setPool([])
       } finally {
         setSearching(false)
       }
@@ -123,15 +137,32 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
     const next = type === t ? null : t
     setType(next)
     setQuery('')
-    setResults([])
-    if (next && query.trim()) runSearch(next, query.trim())
+    setPool([])
+    if (next) ensurePool(next)
   }
 
   const onChangeQuery = (v: string) => {
     setQuery(v)
-    if (type && v.trim().length >= 1) runSearch(type, v.trim())
-    else setResults([])
   }
+
+  const results = useMemo(() => {
+    const q = query.trim()
+    if (!type || !q) return []
+    const scored: Array<[number, CompatResult]> = []
+    for (const r of pool) {
+      let best = 99
+      for (const m of r.models) {
+        const sc = smartScore(m, q)
+        if (sc < best) best = sc
+        if (best === 0) break
+      }
+      if (r.sub) best = Math.min(best, smartScore(r.sub, q))
+      best = Math.min(best, smartScore(r.brand, q))
+      if (best < 99) scored.push([best, r])
+    }
+    scored.sort((a, b) => a[0] - b[0])
+    return scored.map(x => x[1])
+  }, [pool, query, type])
 
   if (selected) {
     const meta = type ? typeMeta(type) : null
@@ -212,7 +243,9 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
                 {results.length} نتيجة في {meta?.label}
               </Text>
             }
-            renderItem={({item}) => <ResultCard item={item} c={c} />}
+            renderItem={({item}) => (
+              <ResultCard item={item} c={c} query={query} />
+            )}
           />
         )}
         {note ? <Text style={[styles.note, {color: PX.danger}]}>{note}</Text> : null}
@@ -288,7 +321,15 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
   )
 }
 
-function ResultCard({item, c}: {item: CompatResult; c: ReturnType<typeof palette>}) {
+function ResultCard({
+  item,
+  c,
+  query,
+}: {
+  item: CompatResult
+  c: ReturnType<typeof palette>
+  query: string
+}) {
   const meta = typeMeta(item.type)
   return (
     <View
@@ -299,7 +340,11 @@ function ResultCard({item, c}: {item: CompatResult; c: ReturnType<typeof palette
       {item.sub ? (
         <View style={styles.subRow}>
           <View style={[styles.subBar, {backgroundColor: meta.color}]} />
-          <Text style={[styles.subText, {color: PX.cyan}]}>{item.sub}</Text>
+          <Highlight
+            text={item.sub}
+            query={query}
+            style={[styles.subText, {color: PX.cyan}]}
+          />
         </View>
       ) : null}
       <View style={styles.chips}>
@@ -310,11 +355,40 @@ function ResultCard({item, c}: {item: CompatResult; c: ReturnType<typeof palette
               styles.chip,
               {backgroundColor: meta.color + '1F', borderColor: meta.color + '55'},
             ]}>
-            <Text style={[styles.chipText, {color: meta.color}]}>{m}</Text>
+            <Highlight
+              text={m}
+              query={query}
+              style={[styles.chipText, {color: meta.color}]}
+            />
           </View>
         ))}
       </View>
     </View>
+  )
+}
+
+function Highlight({
+  text,
+  query,
+  style,
+}: {
+  text: string
+  query: string
+  style: import('react-native').StyleProp<import('react-native').TextStyle>
+}) {
+  const parts = useMemo(() => highlightParts(text, query), [text, query])
+  return (
+    <Text style={style}>
+      {parts.map((p, i) =>
+        p.hit ? (
+          <Text key={i} style={{color: '#22C55E', fontWeight: '900'}}>
+            {p.t}
+          </Text>
+        ) : (
+          <Text key={i}>{p.t}</Text>
+        ),
+      )}
+    </Text>
   )
 }
 

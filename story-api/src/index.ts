@@ -530,6 +530,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   if (path === '/v1/file-token' && req.method === 'POST') {
     const {did, settings} = await requireActive(req, env)
+    if (await isScreensBlocked(env, did)) throw new HttpError(403, 'تم حظر حسابك من هذه الشاشة')
     if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
     const body = (await req.json().catch(() => ({}))) as {key?: string}
     const key = String(body.key || '')
@@ -559,6 +560,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const {did, settings} = await requireActive(req, env)
     await rateLimit(env, `ipb:${ip}`, 40, 60)
     await guardHourly(env, did, ip, 'list')
+    if (await isScreensBlocked(env, did)) throw new HttpError(403, 'تم حظر حسابك من هذه الشاشة')
     if (settings.compatLocked) throw new HttpError(403, 'التوافقات مقفلة من المالك')
     const {results} = await env.STORY_DB.prepare(
       'SELECT id,label,file,records FROM story_brands ORDER BY records DESC',
@@ -577,6 +579,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   if (path === '/v1/compat') {
     const {did, settings} = await requireActive(req, env)
+    if (await isScreensBlocked(env, did)) throw new HttpError(403, 'تم حظر حسابك من هذه الشاشة')
     if (settings.compatLocked) throw new HttpError(403, 'التوافقات مقفلة من المالك')
     await rateLimit(env, `compat:${did}`, 20, 60)
     await rateLimit(env, `ipc:${ip}`, 40, 60)
@@ -656,6 +659,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const {did, settings} = await requireActive(req, env)
     await rateLimit(env, `ipb2:${ip}`, 40, 60)
     await guardHourly(env, did, ip, 'list')
+    if (await isScreensBlocked(env, did)) throw new HttpError(403, 'تم حظر حسابك من هذه الشاشة')
     if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
     const {results} = await env.STORY_DB.prepare(
       "SELECT substr(key,1,instr(key,'/')-1) AS key, COUNT(*) AS n FROM story_schem_index WHERE instr(key,'/')>0 GROUP BY 1 ORDER BY n DESC",
@@ -665,6 +669,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   if (path === '/v1/schematics') {
     const {did, settings} = await requireActive(req, env)
+    if (await isScreensBlocked(env, did)) throw new HttpError(403, 'تم حظر حسابك من هذه الشاشة')
     if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
     const q = (url.searchParams.get('q') || '').trim()
     const brand = (url.searchParams.get('brand') || '').trim()
@@ -866,6 +871,16 @@ async function upsertGrant(env: Env, did: string, handle: string, days: number, 
   return {did, handle: h, expires_at: exp, days_left: daysLeft(exp)}
 }
 
+async function isScreensBlocked(env: Env, did: string): Promise<boolean> {
+  if (!did) return false
+  const row = await env.STORY_DB.prepare(
+    'SELECT screens_blocked FROM story_user_flags WHERE did=?',
+  )
+    .bind(did)
+    .first<{screens_blocked: number}>()
+  return Number(row?.screens_blocked || 0) === 1
+}
+
 async function handleOwner(req: Request, env: Env, path: string, url: URL): Promise<Response> {
   const key = req.headers.get('x-owner-key') || ''
   const keyOk = !!env.STORY_OWNER_KEY && key === env.STORY_OWNER_KEY
@@ -947,9 +962,67 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
 
   if (path === '/v1/owner/audit') {
     const {results} = await env.STORY_DB.prepare(
-      'SELECT id,did,kind,payload,hash,created_at FROM story_sub_events ORDER BY id DESC LIMIT 100',
-    ).all()
+      'SELECT id,did,kind,payload,hash,created_at FROM story_sub_events ORDER BY id DESC LIMIT ?',
+    )
+      .bind(Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 100))))
+      .all()
     return json({ok: true, events: results || []})
+  }
+
+  if (path === '/v1/owner/recent') {
+    const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 10)))
+    const users =
+      (
+        await env.STORY_DB.prepare(
+          'SELECT did,handle,plan,expires_at,created_at,updated_at,revoked FROM story_users ORDER BY created_at DESC LIMIT ?',
+        )
+          .bind(limit)
+          .all()
+      ).results || []
+    const events =
+      (
+        await env.STORY_DB.prepare(
+          'SELECT e.id,e.did,e.kind,e.payload,e.created_at,u.handle FROM story_sub_events e LEFT JOIN story_users u ON u.did=e.did ORDER BY e.id DESC LIMIT ?',
+        )
+          .bind(limit)
+          .all()
+      ).results || []
+    return json({ok: true, users, events})
+  }
+
+  if (path === '/v1/owner/attacks') {
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 20)))
+    const events =
+      (
+        await env.STORY_DB.prepare(
+          "SELECT e.id,e.did,e.kind,e.payload,e.created_at,u.handle FROM story_sub_events e LEFT JOIN story_users u ON u.did=e.did WHERE e.kind IN ('tamper','device-mismatch','device-reset','ban','unban','screens-block','screens-unblock') ORDER BY e.id DESC LIMIT ?",
+        )
+          .bind(limit)
+          .all()
+      ).results || []
+    const bans =
+      (
+        await env.STORY_DB.prepare(
+          'SELECT kind,target,reason,until,created_at FROM story_bans ORDER BY created_at DESC LIMIT ?',
+        )
+          .bind(limit)
+          .all()
+      ).results || []
+    return json({ok: true, events, bans})
+  }
+
+  if (path === '/v1/owner/block-screens' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as {did?: string; blocked?: boolean}
+    const did = String(body.did || '').trim()
+    if (!did.startsWith('did:')) throw new HttpError(400, 'did مطلوب')
+    const blocked = !!body.blocked
+    await env.STORY_DB.prepare(
+      'INSERT INTO story_user_flags (did,screens_blocked,updated_at) VALUES (?,?,?) ON CONFLICT(did) DO UPDATE SET screens_blocked=excluded.screens_blocked, updated_at=excluded.updated_at',
+    )
+      .bind(did, blocked ? 1 : 0, Date.now())
+      .run()
+    await logEvent(env, did, blocked ? 'screens-block' : 'screens-unblock', '{}')
+    return json({ok: true, did, screens_blocked: blocked})
   }
 
   if (path === '/v1/owner/stats') {

@@ -13,8 +13,10 @@ import {
 
 import {
   getFileToken,
+  hydrateSchemBrands,
   listAllSchematics,
   listSchemBrands,
+  peekSchemBrands,
   type SchemBrand,
   type SchematicFile,
 } from '#/features/phonex/api'
@@ -88,9 +90,9 @@ export function SchematicsScreen({
   const {width} = useWindowDimensions()
   const cardW = (width - 28 - 24) / 3
 
-  const [brands, setBrands] = useState<SchemBrand[]>([])
+  const [brands, setBrands] = useState<SchemBrand[]>(() => peekSchemBrands())
   const [filter, setFilter] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => peekSchemBrands().length === 0)
   const [error, setError] = useState<string | null>(null)
 
   const [selected, setSelected] = useState<SchemBrand | null>(null)
@@ -119,6 +121,9 @@ export function SchematicsScreen({
   }, [did, accessJwt])
 
   useEffect(() => {
+    hydrateSchemBrands().then(list => {
+      if (list.length) setBrands(list)
+    })
     loadBrands()
   }, [loadBrands])
 
@@ -235,8 +240,7 @@ export function SchematicsScreen({
                   ? `نتائج البحث · ${items.length}`
                   : device
                     ? `${device}${category ? ` / ${category}` : ''}`
-                    : 'اختر جهازًا'}{' '}
-                · {total} ملف
+                    : 'اختر جهازًا'}
               </Text>
             </View>
           </View>
@@ -406,9 +410,7 @@ export function SchematicsScreen({
               <Text style={[styles.brandName, {color: c.text}]} numberOfLines={1}>
                 {prettyBrand(item.key)}
               </Text>
-              <Text style={[styles.brandMembers, {color: c.dim}]} numberOfLines={1}>
-                {item.n} ملف
-              </Text>
+
             </Pressable>
           )}
         />
