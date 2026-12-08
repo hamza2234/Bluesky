@@ -445,10 +445,10 @@ async function handle(req: Request, env: Env): Promise<Response> {
     await rateLimit(env, `schem:${did}`, 20, 60)
     const like = `%${q.replace(/[%_]/g, '')}%`
     const {results} = await env.STORY_DB.prepare(
-      'SELECT key, size FROM story_schem_index WHERE lower(key) LIKE lower(?) LIMIT 60',
+      'SELECT key AS id, size FROM story_schem_index WHERE lower(key) LIKE lower(?) LIMIT 60',
     )
       .bind(like)
-      .all<{key: string; size: number}>()
+      .all<{id: string; size: number}>()
     const totalRow = await env.STORY_DB.prepare(
       'SELECT COUNT(*) n FROM story_schem_index WHERE lower(key) LIKE lower(?)',
     )

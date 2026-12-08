@@ -129,10 +129,14 @@ export async function listSchematics(
   q = '',
 ): Promise<{total: number; files: SchematicFile[]}> {
   const path = q ? `/v1/schematics?q=${encodeURIComponent(q)}` : '/v1/schematics'
-  const d = await req<{total: number; files: SchematicFile[]}>(path, {
-    headers: authHeaders(did, accessJwt),
-  })
-  return {total: d.total || 0, files: d.files || []}
+  const d = await req<{
+    total: number
+    files: Array<{id?: string; key?: string; size?: number}>
+  }>(path, {headers: authHeaders(did, accessJwt)})
+  const files = (d.files || [])
+    .map(f => ({id: String(f.id ?? f.key ?? ''), size: f.size}))
+    .filter(f => f.id.length > 0)
+  return {total: d.total || 0, files}
 }
 
 export async function searchCompat(
