@@ -33,7 +33,10 @@ export function sanitizeHandle(
   prefix = '',
   forceLeftToRight = true,
 ): string {
-  const lowercasedWithPrefix = `${prefix}${handle.toLocaleLowerCase()}`
+  const suffix = '.bsky.social'
+  const lower = handle.toLocaleLowerCase()
+  const visible = lower.endsWith(suffix) ? handle.slice(0, -suffix.length) : handle
+  const lowercasedWithPrefix = `${prefix}${visible.toLocaleLowerCase()}`
   return isInvalidHandle(handle)
     ? i18n._(msg({message: `⚠Invalid Handle`}))
     : forceLeftToRight
@@ -42,7 +45,7 @@ export function sanitizeHandle(
 }
 
 /**
- * Display-only handle, hiding the default Bluesky hosting suffix. The full
+ * Display-only handle, hiding the default hosting suffix. The full
  * handle is still used for links and identity checks.
  */
 export function sanitizeDisplayHandle(handle: string, prefix = '@'): string {

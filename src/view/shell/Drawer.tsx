@@ -876,12 +876,12 @@ function ExtraLinks() {
       <InlineLinkText
         style={[a.text_md]}
         label={l`Terms of Service`}
-        to="https://bsky.social/about/support/tos">
+        to="https://story-api.hmzzhproxy29127.workers.dev/terms">
         <Trans>Terms of Service</Trans>
       </InlineLinkText>
       <InlineLinkText
         style={[a.text_md]}
-        to="https://bsky.social/about/support/privacy-policy"
+        to="https://story-api.hmzzhproxy29127.workers.dev/privacy"
         label={l`Privacy Policy`}>
         <Trans>Privacy Policy</Trans>
       </InlineLinkText>
@@ -892,8 +892,8 @@ function ExtraLinks() {
             <InlineLinkText
               style={[a.text_md]}
               to="/profile/sawaratsuki.bsky.social"
-              label="@sawaratsuki.bsky.social">
-              @sawaratsuki.bsky.social
+              label="PhoneX">
+              PhoneX
             </InlineLinkText>
           </Trans>
         </Text>

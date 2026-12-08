@@ -33,6 +33,8 @@ import {IS_WEB} from '#/env'
 import {BackNextButtons} from '../BackNextButtons'
 import {HandleSuggestions} from './HandleSuggestions'
 
+const DISPLAY_DOMAIN = 'phonex'
+
 export function StepHandle() {
   const {_} = useLingui()
   const ax = useAnalytics()
@@ -176,7 +178,7 @@ export function StepHandle() {
                 }
                 setDraftValue(val.toLocaleLowerCase())
               }}
-              label={state.userDomain}
+              label={DISPLAY_DOMAIN}
               value={draftValue}
               keyboardType="ascii-capable" // fix for iOS replacing -- with —
               autoCapitalize="none"
@@ -185,7 +187,7 @@ export function StepHandle() {
               autoComplete="off"
             />
             {draftValue.length > 0 && (
-              <TextField.GhostText value={state.userDomain}>
+              <TextField.GhostText value={DISPLAY_DOMAIN}>
                 {draftValue}
               </TextField.GhostText>
             )}
@@ -218,7 +220,7 @@ export function StepHandle() {
                 <Requirement>
                   <RequirementText>
                     <Trans>
-                      {createFullHandle(draftValue, state.userDomain)} is not
+                      {createFullHandle(draftValue, DISPLAY_DOMAIN)} is not
                       available
                     </Trans>
                   </RequirementText>

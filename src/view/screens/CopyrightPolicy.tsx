@@ -30,8 +30,8 @@ export const CopyrightPolicyScreen = (_props: Props) => {
               The Copyright Policy has been moved to{' '}
               <TextLink
                 style={pal.link}
-                href="https://bsky.social/about/support/copyright"
-                text="bsky.social/about/support/copyright"
+                href="https://story-api.hmzzhproxy29127.workers.dev/terms"
+                text="phonex/legal"
               />
             </Trans>
           </Text>

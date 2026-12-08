@@ -1,6 +1,6 @@
 import {useEffect, useEffectEvent, useState} from 'react'
 import {Pressable, View} from 'react-native'
-import {ImageBackground} from 'expo-image'
+import {LinearGradient} from 'expo-linear-gradient'
 import {Trans, useLingui} from '@lingui/react/macro'
 import * as FocusGuards from '@radix-ui/react-focus-guards'
 import * as FocusScope from '@radix-ui/react-focus-scope'
@@ -15,7 +15,6 @@ import {TimesLarge_Stroke2_Corner0_Rounded as XIcon} from '#/components/icons/Ti
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 
-const welcomeModalBg = require('../../assets/images/welcome-modal-bg.jpg')
 
 interface WelcomeModalProps {
   control: WelcomeModalControl
@@ -94,10 +93,53 @@ export function WelcomeModal({control}: WelcomeModalProps) {
             a.overflow_hidden,
             a.zoom_in,
           ])}>
-          <ImageBackground
-            source={welcomeModalBg}
-            style={[a.flex_1, a.justify_center]}
-            contentFit="cover">
+          <LinearGradient
+            colors={['#EAF7FF', '#D3E9FB', '#BBD9F3']}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            style={[a.flex_1, a.justify_center]}>
+            <View pointerEvents="none" style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}}>
+              <View
+                style={{
+                  position: 'absolute',
+                  left: -34,
+                  top: 46,
+                  width: 128,
+                  height: 226,
+                  borderRadius: 26,
+                  borderWidth: 3,
+                  borderColor: 'rgba(34,211,238,0.30)',
+                  backgroundColor: 'rgba(34,211,238,0.10)',
+                  transform: [{rotate: '-12deg'}],
+                }}
+              />
+              <View
+                style={{
+                  position: 'absolute',
+                  right: -26,
+                  bottom: 34,
+                  width: 150,
+                  height: 264,
+                  borderRadius: 30,
+                  borderWidth: 3,
+                  borderColor: 'rgba(59,130,246,0.28)',
+                  backgroundColor: 'rgba(59,130,246,0.09)',
+                  transform: [{rotate: '10deg'}],
+                }}
+              />
+              <View
+                style={{
+                  position: 'absolute',
+                  right: 44,
+                  top: -18,
+                  width: 74,
+                  height: 130,
+                  borderRadius: 18,
+                  backgroundColor: 'rgba(255,255,255,0.45)',
+                  transform: [{rotate: '18deg'}],
+                }}
+              />
+            </View>
             <View style={[a.gap_2xl, a.align_center, a.p_4xl]}>
               <View
                 style={[
@@ -244,7 +286,7 @@ export function WelcomeModal({control}: WelcomeModalProps) {
                 />
               )}
             </Button>
-          </ImageBackground>
+          </LinearGradient>
         </View>
       </FocusScope.FocusScope>
     </View>

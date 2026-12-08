@@ -1,3 +1,5 @@
+import {legalResponse} from './legal'
+
 /**
  * story-api — خادم معزول لشاشتي «التوافقات» و«المخططات».
  *
@@ -456,6 +458,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
   await assertNotBanned(env, 'ip', ip)
 
   if (path === '/health') return json({ok: true, service: 'story-api'})
+
+  const legal = legalResponse(path)
+  if (legal) return legal
 
   if (path === '/v1/install' && req.method === 'POST') {
     await rateLimit(env, `install:${ip}`, 10, 60)
