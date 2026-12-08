@@ -19,6 +19,43 @@ interface Env {
 
 const DAY = 86_400_000
 
+const BRAND_LABELS: Record<string, string> = {
+  xiaomi: 'Xiaomi',
+  realme: 'Realme',
+  huawei: 'Huawei',
+  samsung: 'Samsung',
+  infinix: 'Infinix',
+  google: 'Google',
+  itel: 'Itel',
+  meizu: 'Meizu',
+  motorola: 'Motorola',
+  nokia: 'Nokia',
+  one_plus: 'OnePlus',
+  reno: 'Reno',
+  sony: 'Sony',
+  vivo: 'Vivo',
+  zte: 'ZTE',
+  redmi: 'Redmi',
+  poco: 'Poco',
+  oppo: 'Oppo',
+  tecno: 'Tecno',
+  honor: 'Honor',
+  apple: 'Apple',
+  iphone: 'iPhone',
+}
+
+const BRAND_MEMBERS: Record<string, string[]> = {
+  xiaomi: ['Redmi', 'Poco'],
+  infinix: ['Tecno'],
+}
+
+function brandKey(file: string): string {
+  return String(file || '')
+    .replace(/^\d+/, '')
+    .replace(/\.json$/i, '')
+    .toLowerCase()
+}
+
 class HttpError extends Error {
   status: number
   extra: Record<string, unknown>
@@ -358,8 +395,17 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (settings.compatLocked) throw new HttpError(403, 'التوافقات مقفلة من المالك')
     const {results} = await env.STORY_DB.prepare(
       'SELECT id,label,file,records FROM story_brands ORDER BY records DESC',
-    ).all()
-    return json({ok: true, brands: results || []})
+    ).all<{id: string; label: string; file: string; records: number}>()
+    const brands = (results || []).map(r => {
+      const key = brandKey(r.file)
+      return {
+        ...r,
+        key,
+        name: BRAND_LABELS[key] || key,
+        members: BRAND_MEMBERS[key] || [],
+      }
+    })
+    return json({ok: true, brands})
   }
 
   if (path === '/v1/compat') {
@@ -437,22 +483,44 @@ async function handle(req: Request, env: Env): Promise<Response> {
     return json({ok: true, total: rows.length, query: q, results: out})
   }
 
+  if (path === '/v1/schem-brands') {
+    const {settings} = await requireActive(req, env)
+    if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
+    const {results} = await env.STORY_DB.prepare(
+      "SELECT substr(key,1,instr(key,'/')-1) AS key, COUNT(*) AS n FROM story_schem_index WHERE instr(key,'/')>0 GROUP BY 1 ORDER BY n DESC",
+    ).all<{key: string; n: number}>()
+    return json({ok: true, brands: results || []})
+  }
+
   if (path === '/v1/schematics') {
     const {did, settings} = await requireActive(req, env)
     if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
     const q = (url.searchParams.get('q') || '').trim()
-    if (q.length < 2) throw new HttpError(400, 'اكتب حرفين على الأقل للبحث')
+    const brand = (url.searchParams.get('brand') || '').trim()
+    if (!q && !brand) throw new HttpError(400, 'اكتب حرفين على الأقل للبحث')
+    if (q && q.length < 2) throw new HttpError(400, 'اكتب حرفين على الأقل للبحث')
     await rateLimit(env, `schem:${did}`, 20, 60)
-    const like = `%${q.replace(/[%_]/g, '')}%`
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 60)))
+    const where: string[] = []
+    const binds: string[] = []
+    if (brand) {
+      where.push('key LIKE ?')
+      binds.push(`${brand.replace(/[%_]/g, '')}/%`)
+    }
+    if (q) {
+      where.push('lower(key) LIKE lower(?)')
+      binds.push(`%${q.replace(/[%_]/g, '')}%`)
+    }
+    const whereSql = where.length ? ` WHERE ${where.join(' AND ')}` : ''
     const {results} = await env.STORY_DB.prepare(
-      'SELECT key AS id, size FROM story_schem_index WHERE lower(key) LIKE lower(?) LIMIT 60',
+      `SELECT key AS id, size FROM story_schem_index${whereSql} LIMIT ${limit}`,
     )
-      .bind(like)
+      .bind(...binds)
       .all<{id: string; size: number}>()
     const totalRow = await env.STORY_DB.prepare(
-      'SELECT COUNT(*) n FROM story_schem_index WHERE lower(key) LIKE lower(?)',
+      `SELECT COUNT(*) n FROM story_schem_index${whereSql}`,
     )
-      .bind(like)
+      .bind(...binds)
       .first<{n: number}>()
     return json({ok: true, total: Number(totalRow?.n || 0), files: results || []})
   }

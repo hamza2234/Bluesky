@@ -1,4 +1,4 @@
-import {useCallback, useState} from 'react'
+import {useCallback, useEffect, useMemo, useState} from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -8,156 +8,331 @@ import {
   Text,
   TextInput,
   useColorScheme,
+  useWindowDimensions,
   View,
 } from 'react-native'
 
-import {getFileToken, listSchematics, type SchematicFile} from '#/features/phonex/api'
+import {
+  getFileToken,
+  listSchemBrands,
+  listSchematics,
+  type SchemBrand,
+  type SchematicFile,
+} from '#/features/phonex/api'
+import {BrandLogo} from '#/features/phonex/BrandLogo'
 import {PX, palette} from '#/features/phonex/theme'
 
+const NAMES: Record<string, string> = {
+  APPLE: 'Apple',
+  XIAOMI: 'Xiaomi',
+  SAMSUNG: 'Samsung',
+  HUAWEI: 'Huawei',
+  OPPO: 'Oppo',
+  VIVO: 'Vivo',
+  REALME: 'Realme',
+  INFINIX: 'Infinix',
+  TECNO: 'Tecno',
+  NOKIA: 'Nokia',
+  ONEPLUS: 'OnePlus',
+  LENOVO: 'Lenovo',
+  ITEL: 'Itel',
+  CLEAN: 'Clean',
+}
+
+function prettyBrand(key: string): string {
+  return NAMES[key.toUpperCase()] || key
+}
+
+/**
+ * شاشة المخططات — مطابقة لتصميم فون إكس:
+ * شبكة شركات بأيقوناتها، وبالنقر على شركة تظهر ملفاتها مباشرة.
+ */
 export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: string}) {
-  const c = palette(useColorScheme())
+  const scheme = useColorScheme()
+  const c = palette(scheme)
+  const {width} = useWindowDimensions()
+  const cardW = (width - 28 - 24) / 3
+
+  const [brands, setBrands] = useState<SchemBrand[]>([])
+  const [filter, setFilter] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const [selected, setSelected] = useState<SchemBrand | null>(null)
   const [files, setFiles] = useState<SchematicFile[]>([])
   const [total, setTotal] = useState(0)
   const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
 
-  const load = useCallback(
-    async (q: string) => {
-      setLoading(true)
-      setError(null)
-      try {
-        const d = await listSchematics(did, accessJwt, q)
-        setFiles(d.files)
-        setTotal(d.total)
-      } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : 'تعذّر تحميل المخططات')
-      } finally {
-        setLoading(false)
-      }
-    },
-    [did, accessJwt],
-  )
+  const loadBrands = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      setBrands(await listSchemBrands(did, accessJwt))
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'تعذّر تحميل الشركات')
+    } finally {
+      setLoading(false)
+    }
+  }, [did, accessJwt])
 
-  const open = useCallback(
-    async (key: string) => {
-      setNote(null)
-      try {
-        const t = await getFileToken(did, accessJwt, key)
-        await Linking.openURL(t.url)
-      } catch (e: unknown) {
-        setNote(e instanceof Error ? e.message : 'تعذّر فتح الملف')
-      }
-    },
-    [did, accessJwt],
-  )
+  useEffect(() => {
+    loadBrands()
+  }, [loadBrands])
 
-  const header = (
-    <View style={styles.header}>
-      <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={() => load(query)}
-          placeholder="ابحث: iphone 11، redmi note 8، samsung s21"
-          placeholderTextColor={c.dim}
-          style={[styles.input, {backgroundColor: c.surface2, color: c.text}]}
-          returnKeyType="search"
-        />
-        <Pressable
-          onPress={() => load(query)}
-          style={({pressed}) => [
-            styles.btn,
-            {backgroundColor: PX.accent, opacity: pressed ? 0.85 : 1},
-          ]}>
-          <Text style={styles.btnText}>بحث</Text>
-        </Pressable>
-      </View>
-      <Text style={[styles.total, {color: c.dim}]}>
-        المخططات: {total} ملف (فهرس R2 الأصلي)
-      </Text>
-      {note ? <Text style={[styles.note, {color: PX.accent}]}>{note}</Text> : null}
-    </View>
-  )
+  const visible = useMemo(() => {
+    const f = filter.trim().toLowerCase()
+    if (!f) return brands
+    return brands.filter(b => prettyBrand(b.key).toLowerCase().includes(f))
+  }, [brands, filter])
 
-  if (loading) {
-    return (
-      <View style={[styles.center, {backgroundColor: c.bg}]}>
-        <ActivityIndicator color={PX.accent} />
-      </View>
-    )
+  const openBrand = async (b: SchemBrand) => {
+    setSelected(b)
+    setFiles([])
+    setTotal(0)
+    setQuery('')
+    setNote(null)
+    setBusy(true)
+    try {
+      const r = await listSchematics(did, accessJwt, '', b.key)
+      setFiles(r.files)
+      setTotal(r.total)
+    } catch (e: unknown) {
+      setNote(e instanceof Error ? e.message : 'تعذّر التحميل')
+    } finally {
+      setBusy(false)
+    }
   }
 
-  if (error) {
+  const search = async (q: string) => {
+    if (!selected) return
+    setBusy(true)
+    setNote(null)
+    try {
+      const r = await listSchematics(did, accessJwt, q.trim(), selected.key)
+      setFiles(r.files)
+      setTotal(r.total)
+    } catch (e: unknown) {
+      setNote(e instanceof Error ? e.message : 'تعذّر البحث')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openFile = async (key: string) => {
+    setNote(null)
+    try {
+      const t = await getFileToken(did, accessJwt, key)
+      await Linking.openURL(t.url)
+    } catch (e: unknown) {
+      setNote(e instanceof Error ? e.message : 'تعذّر فتح الملف')
+    }
+  }
+
+  if (selected) {
     return (
-      <View style={[styles.center, {backgroundColor: c.bg}]}>
-        <Text style={[styles.errText, {color: PX.danger}]}>{error}</Text>
+      <View style={[styles.root, {backgroundColor: c.bg}]}>
+        <View style={styles.detailHeader}>
+          <Pressable onPress={() => setSelected(null)}>
+            <Text style={[styles.backText, {color: PX.accent}]}>‹ رجوع</Text>
+          </Pressable>
+          <View style={styles.detailTitleRow}>
+            <BrandLogo name={selected.key} size={34} />
+            <View>
+              <Text style={[styles.detailTitle, {color: c.text}]}>
+                {prettyBrand(selected.key)}
+              </Text>
+              <Text style={[styles.detailSub, {color: c.dim}]}>{total} ملف</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={() => search(query)}
+            placeholder={`ابحث داخل ${prettyBrand(selected.key)}…`}
+            placeholderTextColor={c.dim}
+            style={[styles.searchInput, {color: c.text}]}
+          />
+          <Pressable
+            onPress={() => search(query)}
+            style={[styles.searchBtn, {backgroundColor: PX.accent}]}>
+            <Text style={styles.searchBtnText}>بحث</Text>
+          </Pressable>
+        </View>
+
+        {busy ? (
+          <View style={styles.center}>
+            <ActivityIndicator color={PX.accent} />
+          </View>
+        ) : (
+          <FlatList
+            data={files}
+            keyExtractor={f => f.id}
+            contentContainerStyle={styles.list}
+            ListEmptyComponent={
+              <Text style={[styles.empty, {color: c.dim}]}>لا توجد ملفات.</Text>
+            }
+            renderItem={({item}) => {
+              const parts = item.id.split('/')
+              const name = parts.pop() || item.id
+              const group = parts.slice(1).join(' / ')
+              return (
+                <Pressable
+                  onPress={() => openFile(item.id)}
+                  style={[
+                    styles.fileCard,
+                    {backgroundColor: c.surface, borderColor: c.surface2},
+                  ]}>
+                  <View style={[styles.badge, {backgroundColor: PX.accent}]}>
+                    <Text style={styles.badgeText}>PDF</Text>
+                  </View>
+                  <View style={{flex: 1}}>
+                    <Text style={[styles.fileName, {color: c.text}]} numberOfLines={2}>
+                      {name}
+                    </Text>
+                    <Text style={[styles.fileSub, {color: c.dim}]} numberOfLines={1}>
+                      {group}
+                    </Text>
+                  </View>
+                  <View style={[styles.openBtn, {borderColor: PX.accent}]}>
+                    <Text style={{color: PX.accent, fontWeight: '800', fontSize: 12.5}}>
+                      فتح
+                    </Text>
+                  </View>
+                </Pressable>
+              )
+            }}
+          />
+        )}
+        {note ? <Text style={[styles.note, {color: PX.danger}]}>{note}</Text> : null}
       </View>
     )
   }
 
   return (
-    <FlatList
-      style={{backgroundColor: c.bg}}
-      contentContainerStyle={styles.content}
-      data={files}
-      keyExtractor={item => item.id}
-      ListHeaderComponent={header}
-      ListEmptyComponent={
-        <Text style={[styles.empty, {color: c.dim}]}>
-          ابحث باسم الجهاز أو الموديل لعرض المخططات.
-        </Text>
-      }
-      renderItem={({item}) => {
-        const parts = item.id.split('/')
-        const name = parts.pop() || item.id
-        const group = parts.slice(0, 2).join(' / ')
-        return (
-          <Pressable
-            onPress={() => open(item.id)}
-            style={({pressed}) => [
-              styles.item,
-              {backgroundColor: c.surface, borderColor: c.surface2, opacity: pressed ? 0.8 : 1},
-            ]}>
-            <View style={[styles.badge, {backgroundColor: PX.accent}]}>
-              <Text style={styles.badgeText}>PDF</Text>
-            </View>
-            <View style={{flex: 1}}>
-              <Text style={[styles.itemTitle, {color: c.text}]} numberOfLines={2}>
-                {name}
-              </Text>
-              <Text style={[styles.itemSub, {color: c.dim}]} numberOfLines={1}>
-                {group} • {Math.max(1, Math.round((item.size || 0) / 1024))} KB
-              </Text>
-            </View>
-            <View style={[styles.openBtn, {borderColor: PX.accent}]}>
-              <Text style={[styles.openText, {color: PX.accent}]}>فتح</Text>
-            </View>
+    <View style={[styles.root, {backgroundColor: c.bg}]}>
+      <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+        <TextInput
+          value={filter}
+          onChangeText={setFilter}
+          placeholder="ابحث عن شركة…"
+          placeholderTextColor={c.dim}
+          style={[styles.searchInput, {color: c.text}]}
+        />
+      </View>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={PX.accent} />
+        </View>
+      ) : error ? (
+        <View style={styles.center}>
+          <Text style={[styles.stateText, {color: PX.danger}]}>{error}</Text>
+          <Pressable onPress={loadBrands} style={[styles.retry, {borderColor: PX.accent}]}>
+            <Text style={{color: PX.accent, fontWeight: '800'}}>إعادة المحاولة</Text>
           </Pressable>
-        )
-      }}
-    />
+        </View>
+      ) : (
+        <FlatList
+          data={visible}
+          keyExtractor={b => b.key}
+          numColumns={3}
+          contentContainerStyle={styles.grid}
+          columnWrapperStyle={{gap: 12}}
+          renderItem={({item}) => (
+            <Pressable
+              onPress={() => openBrand(item)}
+              style={({pressed}) => [
+                styles.brandCard,
+                {
+                  width: cardW,
+                  backgroundColor: c.surface,
+                  borderColor: c.surface2,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}>
+              <View
+                style={[
+                  styles.logoWrap,
+                  {
+                    backgroundColor: scheme === 'light' ? '#fff' : 'rgba(255,255,255,0.06)',
+                    borderColor: c.dim + '22',
+                  },
+                ]}>
+                <BrandLogo name={item.key} size={46} />
+              </View>
+              <Text style={[styles.brandName, {color: c.text}]} numberOfLines={1}>
+                {prettyBrand(item.key)}
+              </Text>
+              <Text style={[styles.brandMembers, {color: c.dim}]} numberOfLines={1}>
+                {item.n} ملف
+              </Text>
+            </Pressable>
+          )}
+        />
+      )}
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  content: {padding: 16, gap: 10, paddingBottom: 40},
-  header: {gap: 8, marginBottom: 6},
-  searchRow: {flexDirection: 'row', gap: 10, borderRadius: PX.r.lg, borderWidth: 1, padding: 10},
-  input: {flex: 1, borderRadius: PX.r.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13.5},
-  btn: {borderRadius: PX.r.md, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center'},
-  btnText: {color: '#fff', fontWeight: '800', fontSize: 13.5},
-  total: {fontSize: 12.5, marginTop: 2},
-  note: {fontSize: 12.5, marginTop: 2},
+  root: {flex: 1},
+  searchRow: {
+    marginHorizontal: 14,
+    marginTop: 10,
+    borderRadius: PX.r.md,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  searchInput: {flex: 1, paddingVertical: 12, fontSize: 14},
+  searchBtn: {borderRadius: PX.r.sm, paddingHorizontal: 16, paddingVertical: 9},
+  searchBtnText: {color: '#fff', fontWeight: '800', fontSize: 12.5},
+  grid: {padding: 14, paddingBottom: 30, gap: 12},
+  brandCard: {borderRadius: PX.r.lg, borderWidth: 1, padding: 10, alignItems: 'center'},
+  logoWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  brandName: {fontSize: 12.5, fontWeight: '800', marginTop: 8},
+  brandMembers: {fontSize: 9.5, fontWeight: '600', marginTop: 3},
   center: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
-  errText: {fontSize: 14, textAlign: 'center'},
+  stateText: {fontSize: 14, textAlign: 'center'},
+  retry: {
+    marginTop: 14,
+    borderWidth: 1.4,
+    borderRadius: PX.r.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  detailHeader: {paddingHorizontal: 14, paddingTop: 10, gap: 8},
+  backText: {fontSize: 14, fontWeight: '800'},
+  detailTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  detailTitle: {fontSize: 18, fontWeight: '900'},
+  detailSub: {fontSize: 12, marginTop: 2},
+  list: {padding: 14, gap: 10, paddingBottom: 30},
   empty: {textAlign: 'center', marginTop: 40, fontSize: 13.5},
-  item: {flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: PX.r.md, borderWidth: 1, padding: 14},
+  fileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: PX.r.md,
+    borderWidth: 1,
+    padding: 14,
+  },
   badge: {borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4},
   badgeText: {color: '#fff', fontSize: 10, fontWeight: '800'},
-  itemTitle: {fontSize: 14, fontWeight: '700'},
-  itemSub: {fontSize: 11.5, marginTop: 3},
+  fileName: {fontSize: 14, fontWeight: '700'},
+  fileSub: {fontSize: 11.5, marginTop: 3},
   openBtn: {borderWidth: 1.4, borderRadius: PX.r.sm, paddingHorizontal: 12, paddingVertical: 7},
-  openText: {fontSize: 12.5, fontWeight: '800'},
+  note: {textAlign: 'center', padding: 10, fontSize: 13},
 })

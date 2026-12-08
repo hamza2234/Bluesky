@@ -1,12 +1,13 @@
-import {useCallback, useEffect, useState} from 'react'
+import {useCallback, useEffect, useMemo, useState} from 'react'
 import {
   ActivityIndicator,
+  FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   useColorScheme,
+  useWindowDimensions,
   View,
 } from 'react-native'
 
@@ -16,204 +17,361 @@ import {
   type Brand,
   type CompatResult,
 } from '#/features/phonex/api'
+import {BrandLogo} from '#/features/phonex/BrandLogo'
 import {PX, palette} from '#/features/phonex/theme'
 
 const TYPES = [
-  {key: '', label: 'الكل'},
-  {key: 'SCREEN', label: 'شاشة'},
-  {key: 'BATTERY', label: 'بطارية'},
-  {key: 'GLASS', label: 'زجاج'},
-  {key: 'INCASSABLE', label: 'Incassable'},
-]
+  {key: 'SCREEN', label: 'شاشات', emoji: '📱', color: '#4D8DFF'},
+  {key: 'BATTERY', label: 'بطاريات', emoji: '🔋', color: '#2EE6A8'},
+  {key: 'GLASS', label: 'زجاج', emoji: '🛡️', color: '#8B5CF6'},
+  {key: 'INCASSABLE', label: 'ضد الكسر', emoji: '✅', color: '#F5B942'},
+] as const
 
-const TYPE_LABEL: Record<string, string> = {
-  SCREEN: 'شاشة',
-  BATTERY: 'بطارية',
-  GLASS: 'زجاج',
-  INCASSABLE: 'Incassable',
+function typeMeta(type: string) {
+  const key = String(type || '').toUpperCase()
+  return (
+    TYPES.find(t => t.key === key) || {
+      key,
+      label: type || 'أخرى',
+      emoji: '🔧',
+      color: PX.cyan,
+    }
+  )
 }
 
-function typeLabel(t: string): string {
-  return TYPE_LABEL[String(t || '').toUpperCase()] || String(t || '')
-}
-
+/**
+ * شاشة التوافقات — مطابقة لتصميم فون إكس:
+ * شبكة شركات بأيقوناتها، وبالنقر على شركة يظهر اختيار النوع ثم البحث.
+ */
 export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string}) {
-  const c = palette(useColorScheme())
+  const scheme = useColorScheme()
+  const c = palette(scheme)
+  const {width} = useWindowDimensions()
+  const cardW = (width - 28 - 24) / 3
+
   const [brands, setBrands] = useState<Brand[]>([])
-  const [brandId, setBrandId] = useState('')
-  const [type, setType] = useState('')
+  const [filter, setFilter] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const [selected, setSelected] = useState<Brand | null>(null)
+  const [type, setType] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<CompatResult[]>([])
-  const [total, setTotal] = useState(0)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const [searching, setSearching] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
 
-  useEffect(() => {
-    let alive = true
-    listBrands(did, accessJwt)
-      .then(b => {
-        if (alive) setBrands(b)
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      setBrands(await listBrands(did, accessJwt))
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'تعذّر تحميل الشركات')
+    } finally {
+      setLoading(false)
     }
   }, [did, accessJwt])
 
-  const run = useCallback(
-    async (q: string, b: string, t: string) => {
-      setBusy(true)
-      setMessage(null)
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const visible = useMemo(() => {
+    const f = filter.trim().toLowerCase()
+    if (!f) return brands
+    return brands.filter(b =>
+      `${b.name || ''} ${b.label || ''} ${(b.members || []).join(' ')}`
+        .toLowerCase()
+        .includes(f),
+    )
+  }, [brands, filter])
+
+  const openBrand = (b: Brand) => {
+    setSelected(b)
+    setType(null)
+    setQuery('')
+    setResults([])
+    setNote(null)
+  }
+
+  const runSearch = useCallback(
+    async (t: string, q: string) => {
+      if (!selected) return
+      setSearching(true)
+      setNote(null)
       try {
-        const d = await searchCompat(did, accessJwt, q, b, t)
-        setResults(d.results)
-        setTotal(d.total)
-        if (d.results.length === 0) {
-          setMessage('لا نتائج — جرّب موديلًا آخر أو شركة أخرى')
-        }
+        const r = await searchCompat(
+          did,
+          accessJwt,
+          q,
+          selected.file.replace(/\.json$/i, ''),
+          t,
+        )
+        setResults(r.results)
       } catch (e: unknown) {
-        setMessage(e instanceof Error ? e.message : 'تعذّر البحث')
+        setNote(e instanceof Error ? e.message : 'تعذّر البحث')
+        setResults([])
       } finally {
-        setBusy(false)
+        setSearching(false)
       }
     },
-    [did, accessJwt],
+    [did, accessJwt, selected],
   )
 
-  useEffect(() => {
-    run('', brandId, type)
-  }, [brandId, type, run])
+  const selectType = (t: string) => {
+    const next = type === t ? null : t
+    setType(next)
+    setQuery('')
+    setResults([])
+    if (next && query.trim()) runSearch(next, query.trim())
+  }
 
-  return (
-    <ScrollView
-      style={{backgroundColor: c.bg}}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled">
-      <View style={[styles.card, {backgroundColor: c.surface, borderColor: c.surface2}]}>
-        <Text style={[styles.cardTitle, {color: c.text}]}>بحث التوافقات</Text>
-        <Text style={[styles.cardHint, {color: c.dim}]}>
-          اكتب الموديل (مثل: redmi 9a، galaxy s21، note 8) أو اختر شركة ونوع القطعة.
-        </Text>
-        <View style={styles.row}>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            onSubmitEditing={() => run(query, brandId, type)}
-            placeholder="اسم الموديل أو القطعة"
-            placeholderTextColor={c.dim}
-            style={[styles.input, {backgroundColor: c.surface2, color: c.text}]}
-            returnKeyType="search"
-          />
-          <Pressable
-            onPress={() => run(query, brandId, type)}
-            disabled={busy}
-            style={({pressed}) => [
-              styles.btn,
-              {backgroundColor: PX.accent, opacity: busy ? 0.6 : pressed ? 0.85 : 1},
-            ]}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>بحث</Text>}
+  const onChangeQuery = (v: string) => {
+    setQuery(v)
+    if (type && v.trim().length >= 1) runSearch(type, v.trim())
+    else setResults([])
+  }
+
+  if (selected) {
+    const meta = type ? typeMeta(type) : null
+    return (
+      <View style={[styles.root, {backgroundColor: c.bg}]}>
+        <View style={styles.detailHeader}>
+          <Pressable onPress={() => setSelected(null)}>
+            <Text style={[styles.backText, {color: PX.accent}]}>‹ رجوع</Text>
           </Pressable>
-        </View>
-      </View>
-
-      <Text style={[styles.section, {color: c.text}]}>الشركات ({brands.length})</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}>
-        <Chip c={c} label="الكل" active={!brandId} onPress={() => setBrandId('')} />
-        {brands.map(b => (
-          <Chip
-            key={b.id}
-            c={c}
-            label={`${b.label} (${b.records})`}
-            active={brandId === b.id}
-            onPress={() => setBrandId(b.id)}
-          />
-        ))}
-      </ScrollView>
-
-      <Text style={[styles.section, {color: c.text}]}>نوع القطعة</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}>
-        {TYPES.map(t => (
-          <Chip
-            key={t.key || 'all'}
-            c={c}
-            label={t.label}
-            active={type === t.key}
-            onPress={() => setType(t.key)}
-          />
-        ))}
-      </ScrollView>
-
-      <Text style={[styles.count, {color: c.dim}]}>النتائج: {total}</Text>
-      {message ? <Text style={[styles.message, {color: c.dim}]}>{message}</Text> : null}
-
-      {results.map(r => (
-        <View
-          key={r.id}
-          style={[styles.item, {backgroundColor: c.surface, borderColor: c.surface2}]}>
-          <View style={[styles.dot, {backgroundColor: PX.gold}]} />
-          <View style={{flex: 1}}>
-            <Text style={[styles.itemTitle, {color: c.text}]}>
-              {r.brand} • {typeLabel(r.type)}
-            </Text>
-            <Text style={[styles.itemSub, {color: c.dim}]} numberOfLines={3}>
-              {r.models.join(' · ')}
+          <View style={styles.detailTitleRow}>
+            <BrandLogo name={selected.key || selected.label} size={34} />
+            <Text style={[styles.detailTitle, {color: c.text}]}>
+              {selected.name || selected.label}
             </Text>
           </View>
         </View>
-      ))}
-    </ScrollView>
+
+        <View style={styles.typeRow}>
+          {TYPES.map(t => {
+            const active = type === t.key
+            return (
+              <Pressable
+                key={t.key}
+                onPress={() => selectType(t.key)}
+                style={[
+                  styles.typeChip,
+                  {
+                    backgroundColor: active ? t.color + '33' : c.surface,
+                    borderColor: active ? t.color : c.dim + '2A',
+                    borderWidth: active ? 1.5 : 1,
+                  },
+                ]}>
+                <Text style={{fontSize: 18}}>{t.emoji}</Text>
+                <Text style={[styles.typeLabel, {color: active ? t.color : c.text}]}>
+                  {t.label}
+                </Text>
+              </Pressable>
+            )
+          })}
+        </View>
+
+        <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+          <TextInput
+            value={query}
+            onChangeText={onChangeQuery}
+            placeholder={meta ? `ابحث في ${meta.label}…` : 'اختر النوع أولًا ثم ابحث'}
+            placeholderTextColor={c.dim}
+            editable={!!type}
+            style={[styles.searchInput, {color: c.text}]}
+          />
+        </View>
+
+        {!type ? (
+          <Center
+            color={c.dim}
+            text="اختر نوع القطعة أولًا — شاشات أو بطاريات أو زجاج أو ضد الكسر"
+          />
+        ) : searching ? (
+          <View style={styles.center}>
+            <ActivityIndicator color={PX.accent} />
+          </View>
+        ) : results.length === 0 ? (
+          <Center
+            color={c.dim}
+            text={
+              query.trim()
+                ? `لا توجد توافقات مطابقة في ${meta?.label}`
+                : `اكتب موديل الجهاز للبحث داخل ${meta?.label}`
+            }
+          />
+        ) : (
+          <FlatList
+            data={results}
+            keyExtractor={r => r.id}
+            contentContainerStyle={styles.list}
+            ListHeaderComponent={
+              <Text style={[styles.count, {color: c.dim}]}>
+                {results.length} نتيجة في {meta?.label}
+              </Text>
+            }
+            renderItem={({item}) => <ResultCard item={item} c={c} />}
+          />
+        )}
+        {note ? <Text style={[styles.note, {color: PX.danger}]}>{note}</Text> : null}
+      </View>
+    )
+  }
+
+  return (
+    <View style={[styles.root, {backgroundColor: c.bg}]}>
+      <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+        <TextInput
+          value={filter}
+          onChangeText={setFilter}
+          placeholder="ابحث عن شركة…"
+          placeholderTextColor={c.dim}
+          style={[styles.searchInput, {color: c.text}]}
+        />
+      </View>
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={PX.accent} />
+        </View>
+      ) : error ? (
+        <View style={styles.center}>
+          <Text style={[styles.stateText, {color: PX.danger}]}>{error}</Text>
+          <Pressable onPress={load} style={[styles.retry, {borderColor: PX.accent}]}>
+            <Text style={{color: PX.accent, fontWeight: '800'}}>إعادة المحاولة</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <FlatList
+          data={visible}
+          keyExtractor={b => b.id}
+          numColumns={3}
+          contentContainerStyle={styles.grid}
+          columnWrapperStyle={{gap: 12}}
+          renderItem={({item}) => (
+            <Pressable
+              onPress={() => openBrand(item)}
+              style={({pressed}) => [
+                styles.brandCard,
+                {
+                  width: cardW,
+                  backgroundColor: c.surface,
+                  borderColor: c.surface2,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}>
+              <View
+                style={[
+                  styles.logoWrap,
+                  {
+                    backgroundColor: scheme === 'light' ? '#fff' : 'rgba(255,255,255,0.06)',
+                    borderColor: c.dim + '22',
+                  },
+                ]}>
+                <BrandLogo name={item.key || item.label} size={46} />
+              </View>
+              <Text style={[styles.brandName, {color: c.text}]} numberOfLines={1}>
+                {item.name || item.label}
+              </Text>
+              {item.members && item.members.length > 0 ? (
+                <Text style={[styles.brandMembers, {color: c.dim}]} numberOfLines={1}>
+                  {item.members.join(' · ')}
+                </Text>
+              ) : null}
+            </Pressable>
+          )}
+        />
+      )}
+    </View>
   )
 }
 
-function Chip({
-  c,
-  label,
-  active,
-  onPress,
-}: {
-  c: ReturnType<typeof palette>
-  label: string
-  active: boolean
-  onPress: () => void
-}) {
+function ResultCard({item, c}: {item: CompatResult; c: ReturnType<typeof palette>}) {
+  const meta = typeMeta(item.type)
   return (
-    <Pressable
-      onPress={onPress}
+    <View
       style={[
-        styles.chip,
-        {
-          backgroundColor: active ? PX.accent : c.surface2,
-          borderColor: active ? PX.accent : c.surface2,
-        },
+        styles.resultCard,
+        {backgroundColor: c.surface, borderColor: c.surface2, borderLeftColor: meta.color},
       ]}>
-      <Text style={[styles.chipText, {color: active ? '#fff' : c.text}]}>{label}</Text>
-    </Pressable>
+      {item.sub ? (
+        <View style={styles.subRow}>
+          <View style={[styles.subBar, {backgroundColor: meta.color}]} />
+          <Text style={[styles.subText, {color: PX.cyan}]}>{item.sub}</Text>
+        </View>
+      ) : null}
+      <View style={styles.chips}>
+        {item.models.map((m, i) => (
+          <View
+            key={`${m}-${i}`}
+            style={[
+              styles.chip,
+              {backgroundColor: meta.color + '1F', borderColor: meta.color + '55'},
+            ]}>
+            <Text style={[styles.chipText, {color: meta.color}]}>{m}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+function Center({color, text}: {color: string; text: string}) {
+  return (
+    <View style={styles.center}>
+      <Text style={[styles.stateText, {color}]}>{text}</Text>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
-  content: {padding: 16, gap: 10, paddingBottom: 40},
-  card: {borderRadius: PX.r.lg, borderWidth: 1, padding: 16},
-  cardTitle: {fontSize: 16, fontWeight: '800'},
-  cardHint: {fontSize: 12.5, marginTop: 4, lineHeight: 19},
-  row: {flexDirection: 'row', gap: 10, marginTop: 12},
-  input: {flex: 1, borderRadius: PX.r.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14},
-  btn: {borderRadius: PX.r.md, paddingHorizontal: 18, justifyContent: 'center', alignItems: 'center'},
-  btnText: {color: '#fff', fontWeight: '800', fontSize: 14},
-  section: {fontSize: 14, fontWeight: '800', marginTop: 6},
-  chips: {gap: 8, paddingVertical: 2},
-  chip: {borderRadius: 999, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 8},
-  chipText: {fontSize: 12.5, fontWeight: '700'},
-  count: {fontSize: 12.5, marginTop: 4},
-  message: {fontSize: 13, textAlign: 'center', marginTop: 4},
-  item: {flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: PX.r.md, borderWidth: 1, padding: 14},
-  dot: {width: 10, height: 10, borderRadius: 5, marginTop: 5},
-  itemTitle: {fontSize: 14.5, fontWeight: '700'},
-  itemSub: {fontSize: 12.5, marginTop: 3, lineHeight: 18},
+  root: {flex: 1},
+  searchRow: {
+    marginHorizontal: 14,
+    marginTop: 10,
+    borderRadius: PX.r.md,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+  },
+  searchInput: {paddingVertical: 12, fontSize: 14},
+  grid: {padding: 14, paddingBottom: 30, gap: 12},
+  brandCard: {borderRadius: PX.r.lg, borderWidth: 1, padding: 10, alignItems: 'center'},
+  logoWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  brandName: {fontSize: 12.5, fontWeight: '800', marginTop: 8},
+  brandMembers: {fontSize: 9.5, fontWeight: '600', marginTop: 3},
+  center: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
+  stateText: {fontSize: 14, textAlign: 'center'},
+  retry: {
+    marginTop: 14,
+    borderWidth: 1.4,
+    borderRadius: PX.r.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  detailHeader: {paddingHorizontal: 14, paddingTop: 10, gap: 8},
+  backText: {fontSize: 14, fontWeight: '800'},
+  detailTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  detailTitle: {fontSize: 18, fontWeight: '900'},
+  typeRow: {flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 12},
+  typeChip: {flex: 1, borderRadius: PX.r.md, paddingVertical: 10, alignItems: 'center', gap: 4},
+  typeLabel: {fontSize: 11.5, fontWeight: '800'},
+  list: {padding: 14, gap: 10, paddingBottom: 30},
+  count: {fontSize: 12.5, marginBottom: 4},
+  resultCard: {borderRadius: PX.r.md, borderWidth: 1, borderLeftWidth: 4, padding: 14, gap: 8},
+  subRow: {flexDirection: 'row', alignItems: 'center', gap: 7},
+  subBar: {width: 3, height: 14, borderRadius: 2},
+  subText: {fontSize: 12, fontWeight: '800'},
+  chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 7},
+  chip: {borderRadius: 8, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 5},
+  chipText: {fontSize: 12, fontWeight: '700'},
+  note: {textAlign: 'center', padding: 10, fontSize: 13},
 })

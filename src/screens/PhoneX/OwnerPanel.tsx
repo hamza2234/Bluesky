@@ -150,14 +150,20 @@ export function OwnerPanel({
     <ScrollView style={{backgroundColor: c.bg}} contentContainerStyle={styles.content}>
       <Text style={[styles.section, {color: c.text}]}>الإحصائيات</Text>
       <View style={styles.grid}>
-        <Stat c={c} label="التثبيتات" value={stats?.installs} />
-        <Stat c={c} label="المستخدمون" value={stats?.users} />
-        <Stat c={c} label="المشتركون النشطون" value={stats?.subscribers} />
-        <Stat c={c} label="المنتهية" value={stats?.expired} />
-        <Stat c={c} label="تجربة" value={stats?.trial} />
-        <Stat c={c} label="تثبيتات اليوم" value={stats?.today_installs} />
-        <Stat c={c} label="توافقات اليوم" value={stats?.compat_today} />
-        <Stat c={c} label="مخططات اليوم" value={stats?.schem_today} />
+        <Stat c={c} icon="📥" color={PX.accent} label="التثبيتات" value={stats?.installs} />
+        <Stat c={c} icon="👥" color={PX.cyan} label="المستخدمون" value={stats?.users} />
+        <Stat c={c} icon="✅" color={PX.ok} label="المشتركون النشطون" value={stats?.subscribers} />
+        <Stat c={c} icon="⏳" color={PX.danger} label="المنتهية" value={stats?.expired} />
+        <Stat c={c} icon="🎁" color={PX.gold} label="تجربة" value={stats?.trial} />
+        <Stat
+          c={c}
+          icon="📅"
+          color={PX.accent2}
+          label="تثبيتات اليوم"
+          value={stats?.today_installs}
+        />
+        <Stat c={c} icon="🔎" color={PX.cyan} label="توافقات اليوم" value={stats?.compat_today} />
+        <Stat c={c} icon="🗂️" color={PX.gold} label="مخططات اليوم" value={stats?.schem_today} />
       </View>
 
       <Text style={[styles.section, {color: c.text}]}>المستخدمون: {stats?.users ?? 0}</Text>
@@ -231,15 +237,23 @@ export function OwnerPanel({
 
 function Stat({
   c,
+  icon,
+  color,
   label,
   value,
 }: {
   c: ReturnType<typeof palette>
+  icon: string
+  color: string
   label: string
   value?: number
 }) {
   return (
     <View style={[styles.stat, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+      <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+        <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: color}} />
+        <Text style={{fontSize: 18}}>{icon}</Text>
+      </View>
       <Text style={[styles.statValue, {color: c.text}]}>{value ?? 0}</Text>
       <Text style={[styles.statLabel, {color: c.dim}]}>{label}</Text>
     </View>
@@ -253,7 +267,7 @@ const styles = StyleSheet.create({
   hint: {fontSize: 12.5, lineHeight: 19},
   section: {fontSize: 14, fontWeight: '800', marginTop: 6},
   grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 10},
-  stat: {width: '47%', borderRadius: PX.r.md, borderWidth: 1, padding: 14},
+  stat: {width: '47%', borderRadius: PX.r.md, borderWidth: 1, padding: 14, gap: 4},
   statValue: {fontSize: 22, fontWeight: '900'},
   statLabel: {fontSize: 12, marginTop: 4},
   row: {flexDirection: 'row', gap: 10, alignItems: 'center'},

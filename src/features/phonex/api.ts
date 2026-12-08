@@ -32,6 +32,14 @@ export interface Brand {
   label: string
   file: string
   records: number
+  key?: string
+  name?: string
+  members?: string[]
+}
+
+export interface SchemBrand {
+  key: string
+  n: number
 }
 
 export interface CompatResult {
@@ -127,16 +135,30 @@ export async function listSchematics(
   did: string,
   accessJwt: string,
   q = '',
+  brand = '',
 ): Promise<{total: number; files: SchematicFile[]}> {
-  const path = q ? `/v1/schematics?q=${encodeURIComponent(q)}` : '/v1/schematics'
+  const params = new URLSearchParams()
+  if (q) params.set('q', q)
+  if (brand) params.set('brand', brand)
+  params.set('limit', '200')
   const d = await req<{
     total: number
     files: Array<{id?: string; key?: string; size?: number}>
-  }>(path, {headers: authHeaders(did, accessJwt)})
+  }>(`/v1/schematics?${params.toString()}`, {headers: authHeaders(did, accessJwt)})
   const files = (d.files || [])
     .map(f => ({id: String(f.id ?? f.key ?? ''), size: f.size}))
     .filter(f => f.id.length > 0)
   return {total: d.total || 0, files}
+}
+
+export async function listSchemBrands(
+  did: string,
+  accessJwt: string,
+): Promise<SchemBrand[]> {
+  const d = await req<{brands: SchemBrand[]}>('/v1/schem-brands', {
+    headers: authHeaders(did, accessJwt),
+  })
+  return d.brands || []
 }
 
 export async function searchCompat(
