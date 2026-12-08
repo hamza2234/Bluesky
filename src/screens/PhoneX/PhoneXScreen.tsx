@@ -13,9 +13,10 @@ import {PX, palette} from '#/features/phonex/theme'
 import {usePhoneX} from '#/features/phonex/usePhoneX'
 
 import {CompatScreen} from './CompatScreen'
+import {OwnerPanel} from './OwnerPanel'
 import {SchematicsScreen} from './SchematicsScreen'
 
-type Tab = 'compat' | 'schem'
+type Tab = 'compat' | 'schem' | 'owner'
 
 /**
  * حاوية شاشتي Story: التوافقات والمخططات.
@@ -24,7 +25,8 @@ type Tab = 'compat' | 'schem'
  */
 export function PhoneXScreen() {
   const c = palette(useColorScheme())
-  const {did, accessJwt, hasSession, subscription, loading, error, refresh} = usePhoneX()
+  const {did, accessJwt, hasSession, subscription, isOwner, loading, error, refresh} =
+    usePhoneX()
   const [tab, setTab] = useState<Tab>('compat')
 
   return (
@@ -35,7 +37,7 @@ export function PhoneXScreen() {
       </View>
 
       <View style={[styles.segment, {backgroundColor: c.surface2}]}>
-        {(['compat', 'schem'] as Tab[]).map(t => {
+        {(['compat', 'schem', 'owner'] as Tab[]).map(t => {
           const active = tab === t
           return (
             <Pressable
@@ -50,7 +52,7 @@ export function PhoneXScreen() {
                   styles.segText,
                   {color: active ? '#fff' : c.dim},
                 ]}>
-                {t === 'compat' ? 'التوافقات' : 'المخططات'}
+                {t === 'compat' ? 'التوافقات' : t === 'schem' ? 'المخططات' : 'لوحة المالك'}
               </Text>
             </Pressable>
           )
@@ -75,13 +77,22 @@ export function PhoneXScreen() {
             <Text style={[styles.retryText, {color: PX.accent}]}>إعادة المحاولة</Text>
           </Pressable>
         </View>
+      ) : tab === 'owner' ? (
+        <View style={styles.body}>
+          <OwnerPanel did={did} accessJwt={accessJwt} isOwner={isOwner} onClaimed={refresh} />
+        </View>
       ) : !subscription?.active ? (
         <View style={styles.center}>
           <View style={[styles.paywall, {backgroundColor: c.surface, borderColor: PX.danger}]}>
             <Text style={[styles.paywallTitle, {color: c.text}]}>انتهى الاشتراك</Text>
+            <Text style={[styles.paywallDays, {color: PX.danger}]}>
+              المتبقي: {subscription?.days_left ?? 0} يوم
+            </Text>
             <Text style={[styles.paywallBody, {color: c.dim}]}>
-              انتهى اشتراك هذا الحساب. تُقفل شاشتا «التوافقات» و«المخططات» فقط،
-              وتبقى بقية التطبيق تعمل كالمعتاد.
+              {subscription?.reason || 'انتهى اشتراك هذا الحساب.'}
+            </Text>
+            <Text style={[styles.paywallBody, {color: c.dim}]}>
+              تُقفل شاشتا «التوافقات» و«المخططات» فقط، وتبقى بقية التطبيق تعمل كالمعتاد.
             </Text>
           </View>
         </View>
@@ -128,5 +139,6 @@ const styles = StyleSheet.create({
   retryText: {fontSize: 13, fontWeight: '800'},
   paywall: {borderRadius: PX.r.lg, borderWidth: 1.5, padding: 20, alignItems: 'center'},
   paywallTitle: {fontSize: 18, fontWeight: '900', marginBottom: 8},
+  paywallDays: {fontSize: 15, fontWeight: '800', marginBottom: 6},
   paywallBody: {fontSize: 13.5, textAlign: 'center', lineHeight: 21},
 })

@@ -2,6 +2,7 @@ import {useCallback, useEffect, useState} from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -10,7 +11,7 @@ import {
   View,
 } from 'react-native'
 
-import {listSchematics, type SchematicFile} from '#/features/phonex/api'
+import {getFileToken, listSchematics, type SchematicFile} from '#/features/phonex/api'
 import {PX, palette} from '#/features/phonex/theme'
 
 export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: string}) {
@@ -42,6 +43,19 @@ export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: stri
   useEffect(() => {
     load('')
   }, [load])
+
+  const open = useCallback(
+    async (key: string) => {
+      setNote(null)
+      try {
+        const t = await getFileToken(did, accessJwt, key)
+        await Linking.openURL(t.url)
+      } catch (e: unknown) {
+        setNote(e instanceof Error ? e.message : 'تعذّر فتح الملف')
+      }
+    },
+    [did, accessJwt],
+  )
 
   const header = (
     <View style={styles.header}>
@@ -103,9 +117,7 @@ export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: stri
         const group = parts.slice(0, 2).join(' / ')
         return (
           <Pressable
-            onPress={() =>
-              setNote('الملف الأصلي على خادم فون إكس (R2). فتحه يحتاج وصول Cloudflare.')
-            }
+            onPress={() => open(item.id)}
             style={({pressed}) => [
               styles.item,
               {backgroundColor: c.surface, borderColor: c.surface2, opacity: pressed ? 0.8 : 1},
@@ -120,6 +132,9 @@ export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: stri
               <Text style={[styles.itemSub, {color: c.dim}]} numberOfLines={1}>
                 {group} • {Math.max(1, Math.round((item.size || 0) / 1024))} KB
               </Text>
+            </View>
+            <View style={[styles.openBtn, {borderColor: PX.accent}]}>
+              <Text style={[styles.openText, {color: PX.accent}]}>فتح</Text>
             </View>
           </Pressable>
         )
@@ -145,4 +160,6 @@ const styles = StyleSheet.create({
   badgeText: {color: '#fff', fontSize: 10, fontWeight: '800'},
   itemTitle: {fontSize: 14, fontWeight: '700'},
   itemSub: {fontSize: 11.5, marginTop: 3},
+  openBtn: {borderWidth: 1.4, borderRadius: PX.r.sm, paddingHorizontal: 12, paddingVertical: 7},
+  openText: {fontSize: 12.5, fontWeight: '800'},
 })

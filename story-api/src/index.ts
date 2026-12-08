@@ -1,94 +1,40 @@
-// story-api — خادم مستقل تمامًا لتطبيق Story/Phone X.
-// عزل تام: موارد وأسرار جديدة (story-*). لا يقرأ/يكتب أي مورد من فون إكس.
-//
-// الهوية: جلسة AT Protocol الحقيقية للمستخدم (DID + accessJwt).
-// الخادم يتحقّق منها عبر PDS الخاص بالمستخدم (com.atproto.server.getSession)
-// ولا يثق بالعميل. الاشتراك يُخزَّن مفتاحه DID في story-db.
-// البوابة على مسارات المحتوى فقط (المخططات)، لا على تسجيل الدخول.
-
+/**
+ * story-api — خادم معزول لشاشتي «التوافقات» و«المخططات».
+ *
+ * قوانين الوصول مطابقة لفون إكس:
+ *  - كل شيء بالأيام: صفر يوم متبقٍّ = لا تصفح، ويُعاد السبب (402).
+ *  - المالك يفتح دائماً (مفتاح STORY_OWNER_KEY).
+ *  - قفل المالك لكل قسم يُحترم.
+ *  - حصص يومية للتوافقات وفتح المخططات (429 مع السبب).
+ *  - كل طلب يحتاج جلسة AT Protocol صالحة + اشتراكاً فعّالاً.
+ *  - لا روابط عامة للملفات: تُقدَّم من R2 عبر العامل فقط بعد التحقق والحصة.
+ */
 interface Env {
-  STORY_DB?: D1Database
-  STORY_SCHEMATICS?: R2Bucket
-  STORY_MEDIA?: R2Bucket
-  STORY_QUOTA?: KVNamespace
-  STORY_OWNER_KEY?: string
-  AUTO_TRIAL_DAYS?: string
+  STORY_DB: D1Database
+  STORY_SCHEMATICS: R2Bucket
+  STORY_QUOTA: KVNamespace
+  STORY_OWNER_KEY: string
+  AUTO_TRIAL_DAYS: string
 }
 
 const DAY = 86_400_000
-const SAMPLE_KEY = 'clean/sample-schematic.pdf'
-const SAMPLE_PDF_B64 =
-  'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA0MDAgMzAwXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA1NyA+PgpzdHJlYW0KQlQgL0YxIDIwIFRmIDUwIDI1MCBUZCAoUGhvbmUgWCAtIFNhbXBsZSBTY2hlbWF0aWMpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlwZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI0MSAwMDAwMCBuIAowMDAwMDAwMzQ4IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNDE4CiUlRU9GCg=='
-const SAMPLE_PDF_BYTES = Uint8Array.from(atob(SAMPLE_PDF_B64), c =>
-  c.charCodeAt(0),
-)
-const SEED_COMPAT: {title: string; subtitle: string; keywords: string}[] = [
-  {
-    title: 'شاشة آيفون 13',
-    subtitle: 'شاشة OLED أصلية — آيفون 13 / 13 Pro',
-    keywords: 'شاشة ايفون iphone 13 oled screen display',
-  },
-  {
-    title: 'شاشة آيفون 14',
-    subtitle: 'شاشة OLED — آيفون 14 / 14 Plus',
-    keywords: 'شاشة ايفون iphone 14 oled screen display',
-  },
-  {
-    title: 'شاشة سامسونج S23',
-    subtitle: 'شاشة AMOLED — جالاكسي S23',
-    keywords: 'شاشة سامسونج galaxy s23 amoled screen display',
-  },
-  {
-    title: 'شاشة شاومي 13',
-    subtitle: 'شاشة AMOLED — شاومي 13',
-    keywords: 'شاشة شاومي xiaomi 13 amoled screen display',
-  },
-  {
-    title: 'بطارية آيفون 12',
-    subtitle: 'بطارية بديلة عالية السعة — آيفون 12',
-    keywords: 'بطارية ايفون iphone 12 battery',
-  },
-  {
-    title: 'بطارية سامسونج A54',
-    subtitle: 'بطارية أصلية — جالاكسي A54',
-    keywords: 'بطارية سامسونج galaxy a54 battery',
-  },
-  {
-    title: 'منفذ شحن آيفون 13',
-    subtitle: 'منفذ Lightning + كابل مرن — آيفون 13',
-    keywords: 'منفذ شحن ايفون iphone 13 charging port flex',
-  },
-  {
-    title: 'منفذ شحن تايب سي — شاومي',
-    subtitle: 'منفذ USB-C — شاومي ريدمي',
-    keywords: 'منفذ شحن usb-c type-c xiaomi redmi charging port',
-  },
-  {
-    title: 'كاميرا خلفية آيفون 13',
-    subtitle: 'كاميرا خلفية أصلية — آيفون 13',
-    keywords: 'كاميرا ايفون iphone 13 rear camera',
-  },
-  {
-    title: 'كاميرا أمامية سامسونج S22',
-    subtitle: 'كاميرا أمامية — جالاكسي S22',
-    keywords: 'كاميرا سامسونج galaxy s22 front camera',
-  },
-  {
-    title: 'لوحة أم آيفون 11',
-    subtitle: 'لوحة أم (Motherboard) — آيفون 11',
-    keywords: 'لوحة ام ايفون iphone 11 motherboard logic board',
-  },
-  {
-    title: 'مكبر صوت آيفون 12',
-    subtitle: 'مكبر صوت سفلي — آيفون 12',
-    keywords: 'مكبر صوت سماعة ايفون iphone 12 loudspeaker speaker',
-  },
-]
+
+class HttpError extends Error {
+  status: number
+  extra: Record<string, unknown>
+  constructor(status: number, message: string, extra: Record<string, unknown> = {}) {
+    super(message)
+    this.status = status
+    this.extra = extra
+  }
+}
+
 const CORS: Record<string, string> = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers':
-    'authorization,content-type,x-did,x-owner-key',
+  'access-control-allow-headers': 'authorization,content-type,x-did,x-owner-key',
   'access-control-allow-methods': 'GET,POST,OPTIONS',
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
 }
 
 function json(data: unknown, status = 200): Response {
@@ -97,55 +43,30 @@ function json(data: unknown, status = 200): Response {
     headers: {'content-type': 'application/json; charset=utf-8', ...CORS},
   })
 }
-function err(status: number, message: string): Response {
-  return json({ok: false, error: message, status}, status)
+
+function daysLeft(expiresAt: number): number {
+  if (!expiresAt || expiresAt <= 0) return 0
+  return Math.max(0, Math.ceil((expiresAt - Date.now()) / DAY))
 }
 
-async function rateLimit(
-  env: Env,
-  request: Request,
-  bucket: string,
-  limit: number,
-  windowSec: number,
-): Promise<boolean> {
-  const ip = request.headers.get('cf-connecting-ip') || 'unknown'
-  const slot = Math.floor(Date.now() / (windowSec * 1000))
-  const key = `rl:${bucket}:${ip}:${slot}`
-  try {
-    if (!env.STORY_QUOTA) return true
-    const cur = Number((await env.STORY_QUOTA.get(key)) || '0') + 1
-    await env.STORY_QUOTA.put(key, String(cur), {expirationTtl: windowSec * 2})
-    return cur <= limit
-  } catch {
-    return true
-  }
+async function sha256(s: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
 async function resolvePds(did: string): Promise<string | null> {
   try {
-    let docUrl: string
-    if (did.startsWith('did:plc:')) {
-      docUrl = `https://plc.directory/${did}`
-    } else if (did.startsWith('did:web:')) {
-      const host = decodeURIComponent(did.slice('did:web:'.length)).replace(
-        /:/g,
-        '/',
-      )
-      docUrl = `https://${host}/.well-known/did.json`
-    } else {
-      return null
+    let url: string
+    if (did.startsWith('did:plc:')) url = `https://plc.directory/${did}`
+    else if (did.startsWith('did:web:')) {
+      const host = decodeURIComponent(did.slice(8)).replace(/:/g, '/')
+      url = `https://${host}/.well-known/did.json`
+    } else return null
+    const r = await fetch(url, {headers: {accept: 'application/json'}})
+    if (!r.ok) return null
+    const doc = (await r.json()) as {
+      service?: Array<{id?: string; type?: string; serviceEndpoint?: string}>
     }
-    const res = await fetch(docUrl, {headers: {accept: 'application/json'}})
-    if (!res.ok) return null
-    interface DidService {
-      id?: string
-      type?: string
-      serviceEndpoint?: string
-    }
-    interface DidDoc {
-      service?: DidService[]
-    }
-    const doc = (await res.json()) as DidDoc
     const svc = (doc.service || []).find(
       s => s.id === '#atproto_pds' || s.type === 'AtprotoPersonalDataServer',
     )
@@ -155,263 +76,678 @@ async function resolvePds(did: string): Promise<string | null> {
   }
 }
 
-interface Verified {
-  did: string
-  handle: string
-}
-
 async function verifySession(
-  env: Env,
   did: string,
-  accessJwt: string,
-): Promise<Verified | null> {
-  if (!did || !accessJwt) return null
+  jwt: string,
+): Promise<{did: string; handle: string} | null> {
+  if (!did || !jwt) return null
   const pds = await resolvePds(did)
   if (!pds) return null
   try {
-    const res = await fetch(
-      `${pds.replace(/\/$/, '')}/xrpc/com.atproto.server.getSession`,
-      {
-        headers: {authorization: `Bearer ${accessJwt}`},
-      },
-    )
-    if (!res.ok) return null
-    interface GetSessionRes {
-      did?: string
-      handle?: string
-    }
-    const data = (await res.json()) as GetSessionRes
-    if (data?.did !== did) return null
-    return {did, handle: String(data.handle || '')}
+    const r = await fetch(`${pds.replace(/\/$/, '')}/xrpc/com.atproto.server.getSession`, {
+      headers: {authorization: `Bearer ${jwt}`},
+    })
+    if (!r.ok) return null
+    const d = (await r.json()) as {did?: string; handle?: string}
+    if (d?.did !== did) return null
+    return {did, handle: String(d.handle || '')}
   } catch {
     return null
   }
 }
 
-async function authFromHeaders(
-  env: Env,
-  request: Request,
-): Promise<Verified | null> {
-  const auth = request.headers.get('authorization') || ''
-  const accessJwt = auth.startsWith('Bearer ') ? auth.slice(7).trim() : ''
-  const did = (request.headers.get('x-did') || '').trim()
-  if (!accessJwt || !did) return null
-  return verifySession(env, did, accessJwt)
+async function cachedVerify(env: Env, did: string, jwt: string) {
+  const h = await sha256(jwt)
+  const k = `sess:${did}:${h}`
+  const cached = await env.STORY_QUOTA.get(k)
+  if (cached) {
+    try {
+      return JSON.parse(cached) as {did: string; handle: string}
+    } catch {
+      /* ignore */
+    }
+  }
+  const v = await verifySession(did, jwt)
+  if (v) await env.STORY_QUOTA.put(k, JSON.stringify(v), {expirationTtl: 300})
+  return v
 }
 
-async function touchUser(env: Env, v: Verified): Promise<void> {
-  if (!env.STORY_DB) return
-  const now = Date.now()
-  const iso = new Date(now).toISOString()
-  const trialDays = Math.max(0, Math.floor(Number(env.AUTO_TRIAL_DAYS) || 0))
-  const exists = await env.STORY_DB.prepare(
-    'SELECT did FROM story_users WHERE did = ?1',
-  )
-    .bind(v.did)
-    .first()
-  if (!exists) {
-    const exp = trialDays > 0 ? now + trialDays * DAY : 0
-    await env.STORY_DB.prepare(
-      'INSERT INTO story_users (did, handle, plan, expires_at, created_at, last_seen) VALUES (?1,?2,?3,?4,?5,?6)',
-    )
-      .bind(v.did, v.handle, trialDays > 0 ? 'trial' : null, exp, iso, iso)
-      .run()
-  } else {
-    await env.STORY_DB.prepare(
-      'UPDATE story_users SET handle = ?2, last_seen = ?3 WHERE did = ?1',
-    )
-      .bind(v.did, v.handle, iso)
-      .run()
+function authHeaders(req: Request) {
+  const did = String(req.headers.get('x-did') || '')
+  const auth = String(req.headers.get('authorization') || '')
+  const jwt = auth.startsWith('Bearer ') ? auth.slice(7) : ''
+  return {did, jwt}
+}
+
+async function rateLimit(env: Env, key: string, limit: number, windowSec: number) {
+  const bucket = Math.floor(Date.now() / (windowSec * 1000))
+  const k = `rl:${key}:${bucket}`
+  const n = parseInt((await env.STORY_QUOTA.get(k)) || '0', 10) + 1
+  await env.STORY_QUOTA.put(k, String(n), {expirationTtl: windowSec * 2})
+  if (n > limit) throw new HttpError(429, 'طلبات كثيرة — حاول بعد قليل', {retry_after: windowSec})
+}
+
+interface Settings {
+  compatPerDay: number
+  schemPerDay: number
+  trialDays: number
+  compatLocked: boolean
+  schematicsLocked: boolean
+  freeAccess: boolean
+  ownerDids: string[]
+}
+
+async function getSettings(env: Env): Promise<Settings> {
+  const row = await env.STORY_DB.prepare("SELECT json FROM story_settings WHERE id='main'").first<{
+    json: string
+  }>()
+  const s = row ? (JSON.parse(row.json) as Record<string, unknown>) : {}
+  return {
+    compatPerDay: Number(s.compatPerDay ?? 50),
+    schemPerDay: Number(s.schemPerDay ?? 10),
+    trialDays: Number(s.trialDays ?? Number(env.AUTO_TRIAL_DAYS || 7)),
+    compatLocked: !!s.compatLocked,
+    schematicsLocked: !!s.schematicsLocked,
+    freeAccess: !!s.freeAccess,
+    ownerDids: Array.isArray(s.ownerDids) ? (s.ownerDids as unknown[]).map(String) : [],
   }
 }
 
-interface Sub {
+interface UserRow {
+  did: string
+  handle: string
   plan: string | null
   expires_at: number
-  active: boolean
+  created_at: number
+  updated_at: number
 }
 
-async function subscriptionOf(env: Env, did: string): Promise<Sub> {
-  if (!env.STORY_DB) {
-    return {plan: 'demo', expires_at: Date.now() + 7 * DAY, active: true}
-  }
-  const row = await env.STORY_DB.prepare(
-    'SELECT plan, expires_at FROM story_users WHERE did = ?1',
-  )
-    .bind(did)
-    .first<{plan: string | null; expires_at: number}>()
+async function userRow(env: Env, did: string) {
+  return env.STORY_DB.prepare('SELECT * FROM story_users WHERE did=?').bind(did).first<UserRow>()
+}
+
+async function ensureUser(env: Env, did: string, handle: string, trialDays: number) {
   const now = Date.now()
-  const plan = row?.plan ?? null
-  const exp = Number(row?.expires_at ?? 0)
-  const active = !!plan && (exp === 0 || exp > now)
-  return {plan, expires_at: exp, active}
+  const exp = trialDays > 0 ? now + trialDays * DAY : now
+  await env.STORY_DB.prepare(
+    'INSERT OR IGNORE INTO story_users (did,handle,plan,expires_at,created_at,updated_at) VALUES (?,?,?,?,?,?)',
+  )
+    .bind(did, handle, trialDays > 0 ? 'trial' : null, exp, now, now)
+    .run()
+  return (await userRow(env, did)) as UserRow
 }
 
-async function requireActive(
+function subInfo(user: UserRow | null) {
+  const exp = Number(user?.expires_at || 0)
+  const days = daysLeft(exp)
+  const active = days > 0
+  return {
+    plan: user?.plan || null,
+    expires_at: exp,
+    days_left: days,
+    active,
+    reason: active ? '' : 'انتهى الاشتراك — المتبقي 0 يوم',
+  }
+}
+
+async function requireActive(req: Request, env: Env) {
+  const {did, jwt} = authHeaders(req)
+  const v = await cachedVerify(env, did, jwt)
+  if (!v) throw new HttpError(401, 'جلسة غير صالحة')
+  const settings = await getSettings(env)
+  let user = await userRow(env, did)
+  if (!user) user = await ensureUser(env, did, v.handle, settings.trialDays)
+  const info = subInfo(user)
+  if (!info.active) throw new HttpError(402, info.reason, {days_left: 0, subscription: info})
+  return {did, handle: v.handle, user, settings, info}
+}
+
+async function consumeQuota(
   env: Env,
-  request: Request,
-): Promise<{v: Verified; sub: Sub} | Response> {
-  const v = await authFromHeaders(env, request)
-  if (!v) return err(401, 'جلسة غير صالحة — أعد تسجيل الدخول')
-  const sub = await subscriptionOf(env, v.did)
-  if (!sub.active) return err(402, 'انتهى الاشتراك — فعّله للمتابعة')
-  return {v, sub}
+  did: string,
+  field: 'compat_searches' | 'schem_opens',
+  limit: number,
+) {
+  if (limit <= 0) return
+  const day = new Date().toISOString().slice(0, 10)
+  await env.STORY_DB.prepare('INSERT OR IGNORE INTO story_quota (did,day) VALUES (?,?)')
+    .bind(did, day)
+    .run()
+  const res = await env.STORY_DB.prepare(
+    `UPDATE story_quota SET ${field} = ${field} + 1 WHERE did=? AND day=? AND ${field} + 1 <= ?`,
+  )
+    .bind(did, day, limit)
+    .run()
+  if (!res.meta.changes) throw new HttpError(429, 'نفدت الحصة اليومية', {limit})
+}
+
+const normalize = (s: string) =>
+  String(s)
+    .replace(/\u200b/g, '')
+    .replace(/[\u200e\u200f\ufeff]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^(model|موديل)\s*:\s*/i, '')
+    .trim()
+    .toLowerCase()
+const squash = (s: string) => normalize(s).replace(/[\s\-_/\\.,+()]+/g, '')
+
+function scoreKey(key: string, q: string) {
+  if (key === q) return 0
+  if (key.startsWith(q)) return 1
+  if (key.includes(' ' + q)) return 2
+  if (key.includes(q)) return 3
+  return 99
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url)
-    const path = url.pathname
+  async fetch(req: Request, env: Env): Promise<Response> {
+    try {
+      return await handle(req, env)
+    } catch (e) {
+      if (e instanceof HttpError) return json({ok: false, error: e.message, ...e.extra}, e.status)
+      return json({ok: false, error: 'خطأ داخلي'}, 500)
+    }
+  },
+}
 
-    if (request.method === 'OPTIONS')
-      return new Response(null, {status: 204, headers: CORS})
+async function handle(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url)
+  if (req.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS})
+  if (req.method !== 'GET' && req.method !== 'POST') throw new HttpError(405, 'طريقة غير مسموحة')
 
-    if (path === '/health') return json({ok: true, service: 'story-api'})
+  const path = url.pathname
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown'
+  await rateLimit(env, `ip:${ip}`, 90, 60)
 
-    // 1) مصادقة الجلسة: العميل يرسل did + accessJwt، والخادم يتحقّق عبر PDS.
-    if (path === '/v1/xapp/session' && request.method === 'POST') {
-      if (!(await rateLimit(env, request, 'session', 30, 60)))
-        return err(429, 'طلبات كثيرة')
-      const body = (await request.json().catch(() => ({}))) as {
-        did?: string
-        accessJwt?: string
+  if (path === '/health') return json({ok: true, service: 'story-api'})
+
+  if (path === '/v1/install' && req.method === 'POST') {
+    await rateLimit(env, `install:${ip}`, 10, 60)
+    const body = (await req.json().catch(() => ({}))) as {
+      installId?: string
+      platform?: string
+      did?: string
+    }
+    const id = String(body.installId || '').trim()
+    if (id.length < 8 || id.length > 128) throw new HttpError(400, 'معرّف التثبيت مطلوب')
+    const now = Date.now()
+    await env.STORY_DB.prepare(
+      'INSERT INTO story_installs (install_id,did,platform,created_at,last_seen) VALUES (?,?,?,?,?) ON CONFLICT(install_id) DO UPDATE SET did=COALESCE(excluded.did, story_installs.did), platform=COALESCE(excluded.platform, story_installs.platform), last_seen=excluded.last_seen',
+    )
+      .bind(id, body.did || null, body.platform || '', now, now)
+      .run()
+    return json({ok: true})
+  }
+
+  if (path === '/v1/xapp/session' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as {did?: string; accessJwt?: string}
+    const v = await verifySession(String(body.did || ''), String(body.accessJwt || ''))
+    if (!v) throw new HttpError(401, 'جلسة غير صالحة')
+    const settings = await getSettings(env)
+    let user = await userRow(env, v.did)
+    if (!user) user = await ensureUser(env, v.did, v.handle, settings.trialDays)
+    else if (user.handle !== v.handle) {
+      await env.STORY_DB.prepare('UPDATE story_users SET handle=?, updated_at=? WHERE did=?')
+        .bind(v.handle, Date.now(), v.did)
+        .run()
+      user = {...user, handle: v.handle}
+    }
+    const keyOk =
+      !!env.STORY_OWNER_KEY &&
+      String(req.headers.get('x-owner-key') || '') === env.STORY_OWNER_KEY
+    return json({
+      ok: true,
+      did: v.did,
+      handle: v.handle,
+      is_owner: keyOk || settings.ownerDids.includes(v.did),
+      subscription: subInfo(user),
+    })
+  }
+
+  if (path === '/v1/xapp/subscription') {
+    const {did, jwt} = authHeaders(req)
+    const v = await cachedVerify(env, did, jwt)
+    if (!v) throw new HttpError(401, 'جلسة غير صالحة')
+    const settings = await getSettings(env)
+    let user = await userRow(env, did)
+    if (!user) user = await ensureUser(env, did, v.handle, settings.trialDays)
+    else if (user.handle !== v.handle) {
+      await env.STORY_DB.prepare('UPDATE story_users SET handle=?, updated_at=? WHERE did=?')
+        .bind(v.handle, Date.now(), did)
+        .run()
+      user = {...user, handle: v.handle}
+    }
+    const keyOk =
+      !!env.STORY_OWNER_KEY &&
+      String(req.headers.get('x-owner-key') || '') === env.STORY_OWNER_KEY
+    return json({
+      ok: true,
+      did,
+      is_owner: keyOk || settings.ownerDids.includes(did),
+      subscription: subInfo(user),
+    })
+  }
+
+  if (path.startsWith('/v1/owner/')) return handleOwner(req, env, path, url)
+
+  if (path === '/v1/file-token' && req.method === 'POST') {
+    const {did, settings} = await requireActive(req, env)
+    if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
+    const body = (await req.json().catch(() => ({}))) as {key?: string}
+    const key = String(body.key || '')
+    if (!key || key.includes('..')) throw new HttpError(400, 'مسار غير صالح')
+    await rateLimit(env, `filetok:${did}`, 6, 60)
+    await consumeQuota(env, did, 'schem_opens', settings.schemPerDay)
+    const token = crypto.randomUUID().replace(/-/g, '')
+    const exp = Date.now() + 60_000
+    await env.STORY_QUOTA.put(`filetok:${token}`, JSON.stringify({did, key, exp}), {
+      expirationTtl: 120,
+    })
+    await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts) VALUES (?,?,?)')
+      .bind(did, key, Date.now())
+      .run()
+    return json({
+      ok: true,
+      url: `/v1/f/${token}`,
+      expires_in: 60,
+    })
+  }
+
+  if (path === '/v1/brands') {
+    const {settings} = await requireActive(req, env)
+    if (settings.compatLocked) throw new HttpError(403, 'التوافقات مقفلة من المالك')
+    const {results} = await env.STORY_DB.prepare(
+      'SELECT id,label,file,records FROM story_brands ORDER BY records DESC',
+    ).all()
+    return json({ok: true, brands: results || []})
+  }
+
+  if (path === '/v1/compat') {
+    const {did, settings} = await requireActive(req, env)
+    if (settings.compatLocked) throw new HttpError(403, 'التوافقات مقفلة من المالك')
+    await rateLimit(env, `compat:${did}`, 20, 60)
+    await consumeQuota(env, did, 'compat_searches', settings.compatPerDay)
+
+    const q = (url.searchParams.get('q') || '').trim()
+    const brand = (url.searchParams.get('brand') || '').trim()
+    const type = (url.searchParams.get('type') || '').trim().toUpperCase()
+
+    let sql = 'SELECT id,brand,brand_file,component_type,models,sub FROM story_compat WHERE 1=1'
+    const binds: string[] = []
+    if (brand) {
+      sql += ' AND (brand_file=? OR brand=?)'
+      binds.push(brand, brand)
+    }
+    if (type) {
+      sql += ' AND upper(component_type)=?'
+      binds.push(type)
+    }
+    const {results} = await env.STORY_DB.prepare(sql).bind(...binds).all<{
+      id: string
+      brand: string
+      brand_file: string
+      component_type: string
+      models: string
+      sub: string
+    }>()
+
+    let rows = results || []
+    if (q) {
+      const nq = normalize(q)
+      const sq = squash(q)
+      const scored: Array<[number, (typeof rows)[number]]> = []
+      for (const r of rows) {
+        let best = 99
+        let models: string[] = []
+        try {
+          models = JSON.parse(r.models || '[]') as string[]
+        } catch {
+          models = []
+        }
+        for (const m of models) {
+          const s1 = scoreKey(normalize(m), nq)
+          if (s1 < best) best = s1
+          if (sq) {
+            const s2 = scoreKey(squash(m), sq)
+            if (s2 < best) best = s2
+          }
+          if (best === 0) break
+        }
+        if (best < 99) scored.push([best, r])
       }
-      const did = String(body.did || '').trim()
-      const accessJwt = String(body.accessJwt || '').trim()
-      const v = await verifySession(env, did, accessJwt)
-      if (!v) return err(401, 'تعذّر التحقق من جلسة AT Protocol')
-      await touchUser(env, v)
-      const sub = await subscriptionOf(env, v.did)
-      return json({ok: true, did: v.did, handle: v.handle, subscription: sub})
+      scored.sort((a, b) => a[0] - b[0])
+      rows = scored.map(x => x[1])
     }
 
-    // 2) حالة الاشتراك للحساب الحالي
-    if (path === '/v1/xapp/subscription' && request.method === 'GET') {
-      const v = await authFromHeaders(env, request)
-      if (!v) return err(401, 'جلسة غير صالحة')
-      return json({
-        ok: true,
-        did: v.did,
-        subscription: await subscriptionOf(env, v.did),
-      })
-    }
-
-    // 3) قائمة المخططات (محمية بالاشتراك فقط، لا بتسجيل الدخول كله)
-    if (path === '/v1/schematics' && request.method === 'GET') {
-      const gate = await requireActive(env, request)
-      if (gate instanceof Response) return gate
-      if (!env.STORY_SCHEMATICS) {
-        return json({
-          ok: true,
-          files: [{id: SAMPLE_KEY, size: SAMPLE_PDF_BYTES.length}],
-        })
+    const out = rows.slice(0, 100).map(r => {
+      let models: string[] = []
+      try {
+        models = JSON.parse(r.models || '[]') as string[]
+      } catch {
+        models = []
       }
-      const prefix = url.searchParams.get('prefix') || 'clean/'
-      const listed = await env.STORY_SCHEMATICS.list({prefix, limit: 200})
-      const files = listed.objects.map(o => ({
-        id: o.key,
-        size: o.size,
-        uploaded: o.uploaded?.toISOString?.(),
-      }))
-      return json({ok: true, files})
-    }
-
-    // 4) تنزيل ملف مخطط (محمي بالاشتراك)
-    const fileMatch = path.match(/^\/v1\/file\/(.+)$/)
-    if (fileMatch && request.method === 'GET') {
-      const gate = await requireActive(env, request)
-      if (gate instanceof Response) return gate
-      const key = decodeURIComponent(fileMatch[1])
-      if (key.includes('..')) return err(400, 'مسار غير صالح')
-      if (!env.STORY_SCHEMATICS) {
-        if (key !== SAMPLE_KEY) return err(404, 'الملف غير موجود')
-        return new Response(SAMPLE_PDF_BYTES, {
-          headers: {
-            ...CORS,
-            'content-type': 'application/pdf',
-            'cache-control': 'no-store',
-          },
-        })
+      return {
+        id: r.id,
+        brand: r.brand,
+        type: r.component_type,
+        sub: r.sub || '',
+        models: models.filter(m => m.length > 1 && !m.startsWith('model:')).slice(0, 12),
       }
+    })
+    return json({ok: true, total: rows.length, query: q, results: out})
+  }
+
+  if (path === '/v1/schematics') {
+    const {did, settings} = await requireActive(req, env)
+    if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
+    const q = (url.searchParams.get('q') || '').trim()
+    if (q.length < 2) throw new HttpError(400, 'اكتب حرفين على الأقل للبحث')
+    await rateLimit(env, `schem:${did}`, 20, 60)
+    const like = `%${q.replace(/[%_]/g, '')}%`
+    const {results} = await env.STORY_DB.prepare(
+      'SELECT key, size FROM story_schem_index WHERE lower(key) LIKE lower(?) LIMIT 60',
+    )
+      .bind(like)
+      .all<{key: string; size: number}>()
+    const totalRow = await env.STORY_DB.prepare(
+      'SELECT COUNT(*) n FROM story_schem_index WHERE lower(key) LIKE lower(?)',
+    )
+      .bind(like)
+      .first<{n: number}>()
+    return json({ok: true, total: Number(totalRow?.n || 0), files: results || []})
+  }
+
+  if (path.startsWith('/v1/f/')) {
+    const token = path.slice('/v1/f/'.length)
+    if (!token || !/^[a-f0-9]{32}$/.test(token)) throw new HttpError(400, 'رمز غير صالح')
+    const raw = await env.STORY_QUOTA.get(`filetok:${token}`)
+    if (!raw) throw new HttpError(401, 'الرابط منتهٍ أو مستخدم')
+    let info: {did: string; key: string; exp: number} | null = null
+    try {
+      info = JSON.parse(raw) as {did: string; key: string; exp: number}
+    } catch {
+      info = null
+    }
+    if (!info || info.exp < Date.now()) throw new HttpError(401, 'الرابط منتهٍ أو مستخدم')
+    await env.STORY_QUOTA.delete(`filetok:${token}`)
+    const obj = await env.STORY_SCHEMATICS.get(info.key)
+    if (!obj) throw new HttpError(404, 'الملف غير موجود')
+    return new Response(obj.body, {
+      headers: {
+        ...CORS,
+        'content-type': 'application/pdf',
+        'content-disposition': 'inline; filename="schematic.pdf"',
+        'cache-control': 'no-store',
+      },
+    })
+  }
+
+  if (path.startsWith('/v1/file/')) {
+    const key = decodeURIComponent(path.slice('/v1/file/'.length))
+    if (!key || key.includes('..')) throw new HttpError(400, 'مسار غير صالح')
+    const tok = url.searchParams.get('tok') || ''
+    if (tok) {
+      const raw = await env.STORY_QUOTA.get(`filetok:${tok}`)
+      if (!raw) throw new HttpError(401, 'الرابط منتهٍ أو مستخدم')
+      let info: {did: string; key: string; exp: number} | null = null
+      try {
+        info = JSON.parse(raw) as {did: string; key: string; exp: number}
+      } catch {
+        info = null
+      }
+      if (!info || info.key !== key || info.exp < Date.now())
+        throw new HttpError(401, 'الرابط منتهٍ أو مستخدم')
+      await env.STORY_QUOTA.delete(`filetok:${tok}`)
       const obj = await env.STORY_SCHEMATICS.get(key)
-      if (!obj) return err(404, 'الملف غير موجود')
+      if (!obj) throw new HttpError(404, 'الملف غير موجود')
       return new Response(obj.body, {
         headers: {
           ...CORS,
-          'content-type':
-            obj.httpMetadata?.contentType || 'application/octet-stream',
+          'content-type': 'application/pdf',
+          'content-disposition': 'inline; filename="schematic.pdf"',
           'cache-control': 'no-store',
         },
       })
     }
+    const {did, settings} = await requireActive(req, env)
+    if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
+    await rateLimit(env, `file:${did}`, 6, 60)
+    await consumeQuota(env, did, 'schem_opens', settings.schemPerDay)
+    const obj = await env.STORY_SCHEMATICS.get(key)
+    if (!obj) throw new HttpError(404, 'الملف غير موجود')
+    await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts) VALUES (?,?,?)')
+      .bind(did, key, Date.now())
+      .run()
+    return new Response(obj.body, {
+      headers: {
+        ...CORS,
+        'content-type': 'application/pdf',
+        'content-disposition': 'inline; filename="schematic.pdf"',
+        'cache-control': 'no-store',
+      },
+    })
+  }
 
-    // 5) منح/تمديد اشتراك (المالك فقط، بمفتاح مستقل)
-    if (path === '/v1/owner/grant' && request.method === 'POST') {
-      const key = request.headers.get('x-owner-key') || ''
-      if (!env.STORY_OWNER_KEY || key !== env.STORY_OWNER_KEY)
-        return err(403, 'غير مصرّح')
-      if (!env.STORY_DB) return err(501, 'غير متاح في وضع المعاينة')
-      const body = (await request.json().catch(() => ({}))) as {
-        did?: string
-        plan?: string
-        days?: number
-      }
-      const did = String(body.did || '').trim()
-      if (!did) return err(400, 'did مطلوب')
-      const plan = String(body.plan || 'monthly')
-      const days = Math.max(0, Math.floor(Number(body.days) || 0))
-      const exp = days > 0 ? Date.now() + days * DAY : 0
-      const iso = new Date().toISOString()
-      await env.STORY_DB.prepare(
-        `INSERT INTO story_users (did, handle, plan, expires_at, created_at, last_seen)
-         VALUES (?1, '', ?2, ?3, ?4, ?4)
-         ON CONFLICT(did) DO UPDATE SET plan = ?2, expires_at = ?3`,
-      )
-        .bind(did, plan, exp, iso)
+  throw new HttpError(404, 'غير موجود')
+}
+
+async function resolveHandle(handle: string): Promise<{did: string; handle: string} | null> {
+  const h = String(handle || '')
+    .trim()
+    .replace(/^@/, '')
+    .toLowerCase()
+  if (!h) return null
+  try {
+    const r = await fetch(
+      `https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(h)}`,
+      {headers: {accept: 'application/json'}},
+    )
+    if (!r.ok) return null
+    const d = (await r.json()) as {did?: string}
+    if (!d?.did) return null
+    return {did: d.did, handle: h}
+  } catch {
+    return null
+  }
+}
+
+async function findUserByHandle(env: Env, handle: string) {
+  const h = String(handle || '')
+    .trim()
+    .replace(/^@/, '')
+    .toLowerCase()
+  if (!h) return null
+  const row = await env.STORY_DB.prepare(
+    'SELECT * FROM story_users WHERE lower(handle)=? LIMIT 1',
+  )
+    .bind(h)
+    .first<UserRow>()
+  if (row) return row
+  const resolved = await resolveHandle(h)
+  if (!resolved) return null
+  return (await userRow(env, resolved.did)) || null
+}
+
+async function upsertGrant(env: Env, did: string, handle: string, days: number, plan?: string) {
+  const now = Date.now()
+  const cur = await userRow(env, did)
+  const base = Math.max(now, Number(cur?.expires_at || 0))
+  const exp = days > 0 ? base + days * DAY : now
+  const h = handle || cur?.handle || ''
+  await env.STORY_DB.prepare(
+    "INSERT INTO story_users (did,handle,plan,expires_at,created_at,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(did) DO UPDATE SET handle=CASE WHEN excluded.handle <> '' THEN excluded.handle ELSE story_users.handle END, plan=excluded.plan, expires_at=excluded.expires_at, updated_at=excluded.updated_at",
+  )
+    .bind(did, h, plan || (days > 0 ? 'manual' : null), exp, cur?.created_at || now, now)
+    .run()
+  return {did, handle: h, expires_at: exp, days_left: daysLeft(exp)}
+}
+
+async function handleOwner(req: Request, env: Env, path: string, url: URL): Promise<Response> {
+  const key = req.headers.get('x-owner-key') || ''
+  const keyOk = !!env.STORY_OWNER_KEY && key === env.STORY_OWNER_KEY
+
+  if (path === '/v1/owner/claim' && req.method === 'POST') {
+    if (!keyOk) throw new HttpError(403, 'مفتاح المالك غير صحيح')
+    const {did, jwt} = authHeaders(req)
+    const v = await cachedVerify(env, did, jwt)
+    if (!v) throw new HttpError(401, 'جلسة غير صالحة')
+    const settings = await getSettings(env)
+    if (!settings.ownerDids.includes(did)) {
+      settings.ownerDids.push(did)
+      await env.STORY_DB.prepare("INSERT OR REPLACE INTO story_settings (id,json) VALUES ('main',?)")
+        .bind(JSON.stringify(settings))
         .run()
-      return json({ok: true, did, plan, expires_at: exp})
     }
+    return json({ok: true, owner: true, did})
+  }
 
-    // 6) بحث التوافقات (محمي بالاشتراك) — من جدول D1 المستقل.
-    if (path === '/v1/compat' && request.method === 'GET') {
-      const gate = await requireActive(env, request)
-      if (gate instanceof Response) return gate
-      const q = (url.searchParams.get('q') || '').trim()
-      if (!q) return json({ok: true, query: q, results: []})
-      if (!env.STORY_DB) {
-        const needle = q.toLowerCase()
-        const results = SEED_COMPAT.filter(r =>
-          `${r.title} ${r.subtitle} ${r.keywords}`
-            .toLowerCase()
-            .includes(needle),
-        )
-          .slice(0, 50)
-          .map((r, i) => ({
-            id: String(i + 1),
-            title: r.title,
-            subtitle: r.subtitle,
-          }))
-        return json({ok: true, query: q, results})
+  let owner = keyOk
+  if (!owner) {
+    const {did, jwt} = authHeaders(req)
+    if (did && jwt) {
+      const v = await cachedVerify(env, did, jwt)
+      if (v) {
+        const s = await getSettings(env)
+        owner = s.ownerDids.includes(did)
       }
-      const like = `%${q}%`
-      const {results} = await env.STORY_DB.prepare(
-        `SELECT id, title, subtitle FROM story_compat
-         WHERE title LIKE ?1 OR subtitle LIKE ?1 OR keywords LIKE ?1
-         ORDER BY title LIMIT 50`,
-      )
-        .bind(like)
-        .all<{id: number; title: string; subtitle: string}>()
+    }
+  }
+  if (!owner) throw new HttpError(403, 'مفتاح المالك غير صحيح')
+
+  if (path === '/v1/owner/stats') {
+    const now = Date.now()
+    const today = new Date().toISOString().slice(0, 10)
+    const todayStart = Date.parse(today + 'T00:00:00.000Z')
+    const one = async (sql: string, ...binds: Array<string | number>) =>
+      Number((await env.STORY_DB.prepare(sql).bind(...binds).first<{n: number}>())?.n || 0)
+    const stats = {
+      installs: await one('SELECT COUNT(*) n FROM story_installs'),
+      users: await one('SELECT COUNT(*) n FROM story_users'),
+      subscribers: await one('SELECT COUNT(*) n FROM story_users WHERE expires_at > ?', now),
+      expired: await one(
+        'SELECT COUNT(*) n FROM story_users WHERE expires_at > 0 AND expires_at <= ?',
+        now,
+      ),
+      trial: await one(
+        "SELECT COUNT(*) n FROM story_users WHERE plan='trial' AND expires_at > ?",
+        now,
+      ),
+      today_installs: await one(
+        'SELECT COUNT(*) n FROM story_installs WHERE created_at >= ?',
+        todayStart,
+      ),
+      today_users: await one(
+        'SELECT COUNT(*) n FROM story_users WHERE created_at >= ?',
+        todayStart,
+      ),
+      compat_today: await one(
+        'SELECT COALESCE(SUM(compat_searches),0) n FROM story_quota WHERE day=?',
+        today,
+      ),
+      schem_today: await one(
+        'SELECT COALESCE(SUM(schem_opens),0) n FROM story_quota WHERE day=?',
+        today,
+      ),
+    }
+    return json({ok: true, stats})
+  }
+
+  if (path === '/v1/owner/lookup') {
+    const q = (url.searchParams.get('handle') || '').trim()
+    if (!q) throw new HttpError(400, 'اكتب اسم المستخدم')
+    const row = await findUserByHandle(env, q)
+    if (row) {
       return json({
         ok: true,
-        query: q,
-        results: (results || []).map(r => ({
-          id: String(r.id),
-          title: r.title,
-          subtitle: r.subtitle,
-        })),
+        exists: true,
+        did: row.did,
+        handle: row.handle,
+        plan: row.plan,
+        expires_at: row.expires_at,
+        days_left: daysLeft(Number(row.expires_at)),
       })
     }
+    const resolved = await resolveHandle(q)
+    if (!resolved) throw new HttpError(404, 'لا يوجد حساب بهذا الاسم')
+    return json({
+      ok: true,
+      exists: false,
+      did: resolved.did,
+      handle: resolved.handle,
+      plan: null,
+      expires_at: 0,
+      days_left: 0,
+    })
+  }
 
-    return err(404, 'not found')
-  },
+  if (path === '/v1/owner/grant-handle' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as {
+      handle?: string
+      days?: number
+      plan?: string
+    }
+    const q = String(body.handle || '').trim()
+    if (!q) throw new HttpError(400, 'اسم المستخدم مطلوب')
+    const days = Math.max(0, Math.floor(Number(body.days || 0)))
+    const row = await findUserByHandle(env, q)
+    let did = row?.did || ''
+    let handle = row?.handle || q.replace(/^@/, '').toLowerCase()
+    if (!did) {
+      const resolved = await resolveHandle(handle)
+      if (!resolved) throw new HttpError(404, 'لا يوجد حساب بهذا الاسم')
+      did = resolved.did
+      handle = resolved.handle
+    }
+    const out = await upsertGrant(env, did, handle, days, body.plan)
+    return json({ok: true, ...out})
+  }
+
+  if (path === '/v1/owner/revoke-handle' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as {handle?: string}
+    const q = String(body.handle || '').trim()
+    if (!q) throw new HttpError(400, 'اسم المستخدم مطلوب')
+    const row = await findUserByHandle(env, q)
+    if (!row) throw new HttpError(404, 'لا يوجد حساب بهذا الاسم')
+    const now = Date.now()
+    await env.STORY_DB.prepare('UPDATE story_users SET expires_at=?, updated_at=? WHERE did=?')
+      .bind(now, now, row.did)
+      .run()
+    return json({ok: true, did: row.did, handle: row.handle, revoked: true, days_left: 0})
+  }
+
+  if (path === '/v1/owner/grant' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as {
+      did?: string
+      days?: number
+      plan?: string
+    }
+    const did = String(body.did || '')
+    if (!did.startsWith('did:')) throw new HttpError(400, 'did مطلوب')
+    const days = Math.max(0, Math.floor(Number(body.days || 0)))
+    const out = await upsertGrant(env, did, '', days, body.plan)
+    return json({ok: true, ...out})
+  }
+
+  if (path === '/v1/owner/revoke' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as {did?: string}
+    const did = String(body.did || '')
+    if (!did.startsWith('did:')) throw new HttpError(400, 'did مطلوب')
+    const now = Date.now()
+    await env.STORY_DB.prepare('UPDATE story_users SET expires_at=?, updated_at=? WHERE did=?')
+      .bind(now, now, did)
+      .run()
+    return json({ok: true, did, revoked: true, days_left: 0})
+  }
+
+  if (path === '/v1/owner/settings') {
+    if (req.method === 'GET') return json({ok: true, settings: await getSettings(env)})
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+    const next = {...(await getSettings(env)), ...body}
+    await env.STORY_DB.prepare("INSERT OR REPLACE INTO story_settings (id,json) VALUES ('main',?)")
+      .bind(JSON.stringify(next))
+      .run()
+    return json({ok: true, settings: next})
+  }
+
+  throw new HttpError(404, 'غير موجود')
 }

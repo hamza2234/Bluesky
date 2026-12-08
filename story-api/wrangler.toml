@@ -2,28 +2,19 @@ name = "story-api"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
-# ⚠️ عزل تام: أنشئ هذه الموارد في حساب Cloudflare مستقل لـ Story.
-# لا تستخدم أي مورد من تطبيق فون إكس (x-app-*). هذه أسماء جديدة تمامًا.
+# موارد story-* منفصلة تمامًا. R2 يقرأ من حاوية المخططات الأصلية قراءةً فقط.
 [[d1_databases]]
 binding = "STORY_DB"
 database_name = "story-db"
-database_id = "REPLACE_WITH_STORY_DB_ID"
+database_id = "9f81ba35-62a3-44e6-a0b7-cd5e1aaaef31"
 
 [[r2_buckets]]
 binding = "STORY_SCHEMATICS"
-bucket_name = "story-schematics"
-
-[[r2_buckets]]
-binding = "STORY_MEDIA"
-bucket_name = "story-media"
+bucket_name = "s-finder"
 
 [[kv_namespaces]]
 binding = "STORY_QUOTA"
-id = "REPLACE_WITH_STORY_KV_ID"
+id = "7489083b3f3248e095db49474b394a13"
 
 [vars]
-# أيام التجربة التلقائية لكل حساب جديد (0 = بلا تجربة)
 AUTO_TRIAL_DAYS = "7"
-
-# الأسرار (تُضبط مرة واحدة، ولا تُوضع هنا):
-#   npx wrangler secret put STORY_OWNER_KEY
