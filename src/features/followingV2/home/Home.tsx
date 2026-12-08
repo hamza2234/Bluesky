@@ -44,13 +44,16 @@ import {
   HomeHeaderModeProvider,
   useHomeHeaderMode,
 } from '#/view/com/util/MainScrollProvider'
-import {NoFeedsPinned} from '#/screens/Home/NoFeedsPinned'
 import * as Layout from '#/components/Layout'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE, IS_WEB} from '#/env'
 import {useDemoMode} from '#/storage/hooks/demo-mode'
 import {FeedPage} from './FeedPage'
+import {PhoneFeedPage} from './PhoneFeedPage'
 import {type FeedDescriptor} from './queries/postFeed'
+
+const PHONE_FEED_DESCRIPTOR = 'phonex|phone' as unknown as FeedDescriptor
+const DISCOVER_FEED_DESCRIPTOR = `feedgen|${DISCOVER_FEED_URI}`
 
 type Props = NativeStackScreenProps<HomeTabNavigatorParams, 'Home' | 'Start'>
 export function HomeScreen(props: Props) {
@@ -123,19 +126,38 @@ function HomeScreenReady({
   const {i18n} = useLingui()
   const ax = useAnalytics()
   const allFeeds = useMemo(
-    () => pinnedFeedInfos.map(f => f.feedDescriptor),
+    () => [PHONE_FEED_DESCRIPTOR, ...pinnedFeedInfos.map(f => f.feedDescriptor)],
     [pinnedFeedInfos],
   )
-  const maybeRawSelectedFeed: FeedDescriptor | undefined =
-    useSelectedFeed() ?? allFeeds[0]
+  const storedFeed = useSelectedFeed()
+  const maybeRawSelectedFeed: FeedDescriptor = storedFeed ?? allFeeds[0]
   const setSelectedFeed = useSetSelectedFeed()
   const maybeFoundIndex = allFeeds.indexOf(maybeRawSelectedFeed)
   const selectedIndex = Math.max(0, maybeFoundIndex)
   const maybeSelectedFeed: FeedDescriptor | undefined = allFeeds[selectedIndex]
-  const selectedFeedInfo = pinnedFeedInfos[selectedIndex]
+  const selectedFeedInfo =
+    selectedIndex > 0 ? pinnedFeedInfos[selectedIndex - 1] : undefined
   const requestNotificationsPermission = useRequestNotificationsPermission()
 
-  useSetTitle(selectedFeedInfo && getLocalizedFeedName(selectedFeedInfo, i18n))
+  // اجعل «هواتف» التبويب الافتراضي عند أول تشغيل بعد التحديث، مع احترام
+  // اختيار المستخدم اللاحق لأي تبويب آخر.
+  const didDefaultToPhone = useRef(false)
+  useEffect(() => {
+    if (didDefaultToPhone.current) return
+    if (storedFeed === undefined) return
+    didDefaultToPhone.current = true
+    if (storedFeed === DISCOVER_FEED_DESCRIPTOR) {
+      setSelectedFeed(PHONE_FEED_DESCRIPTOR)
+    }
+  }, [storedFeed, setSelectedFeed])
+
+  useSetTitle(
+    selectedIndex === 0
+      ? 'هواتف'
+      : selectedFeedInfo
+        ? getLocalizedFeedName(selectedFeedInfo, i18n)
+        : undefined,
+  )
   useOTAUpdates()
 
   useEffect(() => {
@@ -247,7 +269,10 @@ function HomeScreenReady({
           {...props}
           testID="homeScreenFeedTabs"
           onPressSelected={onPressSelected}
-          feeds={pinnedFeedInfos}
+          feeds={[
+            {displayName: 'هواتف', uri: PHONE_FEED_DESCRIPTOR},
+            ...pinnedFeedInfos,
+          ]}
         />
       )
     },
@@ -299,40 +324,41 @@ function HomeScreenReady({
       onPageSelected={onPageSelected}
       onPageScrollStateChanged={onPageScrollStateChanged}
       renderTabBar={renderTabBar}>
-      {pinnedFeedInfos.length ? (
-        pinnedFeedInfos.map((feedInfo, index) => {
-          const feed = feedInfo.feedDescriptor
-          if (feed === 'following') {
-            return (
-              <FeedPage
-                key={feed}
-                testID="followingFeedPage"
-                isPageFocused={maybeSelectedFeed === feed}
-                isPageAdjacent={Math.abs(selectedIndex - index) === 1}
-                feed={feed}
-                renderEmptyState={renderFollowingEmptyState}
-                renderEndOfFeed={FollowingEndOfFeed}
-                feedInfo={feedInfo}
-              />
-            )
-          }
-          const savedFeedConfig = feedInfo.savedFeed
+      <PhoneFeedPage
+        key="phoneFeedPage"
+        isPageFocused={maybeSelectedFeed === PHONE_FEED_DESCRIPTOR}
+      />
+      {pinnedFeedInfos.map((feedInfo, index) => {
+        const feed = feedInfo.feedDescriptor
+        const pageIndex = index + 1
+        if (feed === 'following') {
           return (
             <FeedPage
               key={feed}
-              testID="customFeedPage"
+              testID="followingFeedPage"
               isPageFocused={maybeSelectedFeed === feed}
-              isPageAdjacent={Math.abs(selectedIndex - index) === 1}
+              isPageAdjacent={Math.abs(selectedIndex - pageIndex) === 1}
               feed={feed}
-              renderEmptyState={renderCustomFeedEmptyState}
-              savedFeedConfig={savedFeedConfig}
+              renderEmptyState={renderFollowingEmptyState}
+              renderEndOfFeed={FollowingEndOfFeed}
               feedInfo={feedInfo}
             />
           )
-        })
-      ) : (
-        <NoFeedsPinned preferences={preferences} />
-      )}
+        }
+        const savedFeedConfig = feedInfo.savedFeed
+        return (
+          <FeedPage
+            key={feed}
+            testID="customFeedPage"
+            isPageFocused={maybeSelectedFeed === feed}
+            isPageAdjacent={Math.abs(selectedIndex - pageIndex) === 1}
+            feed={feed}
+            renderEmptyState={renderCustomFeedEmptyState}
+            savedFeedConfig={savedFeedConfig}
+            feedInfo={feedInfo}
+          />
+        )
+      })}
     </Pager>
   ) : (
     <Pager
