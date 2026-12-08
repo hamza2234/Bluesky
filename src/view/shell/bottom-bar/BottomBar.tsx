@@ -1,5 +1,5 @@
 import {type JSX, useCallback} from 'react'
-import {type GestureResponderEvent, StyleSheet, View} from 'react-native'
+import {type GestureResponderEvent, StyleSheet, Text, View} from 'react-native'
 import Animated from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -56,7 +56,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const ax = useAnalytics()
   const safeAreaInsets = useSafeAreaInsets()
   const {footerHeight} = useShellLayout()
-  const {isAtHome, isAtSearch, isAtReels, isAtMyProfile} =
+  const {isAtHome, isAtSearch, isAtReels, isAtPhoneX, isAtMyProfile} =
     useNavigationTabState()
   const hasHomeBadge = useHomeBadge()
   const footerMinimalShellTransform = useMinimalShellFooterTransform()
@@ -139,6 +139,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const onPressHome = useCallback(() => onPressTab('Home'), [onPressTab])
   const onPressSearch = useCallback(() => onPressTab('Search'), [onPressTab])
   const onPressReels = useCallback(() => onPressTab('Reels'), [onPressTab])
+  const onPressPhoneX = useCallback(() => onPressTab('PhoneX'), [onPressTab])
   const onPressProfile = useCallback(() => {
     onPressTab('MyProfile')
   }, [onPressTab])
@@ -234,6 +235,25 @@ export function BottomBar({navigation}: BottomTabBarProps) {
               onPress={onPressReels}
               accessibilityRole="tab"
               accessibilityLabel={l`Reels`}
+              accessibilityHint=""
+            />
+            <Btn
+              testID="bottomBarPhoneXBtn"
+              icon={
+                <Text
+                  style={{
+                    fontSize: 20,
+                    fontWeight: '900',
+                    color: isAtPhoneX
+                      ? t.palette.primary_500
+                      : t.atoms.text.color,
+                  }}>
+                  X
+                </Text>
+              }
+              onPress={onPressPhoneX}
+              accessibilityRole="tab"
+              accessibilityLabel="فون إكس"
               accessibilityHint=""
             />
             <Btn

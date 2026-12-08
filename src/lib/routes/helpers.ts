@@ -44,6 +44,7 @@ export function isStateAtTabRoot(state: State | undefined) {
   const isSecondaryTabRoot =
     (activeTab === 'AtmosphereTab' && currentRoute.name === 'Atmosphere') ||
     (activeTab === 'ReelsTab' && currentRoute.name === 'Reels') ||
+    (activeTab === 'PhoneXTab' && currentRoute.name === 'PhoneX') ||
     (activeTab === 'FeedsTab' && currentRoute.name === 'Feeds') ||
     (activeTab === 'ListsTab' && currentRoute.name === 'Lists') ||
     (activeTab === 'BookmarksTab' && currentRoute.name === 'Bookmarks') ||
@@ -98,6 +99,7 @@ export enum TabState {
 const SECONDARY_TAB_ROUTES: Record<string, string> = {
   Atmosphere: 'AtmosphereTab',
   Reels: 'ReelsTab',
+  PhoneX: 'PhoneXTab',
   Feeds: 'FeedsTab',
   Lists: 'ListsTab',
   Bookmarks: 'BookmarksTab',

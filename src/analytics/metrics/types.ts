@@ -203,6 +203,7 @@ export type Events = {
       | 'home'
       | 'search'
       | 'reels'
+      | 'phonex'
       | 'atmosphere'
       | 'chat'
       | 'notifications'

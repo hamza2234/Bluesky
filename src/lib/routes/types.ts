@@ -152,6 +152,7 @@ export type BottomTabNavigatorParams = {
   HomeTab: NavigatorScreenParams<HomeTabNavigatorParams> | undefined
   SearchTab: NavigatorScreenParams<SearchTabNavigatorParams> | undefined
   ReelsTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
+  PhoneXTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
   NotificationsTab:
     NavigatorScreenParams<NotificationsTabNavigatorParams> | undefined
   MyProfileTab: NavigatorScreenParams<MyProfileTabNavigatorParams> | undefined

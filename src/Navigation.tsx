@@ -725,6 +725,7 @@ function TabsNavigator({
       <Tab.Screen name="HomeTab" getComponent={() => HomeTabNavigator} />
       <Tab.Screen name="SearchTab" getComponent={() => SearchTabNavigator} />
       <Tab.Screen name="ReelsTab" getComponent={() => ReelsTabNavigator} />
+      <Tab.Screen name="PhoneXTab" getComponent={() => PhoneXTabNavigator} />
       <Tab.Screen
         name="MessagesTab"
         getComponent={() => MessagesTabNavigator}
@@ -776,6 +777,10 @@ function AtmosphereTabNavigator() {
 
 function ReelsTabNavigator() {
   return <SecondaryTabNavigator initialRouteName="Reels" />
+}
+
+function PhoneXTabNavigator() {
+  return <SecondaryTabNavigator initialRouteName="PhoneX" />
 }
 
 function FeedsTabNavigator() {
