@@ -180,7 +180,7 @@ export function HomeHeaderLayoutMobile({
 
   const subscriptionSlot = (
     <Layout.Header.Slot>
-      <SubscriptionIcon size={18} />
+      <SubscriptionIcon size={24} />
     </Layout.Header.Slot>
   )
 

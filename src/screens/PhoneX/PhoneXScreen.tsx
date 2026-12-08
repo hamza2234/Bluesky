@@ -49,7 +49,7 @@ export function PhoneXScreen() {
           <Text style={[styles.brand, {color: c.text}]}>فون إكس</Text>
           <Text style={[styles.brandSub, {color: c.dim}]}>توافقات ومخططات</Text>
         </View>
-        <SubscriptionIcon size={22} />
+        <SubscriptionIcon size={24} />
       </View>
 
       <View style={[styles.segment, {backgroundColor: c.surface2}]}>

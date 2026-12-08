@@ -9,6 +9,10 @@ import {
   View,
 } from 'react-native'
 
+import {atoms as a} from '#/alf'
+import {Button} from '#/components/Button'
+import {Clock_Stroke2_Corner0_Rounded as Clock} from '#/components/icons/Clock'
+
 import {PX, palette} from './theme'
 import {usePhoneXSession} from './usePhoneX'
 
@@ -28,26 +32,31 @@ function planLabel(plan?: string | null): string {
  * أيقونة اشتراك صغيرة (ساعة) في الشريط الأعلى.
  * لونها أخضر عند النشاط وأحمر عند الانتهاء، والضغط عليها يفتح التفاصيل.
  */
-export function SubscriptionIcon({size = 18}: {size?: number}) {
+export function SubscriptionIcon({size = 24}: {size?: number}) {
   const {subscription, hasSession} = usePhoneXSession()
   const [open, setOpen] = useState(false)
   if (!hasSession) return null
 
   const active = !!subscription?.active
   const color = !subscription ? '#8A8A8A' : active ? PX.ok : PX.danger
-  const icon = subscription && !active ? '⛔' : '⏰'
 
   return (
     <>
-      <Pressable
+      <Button
+        label="تفاصيل الاشتراك"
+        size="small"
+        variant="ghost"
+        color="secondary"
+        shape="round"
         onPress={() => setOpen(true)}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel="تفاصيل الاشتراك"
-        style={styles.iconBtn}>
-        <Text style={{fontSize: size}}>{icon}</Text>
-        <View style={[styles.dot, {backgroundColor: color}]} />
-      </Pressable>
+        style={[a.justify_center, a.bg_transparent]}>
+        <View>
+          <Clock width={size} height={size} fill={color} />
+          {subscription ? (
+            <View style={[styles.dot, {backgroundColor: color}]} />
+          ) : null}
+        </View>
+      </Button>
       <SubscriptionDetailsModal
         visible={open}
         onClose={() => setOpen(false)}
@@ -151,11 +160,10 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  iconBtn: {padding: 2},
   dot: {
     position: 'absolute',
+    top: 0,
     right: 0,
-    bottom: 1,
     width: 7,
     height: 7,
     borderRadius: 4,
