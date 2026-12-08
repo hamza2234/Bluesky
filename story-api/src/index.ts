@@ -15,6 +15,7 @@ interface Env {
   STORY_QUOTA: KVNamespace
   STORY_OWNER_KEY: string
   AUTO_TRIAL_DAYS: string
+  STORY_SIGN_KEY?: string
 }
 
 const DAY = 86_400_000
@@ -183,6 +184,111 @@ async function rateLimit(env: Env, key: string, limit: number, windowSec: number
   if (n > limit) throw new HttpError(429, 'طلبات كثيرة — حاول بعد قليل', {retry_after: windowSec})
 }
 
+const TE = new TextEncoder()
+
+async function hmacHex(env: Env, msg: string): Promise<string> {
+  const secret = env.STORY_SIGN_KEY || env.STORY_OWNER_KEY || 'story-dev'
+  const key = await crypto.subtle.importKey(
+    'raw',
+    TE.encode(secret),
+    {name: 'HMAC', hash: 'SHA-256'},
+    false,
+    ['sign'],
+  )
+  const sig = await crypto.subtle.sign('HMAC', key, TE.encode(msg))
+  return Array.from(new Uint8Array(sig), b => b.toString(16).padStart(2, '0')).join('')
+}
+
+const sigPayload = (u: {did: string; plan: string | null; expires_at: number; revoked?: number}) =>
+  `${u.did}|${u.plan || ''}|${Number(u.expires_at) || 0}|${Number(u.revoked || 0)}`
+const signUser = (env: Env, u: {did: string; plan: string | null; expires_at: number; revoked?: number}) =>
+  hmacHex(env, 'u:' + sigPayload(u))
+
+async function saveUserSig(env: Env, did: string) {
+  const u = await userRow(env, did)
+  if (!u) return
+  await env.STORY_DB.prepare('UPDATE story_users SET sig=? WHERE did=?')
+    .bind(await signUser(env, u), did)
+    .run()
+}
+
+async function logEvent(env: Env, did: string, kind: string, payload: string) {
+  const last = await env.STORY_DB.prepare(
+    'SELECT hash FROM story_sub_events ORDER BY id DESC LIMIT 1',
+  ).first<{hash: string}>()
+  const prev = last?.hash || ''
+  const ts = Date.now()
+  const hash = await hmacHex(env, `e:${prev}|${did}|${kind}|${payload}|${ts}`)
+  await env.STORY_DB.prepare(
+    'INSERT INTO story_sub_events (did,kind,payload,prev_hash,hash,created_at) VALUES (?,?,?,?,?,?)',
+  )
+    .bind(did, kind, payload, prev, hash, ts)
+    .run()
+}
+
+async function banTarget(env: Env, kind: 'did' | 'ip', target: string, ms: number, reason: string) {
+  if (!target) return
+  const now = Date.now()
+  const until = ms > 0 ? now + ms : 0
+  await env.STORY_DB.prepare(
+    'INSERT INTO story_bans (kind,target,reason,until,created_at) VALUES (?,?,?,?,?) ON CONFLICT(kind,target) DO UPDATE SET reason=excluded.reason, until=MAX(story_bans.until, excluded.until), created_at=excluded.created_at',
+  )
+    .bind(kind, target, reason, until, now)
+    .run()
+  await logEvent(env, kind === 'did' ? target : '', 'ban', JSON.stringify({kind, target, reason, until}))
+}
+
+async function assertNotBanned(env: Env, kind: 'did' | 'ip', target: string) {
+  if (!target) return
+  const row = await env.STORY_DB.prepare(
+    'SELECT reason,until FROM story_bans WHERE kind=? AND target=?',
+  )
+    .bind(kind, target)
+    .first<{reason: string; until: number}>()
+  if (!row) return
+  if (row.until && row.until < Date.now()) {
+    await env.STORY_DB.prepare('DELETE FROM story_bans WHERE kind=? AND target=?')
+      .bind(kind, target)
+      .run()
+    return
+  }
+  throw new HttpError(403, 'تم إيقاف الوصول لهذا الحساب', {banned: true, until: row.until, reason: row.reason})
+}
+
+async function hourBump(env: Env, key: string): Promise<number> {
+  const bucket = Math.floor(Date.now() / 3_600_000)
+  const k = `hr:${key}:${bucket}`
+  const n = parseInt((await env.STORY_QUOTA.get(k)) || '0', 10) + 1
+  await env.STORY_QUOTA.put(k, String(n), {expirationTtl: 7200})
+  return n
+}
+
+async function guardHourly(env: Env, did: string, ip: string, kind: 'files' | 'compat' | 'list') {
+  const limit = kind === 'files' ? 250 : 300
+  if ((await hourBump(env, `${kind}:${did}`)) === limit + 1) {
+    await banTarget(env, 'did', did, DAY, `تجاوز الحد الساعي (${kind})`)
+  }
+  if (ip && (await hourBump(env, `${kind}ip:${ip}`)) === limit * 2 + 1) {
+    await banTarget(env, 'ip', ip, DAY, `تجاوز الحد الساعي (${kind})`)
+  }
+}
+
+async function loadUserChecked(env: Env, did: string, handle: string, trialDays: number): Promise<UserRow> {
+  await assertNotBanned(env, 'did', did)
+  let user = await userRow(env, did)
+  if (!user) user = await ensureUser(env, did, handle, trialDays)
+  const expected = await signUser(env, user)
+  if (user.sig && user.sig !== expected) {
+    await logEvent(env, did, 'tamper', JSON.stringify({plan: user.plan, expires_at: user.expires_at}))
+    await banTarget(env, 'did', did, 7 * DAY, 'تلاعب ببيانات الاشتراك')
+    throw new HttpError(403, 'تم رصد تلاعب بالاشتراك — أوقف الحساب')
+  }
+  if (!user.sig) {
+    await env.STORY_DB.prepare('UPDATE story_users SET sig=? WHERE did=?').bind(expected, did).run()
+  }
+  return user
+}
+
 interface Settings {
   compatPerDay: number
   schemPerDay: number
@@ -199,9 +305,9 @@ async function getSettings(env: Env): Promise<Settings> {
   }>()
   const s = row ? (JSON.parse(row.json) as Record<string, unknown>) : {}
   return {
-    compatPerDay: Number(s.compatPerDay ?? 0),
-    schemPerDay: Number(s.schemPerDay ?? 0),
-    trialDays: Number(s.trialDays ?? Number(env.AUTO_TRIAL_DAYS || 7)),
+    compatPerDay: Math.max(0, Math.floor(Number(s.compatPerDay ?? 0) || 0)),
+    schemPerDay: Math.max(0, Math.floor(Number(s.schemPerDay ?? 0) || 0)),
+    trialDays: Math.max(0, Math.floor(Number(s.trialDays ?? Number(env.AUTO_TRIAL_DAYS || 7)) || 0)),
     compatLocked: !!s.compatLocked,
     schematicsLocked: !!s.schematicsLocked,
     freeAccess: !!s.freeAccess,
@@ -216,6 +322,17 @@ interface UserRow {
   expires_at: number
   created_at: number
   updated_at: number
+  sig?: string | null
+  revoked?: number
+}
+
+interface FileTok {
+  did: string
+  key: string
+  exp: number
+  ip?: string
+  uah?: string
+  uses?: number
 }
 
 async function userRow(env: Env, did: string) {
@@ -230,7 +347,9 @@ async function ensureUser(env: Env, did: string, handle: string, trialDays: numb
   )
     .bind(did, handle, trialDays > 0 ? 'trial' : null, exp, now, now)
     .run()
-  return (await userRow(env, did)) as UserRow
+  const u = (await userRow(env, did)) as UserRow
+  if (u && !u.sig) await saveUserSig(env, did)
+  return u
 }
 
 function subInfo(user: UserRow | null) {
@@ -251,8 +370,8 @@ async function requireActive(req: Request, env: Env) {
   const v = await cachedVerify(env, did, jwt)
   if (!v) throw new HttpError(401, 'جلسة غير صالحة')
   const settings = await getSettings(env)
-  let user = await userRow(env, did)
-  if (!user) user = await ensureUser(env, did, v.handle, settings.trialDays)
+  const user = await loadUserChecked(env, did, v.handle, settings.trialDays)
+  if (Number(user.revoked || 0) === 1) throw new HttpError(403, 'تم إيقاف الاشتراك', {revoked: true})
   const info = subInfo(user)
   if (!info.active) throw new HttpError(402, info.reason, {days_left: 0, subscription: info})
   return {did, handle: v.handle, user, settings, info}
@@ -314,6 +433,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   const path = url.pathname
   const ip = req.headers.get('cf-connecting-ip') || 'unknown'
   await rateLimit(env, `ip:${ip}`, 90, 60)
+  await assertNotBanned(env, 'ip', ip)
 
   if (path === '/health') return json({ok: true, service: 'story-api'})
 
@@ -340,9 +460,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const v = await verifySession(String(body.did || ''), String(body.accessJwt || ''))
     if (!v) throw new HttpError(401, 'جلسة غير صالحة')
     const settings = await getSettings(env)
-    let user = await userRow(env, v.did)
-    if (!user) user = await ensureUser(env, v.did, v.handle, settings.trialDays)
-    else if (user.handle !== v.handle) {
+    let user = await loadUserChecked(env, v.did, v.handle, settings.trialDays)
+    if (Number(user.revoked || 0) === 1) throw new HttpError(403, 'تم إيقاف الاشتراك', {revoked: true})
+    if (user.handle !== v.handle) {
       await env.STORY_DB.prepare('UPDATE story_users SET handle=?, updated_at=? WHERE did=?')
         .bind(v.handle, Date.now(), v.did)
         .run()
@@ -365,9 +485,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const v = await cachedVerify(env, did, jwt)
     if (!v) throw new HttpError(401, 'جلسة غير صالحة')
     const settings = await getSettings(env)
-    let user = await userRow(env, did)
-    if (!user) user = await ensureUser(env, did, v.handle, settings.trialDays)
-    else if (user.handle !== v.handle) {
+    let user = await loadUserChecked(env, did, v.handle, settings.trialDays)
+    if (Number(user.revoked || 0) === 1) throw new HttpError(403, 'تم إيقاف الاشتراك', {revoked: true})
+    if (user.handle !== v.handle) {
       await env.STORY_DB.prepare('UPDATE story_users SET handle=?, updated_at=? WHERE did=?')
         .bind(v.handle, Date.now(), did)
         .run()
@@ -393,14 +513,17 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const key = String(body.key || '')
     if (!key || key.includes('..')) throw new HttpError(400, 'مسار غير صالح')
     await rateLimit(env, `filetok:${did}`, 30, 60)
+    await rateLimit(env, `iptok:${ip}`, 20, 60)
+    await guardHourly(env, did, ip, 'files')
     await consumeQuota(env, did, 'schem_opens', settings.schemPerDay)
     const token = crypto.randomUUID().replace(/-/g, '')
     const exp = Date.now() + 60_000
-    await env.STORY_QUOTA.put(`filetok:${token}`, JSON.stringify({did, key, exp}), {
+    const uah = await hmacHex(env, 'ua:' + (req.headers.get('user-agent') || '').slice(0, 160))
+    await env.STORY_QUOTA.put(`filetok:${token}`, JSON.stringify({did, key, exp, ip, uah, uses: 0}), {
       expirationTtl: 120,
     })
-    await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts) VALUES (?,?,?)')
-      .bind(did, key, Date.now())
+    await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts,ip) VALUES (?,?,?,?)')
+      .bind(did, key, Date.now(), ip)
       .run()
     return json({
       ok: true,
@@ -411,7 +534,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
   }
 
   if (path === '/v1/brands') {
-    const {settings} = await requireActive(req, env)
+    const {did, settings} = await requireActive(req, env)
+    await rateLimit(env, `ipb:${ip}`, 40, 60)
+    await guardHourly(env, did, ip, 'list')
     if (settings.compatLocked) throw new HttpError(403, 'التوافقات مقفلة من المالك')
     const {results} = await env.STORY_DB.prepare(
       'SELECT id,label,file,records FROM story_brands ORDER BY records DESC',
@@ -432,6 +557,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const {did, settings} = await requireActive(req, env)
     if (settings.compatLocked) throw new HttpError(403, 'التوافقات مقفلة من المالك')
     await rateLimit(env, `compat:${did}`, 20, 60)
+    await rateLimit(env, `ipc:${ip}`, 40, 60)
+    await guardHourly(env, did, ip, 'compat')
     await consumeQuota(env, did, 'compat_searches', settings.compatPerDay)
 
     const q = (url.searchParams.get('q') || '').trim()
@@ -504,7 +631,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
   }
 
   if (path === '/v1/schem-brands') {
-    const {settings} = await requireActive(req, env)
+    const {did, settings} = await requireActive(req, env)
+    await rateLimit(env, `ipb2:${ip}`, 40, 60)
+    await guardHourly(env, did, ip, 'list')
     if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
     const {results} = await env.STORY_DB.prepare(
       "SELECT substr(key,1,instr(key,'/')-1) AS key, COUNT(*) AS n FROM story_schem_index WHERE instr(key,'/')>0 GROUP BY 1 ORDER BY n DESC",
@@ -520,6 +649,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (!q && !brand) throw new HttpError(400, 'اكتب حرفين على الأقل للبحث')
     if (q && q.length < 2) throw new HttpError(400, 'اكتب حرفين على الأقل للبحث')
     await rateLimit(env, `schem:${did}`, 20, 60)
+    await rateLimit(env, `ips:${ip}`, 40, 60)
+    await guardHourly(env, did, ip, 'list')
     const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get('limit') || 500)))
     const offset = Math.max(0, Number(url.searchParams.get('offset') || 0))
     const where: string[] = []
@@ -551,13 +682,32 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (!token || !/^[a-f0-9]{32}$/.test(token)) throw new HttpError(400, 'رمز غير صالح')
     const raw = await env.STORY_QUOTA.get(`filetok:${token}`)
     if (!raw) throw new HttpError(401, 'الرابط منتهٍ أو مستخدم')
-    let info: {did: string; key: string; exp: number} | null = null
+    let info: FileTok | null = null
     try {
-      info = JSON.parse(raw) as {did: string; key: string; exp: number}
+      info = JSON.parse(raw) as FileTok
     } catch {
       info = null
     }
     if (!info || info.exp < Date.now()) throw new HttpError(401, 'الرابط منتهٍ')
+    await assertNotBanned(env, 'did', info.did)
+    const uah = await hmacHex(env, 'ua:' + (req.headers.get('user-agent') || '').slice(0, 160))
+    if (info.uah && info.uah !== uah) {
+      const n = await hourBump(env, `uam:${info.did}`)
+      if (n > 30) await banTarget(env, 'did', info.did, 3_600_000, 'استخدام روابط من عملاء متعددين')
+    }
+    const uses = Number(info.uses || 0) + 1
+    if (uses > 12) {
+      await env.STORY_QUOTA.delete(`filetok:${token}`)
+      throw new HttpError(403, 'تم استهلاك الرابط')
+    }
+    await env.STORY_QUOTA.put(`filetok:${token}`, JSON.stringify({...info, uses}), {expirationTtl: 120})
+    if (info.ip && info.ip !== ip) {
+      const n = await hourBump(env, `ipm:${info.did}`)
+      if (n > 6) await banTarget(env, 'did', info.did, 3_600_000, 'استخدام الرابط من شبكات متعددة')
+    }
+    const owner = await userRow(env, info.did)
+    if (!owner || Number(owner.revoked || 0) === 1 || daysLeft(Number(owner.expires_at || 0)) <= 0)
+      throw new HttpError(402, 'انتهى الاشتراك')
     const obj = await env.STORY_SCHEMATICS.get(r2Key(info.key))
     if (!obj) throw new HttpError(404, 'الملف غير موجود')
     return new Response(obj.body, {
@@ -577,14 +727,33 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (tok) {
       const raw = await env.STORY_QUOTA.get(`filetok:${tok}`)
       if (!raw) throw new HttpError(401, 'الرابط منتهٍ أو مستخدم')
-      let info: {did: string; key: string; exp: number} | null = null
+      let info: FileTok | null = null
       try {
-        info = JSON.parse(raw) as {did: string; key: string; exp: number}
+        info = JSON.parse(raw) as FileTok
       } catch {
         info = null
       }
       if (!info || info.key !== key || info.exp < Date.now())
         throw new HttpError(401, 'الرابط منتهٍ')
+    await assertNotBanned(env, 'did', info.did)
+    const uah = await hmacHex(env, 'ua:' + (req.headers.get('user-agent') || '').slice(0, 160))
+    if (info.uah && info.uah !== uah) {
+      const n = await hourBump(env, `uam:${info.did}`)
+      if (n > 30) await banTarget(env, 'did', info.did, 3_600_000, 'استخدام روابط من عملاء متعددين')
+    }
+    const uses = Number(info.uses || 0) + 1
+    if (uses > 12) {
+      await env.STORY_QUOTA.delete(`filetok:${tok}`)
+      throw new HttpError(403, 'تم استهلاك الرابط')
+    }
+    await env.STORY_QUOTA.put(`filetok:${tok}`, JSON.stringify({...info, uses}), {expirationTtl: 120})
+    if (info.ip && info.ip !== ip) {
+      const n = await hourBump(env, `ipm:${info.did}`)
+      if (n > 6) await banTarget(env, 'did', info.did, 3_600_000, 'استخدام الرابط من شبكات متعددة')
+    }
+    const owner = await userRow(env, info.did)
+    if (!owner || Number(owner.revoked || 0) === 1 || daysLeft(Number(owner.expires_at || 0)) <= 0)
+      throw new HttpError(402, 'انتهى الاشتراك')
       const obj = await env.STORY_SCHEMATICS.get(r2Key(key))
       if (!obj) throw new HttpError(404, 'الملف غير موجود')
       return new Response(obj.body, {
@@ -599,11 +768,13 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const {did, settings} = await requireActive(req, env)
     if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
     await rateLimit(env, `file:${did}`, 30, 60)
+    await rateLimit(env, `ipfile:${ip}`, 40, 60)
+    await guardHourly(env, did, ip, 'files')
     await consumeQuota(env, did, 'schem_opens', settings.schemPerDay)
     const obj = await env.STORY_SCHEMATICS.get(r2Key(key))
     if (!obj) throw new HttpError(404, 'الملف غير موجود')
-    await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts) VALUES (?,?,?)')
-      .bind(did, key, Date.now())
+    await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts,ip) VALUES (?,?,?,?)')
+      .bind(did, key, Date.now(), ip)
       .run()
     return new Response(obj.body, {
       headers: {
@@ -667,6 +838,9 @@ async function upsertGrant(env: Env, did: string, handle: string, days: number, 
   )
     .bind(did, h, plan || (days > 0 ? 'manual' : null), exp, cur?.created_at || now, now)
     .run()
+  await env.STORY_DB.prepare('UPDATE story_users SET revoked=0 WHERE did=?').bind(did).run()
+  await saveUserSig(env, did)
+  await logEvent(env, did, 'grant', JSON.stringify({days, plan: plan || ''}))
   return {did, handle: h, expires_at: exp, days_left: daysLeft(exp)}
 }
 
@@ -701,6 +875,49 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     }
   }
   if (!owner) throw new HttpError(403, 'مفتاح المالك غير صحيح')
+
+  if (path === '/v1/owner/ban' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as {
+      did?: string
+      ip?: string
+      hours?: number
+      permanent?: boolean
+      reason?: string
+    }
+    const did = String(body.did || '').trim()
+    const ip = String(body.ip || '').trim()
+    if (!did && !ip) throw new HttpError(400, 'did أو ip مطلوب')
+    const ms = body.permanent ? 0 : Math.max(1, Math.floor(Number(body.hours || 24))) * 3_600_000
+    const reason = String(body.reason || 'حظر من المالك')
+    if (did) await banTarget(env, 'did', did, ms, reason)
+    if (ip) await banTarget(env, 'ip', ip, ms, reason)
+    return json({ok: true, did: did || null, ip: ip || null, until: ms ? Date.now() + ms : 0})
+  }
+
+  if (path === '/v1/owner/unban' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as {did?: string; ip?: string}
+    const did = String(body.did || '').trim()
+    const ip = String(body.ip || '').trim()
+    if (!did && !ip) throw new HttpError(400, 'did أو ip مطلوب')
+    if (did) await env.STORY_DB.prepare("DELETE FROM story_bans WHERE kind='did' AND target=?").bind(did).run()
+    if (ip) await env.STORY_DB.prepare("DELETE FROM story_bans WHERE kind='ip' AND target=?").bind(ip).run()
+    await logEvent(env, did, 'unban', JSON.stringify({did, ip}))
+    return json({ok: true})
+  }
+
+  if (path === '/v1/owner/bans') {
+    const {results} = await env.STORY_DB.prepare(
+      'SELECT kind,target,reason,until,created_at FROM story_bans ORDER BY created_at DESC LIMIT 200',
+    ).all()
+    return json({ok: true, bans: results || []})
+  }
+
+  if (path === '/v1/owner/audit') {
+    const {results} = await env.STORY_DB.prepare(
+      'SELECT id,did,kind,payload,hash,created_at FROM story_sub_events ORDER BY id DESC LIMIT 100',
+    ).all()
+    return json({ok: true, events: results || []})
+  }
 
   if (path === '/v1/owner/stats') {
     const now = Date.now()
@@ -797,9 +1014,11 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     const row = await findUserByHandle(env, q)
     if (!row) throw new HttpError(404, 'لا يوجد حساب بهذا الاسم')
     const now = Date.now()
-    await env.STORY_DB.prepare('UPDATE story_users SET expires_at=?, updated_at=? WHERE did=?')
+    await env.STORY_DB.prepare('UPDATE story_users SET expires_at=?, revoked=1, updated_at=? WHERE did=?')
       .bind(now, now, row.did)
       .run()
+    await saveUserSig(env, row.did)
+    await logEvent(env, row.did, 'revoke', '{}')
     return json({ok: true, did: row.did, handle: row.handle, revoked: true, days_left: 0})
   }
 
@@ -821,19 +1040,34 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     const did = String(body.did || '')
     if (!did.startsWith('did:')) throw new HttpError(400, 'did مطلوب')
     const now = Date.now()
-    await env.STORY_DB.prepare('UPDATE story_users SET expires_at=?, updated_at=? WHERE did=?')
+    await env.STORY_DB.prepare('UPDATE story_users SET expires_at=?, revoked=1, updated_at=? WHERE did=?')
       .bind(now, now, did)
       .run()
+    await saveUserSig(env, did)
+    await logEvent(env, did, 'revoke', '{}')
     return json({ok: true, did, revoked: true, days_left: 0})
   }
 
   if (path === '/v1/owner/settings') {
     if (req.method === 'GET') return json({ok: true, settings: await getSettings(env)})
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
-    const next = {...(await getSettings(env)), ...body}
+    const cur = await getSettings(env)
+    const next: Settings = {
+      compatPerDay: Math.max(0, Math.floor(Number(body.compatPerDay ?? cur.compatPerDay) || 0)),
+      schemPerDay: Math.max(0, Math.floor(Number(body.schemPerDay ?? cur.schemPerDay) || 0)),
+      trialDays: Math.max(0, Math.floor(Number(body.trialDays ?? cur.trialDays) || 0)),
+      compatLocked: body.compatLocked === undefined ? cur.compatLocked : !!body.compatLocked,
+      schematicsLocked:
+        body.schematicsLocked === undefined ? cur.schematicsLocked : !!body.schematicsLocked,
+      freeAccess: body.freeAccess === undefined ? cur.freeAccess : !!body.freeAccess,
+      ownerDids: Array.isArray(body.ownerDids)
+        ? (body.ownerDids as unknown[]).map(String).filter(d => d.startsWith('did:'))
+        : cur.ownerDids,
+    }
     await env.STORY_DB.prepare("INSERT OR REPLACE INTO story_settings (id,json) VALUES ('main',?)")
       .bind(JSON.stringify(next))
       .run()
+    await logEvent(env, '', 'settings', JSON.stringify(next))
     return json({ok: true, settings: next})
   }
 
