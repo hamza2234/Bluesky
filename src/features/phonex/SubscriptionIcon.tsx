@@ -8,7 +8,10 @@ import {
   View,
 } from 'react-native'
 
+import {useNavigation} from '@react-navigation/native'
+
 import {useTheme, atoms as a} from '#/alf'
+import {type NavigationProp} from '#/lib/routes/types'
 import {Button} from '#/components/Button'
 import {Clock_Stroke2_Corner0_Rounded as Clock} from '#/components/icons/Clock'
 
@@ -74,6 +77,7 @@ export function SubscriptionDetailsModal({
   const c = palette(useTheme().name)
   const {width} = useWindowDimensions()
   const {subscription, isOwner} = usePhoneXSession()
+  const navigation = useNavigation<NavigationProp>()
   const active = !!subscription?.active
   const color = active ? PX.ok : PX.danger
 
@@ -128,6 +132,22 @@ export function SubscriptionDetailsModal({
             <Text style={[styles.reason, {color: c.dim}]}>
               {subscription.reason}
             </Text>
+          ) : null}
+
+          {isOwner ? (
+            <Pressable
+              onPress={() => {
+                onClose()
+                navigation.navigate('PhoneXOwner')
+              }}
+              style={[
+                styles.close,
+                {borderColor: PX.accent, backgroundColor: PX.accent + '1A'},
+              ]}>
+              <Text style={[styles.closeText, {color: PX.accent}]}>
+                لوحة المالك
+              </Text>
+            </Pressable>
           ) : null}
 
           <Pressable
