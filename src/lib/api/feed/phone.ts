@@ -3,29 +3,31 @@ import {type Client} from '@atproto/lex'
 import {app} from '#/lexicons'
 import {type FeedAPI, type FeedAPIResponse} from './types'
 
-const PRIMARY_TAG = 'هاتف'
+const PRIMARY_TAG = 'هواتف'
 const EXTRA_TAGS = [
-  'هواتف',
-  'موبايل',
-  'مبايل',
+  'هاتف',
   'جوال',
   'جوالات',
-  'صيانة_الهواتف',
-  'صيانة_موبايل',
-  'صيانة_مبايل',
-  'صيانة_الجوال',
-  'اصلاح_الهواتف',
-  'إصلاح_الهواتف',
-  'اصلاح_موبايل',
-  'تصليح_هواتف',
-  'تصليح_موبايل',
-  'شاشات_هواتف',
-  'بطاريات_هواتف',
-  'قطع_غيار_هواتف',
-  'برمجة_هواتف',
-  'phonerepair',
-  'mobile_repair',
-  'phone_repair',
+  'موبايل',
+  'مبايل',
+  'صيانة هواتف',
+  'صيانة جوال',
+  'صيانة موبايل',
+  'قطع غيار هواتف',
+  'شاشة هواتف',
+  'شاشات هواتف',
+  'بطارية هواتف',
+  'برمجة هواتف',
+  'ايفون',
+  'سامسونج',
+  'شاومي',
+  'ريلمي',
+  'هواوي',
+  'iphone',
+  'samsung',
+  'android',
+  'phone repair',
+  'mobile repair',
 ]
 
 function withRealTime(
@@ -56,9 +58,9 @@ export class PhoneFeedAPI implements FeedAPI {
     signal?: AbortSignal,
   ) {
     return this.client.call(
-      app.bsky.feed.searchPostsV2,
+      app.bsky.feed.searchPosts,
       {
-        query: `#${tag}`,
+        q: tag,
         limit,
         sort: 'latest',
         ...(cursor ? {cursor} : {}),
@@ -97,6 +99,11 @@ export class PhoneFeedAPI implements FeedAPI {
         feed.push({post: withRealTime(p)})
       }
     }
+    feed.sort(
+      (a, b) =>
+        new Date(b.post.indexedAt).getTime() -
+        new Date(a.post.indexedAt).getTime(),
+    )
     const primary = settled[0]
     return {
       feed,
