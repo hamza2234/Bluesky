@@ -1,0 +1,83 @@
+name: Build PhoneX iOS IPA
+
+# Builds an unsigned iOS IPA on a macOS runner (no Apple account needed to build).
+# Sideload it with AltStore/Sideloadly, which re-signs it with your Apple ID.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [phonex-isolated]
+    paths:
+      - '.github/workflows/build-phonex-ipa.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phonex-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10 --activate || npm i -g pnpm@10
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || pnpm install --no-frozen-lockfile
+
+      - name: Generate native iOS project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install --repo-update
+
+      - name: Build unsigned archive
+        working-directory: ios
+        run: |
+          WORKSPACE=$(ls -d *.xcworkspace | head -1)
+          SCHEME=$(xcodebuild -workspace "$WORKSPACE" -list -json \
+            | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['workspace']['schemes'][0])")
+          echo "workspace=$WORKSPACE scheme=$SCHEME"
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" EXPANDED_CODE_SIGN_IDENTITY="" \
+            archive -archivePath build/App.xcarchive
+
+      - name: Package IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R ios/build/App.xcarchive/Products/Applications/*.app out/Payload/
+          cd out && zip -qry PhoneX-unsigned.ipa Payload
+          ls -lh PhoneX-unsigned.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneX-iOS-IPA
+          path: out/PhoneX-unsigned.ipa
+          retention-days: 90
+
+      - name: Publish release with IPA
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: phonex-ipa-${{ github.run_number }}
+          name: PhoneX iOS IPA #${{ github.run_number }}
+          body: |
+            Unsigned iOS IPA built from `${{ github.sha }}`.
+            Sideload with AltStore or Sideloadly (re-signs with your Apple ID).
+          files: out/PhoneX-unsigned.ipa
+          token: ${{ secrets.GITHUB_TOKEN }}
