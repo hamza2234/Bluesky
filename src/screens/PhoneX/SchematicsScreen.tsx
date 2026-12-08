@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react'
+import {useCallback, useState} from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -19,7 +19,7 @@ export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: stri
   const [files, setFiles] = useState<SchematicFile[]>([])
   const [total, setTotal] = useState(0)
   const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
 
@@ -39,10 +39,6 @@ export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: stri
     },
     [did, accessJwt],
   )
-
-  useEffect(() => {
-    load('')
-  }, [load])
 
   const open = useCallback(
     async (key: string) => {
@@ -109,7 +105,9 @@ export function SchematicsScreen({did, accessJwt}: {did: string; accessJwt: stri
       keyExtractor={item => item.id}
       ListHeaderComponent={header}
       ListEmptyComponent={
-        <Text style={[styles.empty, {color: c.dim}]}>لا توجد مخططات مطابقة.</Text>
+        <Text style={[styles.empty, {color: c.dim}]}>
+          ابحث باسم الجهاز أو الموديل لعرض المخططات.
+        </Text>
       }
       renderItem={({item}) => {
         const parts = item.id.split('/')
