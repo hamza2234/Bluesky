@@ -61,7 +61,6 @@ function buildHtml(url: string, watermark: string): string {
   var loadEl = document.getElementById('load');
   function fail(msg){ loadEl.style.display='none'; errEl.style.display='block'; errEl.textContent=msg; pagesEl.innerHTML=''; infoEl.textContent=''; }
   if(!window.pdfjsLib){ fail('تعذّر تحميل عارض المخططات. تحقق من الاتصال بالإنترنت.'); return; }
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   var pdfDoc=null, zoom=1, baseScale=1, busy=false;
   function renderAll(){
     if(!pdfDoc || busy) return;
@@ -100,15 +99,26 @@ function buildHtml(url: string, watermark: string): string {
   }
   document.getElementById('in').onclick=function(){ zoom=Math.min(zoom+0.25,4); renderAll(); };
   document.getElementById('out').onclick=function(){ zoom=Math.max(zoom-0.25,0.5); renderAll(); };
-  pdfjsLib.getDocument({url: PDF_URL, withCredentials: false}).promise.then(function(doc){
-    pdfDoc=doc;
-    return doc.getPage(1).then(function(p){
-      var vp=p.getViewport({scale:1});
-      baseScale=Math.max(0.3, (window.innerWidth - 16) / vp.width);
-      renderAll();
+  function start(){
+    pdfjsLib.getDocument({url: PDF_URL, withCredentials: false}).promise.then(function(doc){
+      pdfDoc=doc;
+      return doc.getPage(1).then(function(p){
+        var vp=p.getViewport({scale:1});
+        baseScale=Math.max(0.3, (window.innerWidth - 16) / vp.width);
+        renderAll();
+      });
+    }).catch(function(e){
+      fail('تعذّر فتح المخطط. ' + (e && e.message ? e.message : ''));
     });
-  }).catch(function(e){
-    fail('تعذّر فتح المخطط. ' + (e && e.message ? e.message : ''));
+  }
+  var WORKER_URL='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  fetch(WORKER_URL).then(function(r){return r.text()}).then(function(t){
+    var blob=new Blob([t],{type:'application/javascript'});
+    pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(blob);
+    start();
+  }).catch(function(){
+    pdfjsLib.GlobalWorkerOptions.workerSrc=WORKER_URL;
+    start();
   });
 })();
 </script>
