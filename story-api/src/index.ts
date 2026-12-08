@@ -199,8 +199,8 @@ async function getSettings(env: Env): Promise<Settings> {
   }>()
   const s = row ? (JSON.parse(row.json) as Record<string, unknown>) : {}
   return {
-    compatPerDay: Number(s.compatPerDay ?? 50),
-    schemPerDay: Number(s.schemPerDay ?? 10),
+    compatPerDay: Number(s.compatPerDay ?? 0),
+    schemPerDay: Number(s.schemPerDay ?? 0),
     trialDays: Number(s.trialDays ?? Number(env.AUTO_TRIAL_DAYS || 7)),
     compatLocked: !!s.compatLocked,
     schematicsLocked: !!s.schematicsLocked,
@@ -392,7 +392,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const body = (await req.json().catch(() => ({}))) as {key?: string}
     const key = String(body.key || '')
     if (!key || key.includes('..')) throw new HttpError(400, 'مسار غير صالح')
-    await rateLimit(env, `filetok:${did}`, 6, 60)
+    await rateLimit(env, `filetok:${did}`, 30, 60)
     await consumeQuota(env, did, 'schem_opens', settings.schemPerDay)
     const token = crypto.randomUUID().replace(/-/g, '')
     const exp = Date.now() + 60_000
@@ -598,7 +598,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     }
     const {did, settings} = await requireActive(req, env)
     if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
-    await rateLimit(env, `file:${did}`, 6, 60)
+    await rateLimit(env, `file:${did}`, 30, 60)
     await consumeQuota(env, did, 'schem_opens', settings.schemPerDay)
     const obj = await env.STORY_SCHEMATICS.get(r2Key(key))
     if (!obj) throw new HttpError(404, 'الملف غير موجود')
