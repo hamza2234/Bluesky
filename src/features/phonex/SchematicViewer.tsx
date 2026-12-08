@@ -19,7 +19,48 @@ function jsString(value: string): string {
     .replace(/\r?\n/g, ' ')
 }
 
-function buildHtml(url: string, watermark: string): string {
+const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif'])
+
+function buildImageHtml(url: string, watermark: string): string {
+  const src = jsString(url)
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes"/>
+<style>
+  html,body{margin:0;padding:0;background:#0b0b0f;color:#fff;font-family:-apple-system,system-ui,sans-serif}
+  #bar{position:fixed;top:0;left:0;right:0;height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;background:#15151c;z-index:20}
+  #bar .btn{background:#1083FE;border:0;color:#fff;font-weight:800;border-radius:9px;padding:7px 14px;font-size:17px}
+  #bar #info{font-size:12px;opacity:.75}
+  #wrap{padding:56px 8px 24px;text-align:center}
+  #img{display:inline-block;background:#fff;box-shadow:0 3px 16px #0009;max-width:none}
+  #err{display:none;padding:90px 24px;text-align:center;color:#FF5470;font-size:15px}
+</style>
+</head>
+<body>
+<div id="bar"><button class="btn" id="out">−</button><span id="info">جارٍ التحميل…</span><button class="btn" id="in">+</button></div>
+<div id="err"></div>
+<div id="wrap"><img id="img" src="${src}" alt=""/></div>
+<script>
+(function(){
+  var img=document.getElementById('img'), info=document.getElementById('info'), err=document.getElementById('err');
+  var zoom=1, base=0;
+  function apply(){ if(!base) return; img.style.width=Math.round(base*zoom)+'px'; info.textContent=Math.round(zoom*100)+'%'; }
+  function fit(){ base=Math.min(window.innerWidth-16, img.naturalWidth||window.innerWidth-16); zoom=1; apply(); }
+  img.addEventListener('load',fit);
+  img.addEventListener('error',function(){ err.style.display='block'; err.textContent='تعذّر فتح المخطط. تحقق من الاتصال.'; info.textContent='خطأ'; });
+  document.getElementById('in').onclick=function(){ zoom=Math.min(8, zoom*1.25); apply(); };
+  document.getElementById('out').onclick=function(){ zoom=Math.max(0.2, zoom/1.25); apply(); };
+  window.addEventListener('resize',function(){ if(img.complete&&img.naturalWidth) fit(); });
+})();
+</script>
+</body>
+</html>`
+}
+
+function buildHtml(url: string, watermark: string, kind = ''): string {
+  if (IMAGE_EXT.has(String(kind).toLowerCase())) return buildImageHtml(url, watermark)
   const pdfUrl = jsString(url)
   const wm = jsString(watermark)
   return `<!doctype html>
@@ -131,12 +172,14 @@ export function SchematicViewer({
   url,
   title,
   watermark,
+  kind = '',
   onClose,
 }: {
   visible: boolean
   url: string
   title?: string
   watermark: string
+  kind?: string
   onClose: () => void
 }) {
   const c = palette(useColorScheme())
@@ -178,7 +221,7 @@ export function SchematicViewer({
         ) : visible && url ? (
           <WebView
             originWhitelist={['*']}
-            source={{html: buildHtml(url, watermark)}}
+            source={{html: buildHtml(url, watermark, kind)}}
             style={styles.web}
             javaScriptEnabled
             domStorageEnabled

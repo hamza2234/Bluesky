@@ -19,6 +19,25 @@ interface Env {
 
 const DAY = 86_400_000
 
+// فهرس المخططات يخزّن المسار بعد `clean/` (المكتبة المنزوعة الشعار). قراءة R2
+// تُعيد البادئة كي يعمل مع الروابط القديمة التي تحملها أصلاً.
+const r2Key = (k: string) => (k.startsWith('clean/') ? k : `clean/${k}`)
+
+function fileExt(k: string): string {
+  const m = /\.([a-z0-9]+)$/i.exec(k)
+  return (m ? m[1] : '').toLowerCase()
+}
+
+function contentTypeOf(k: string): string {
+  const e = fileExt(k)
+  if (e === 'pdf') return 'application/pdf'
+  if (e === 'png') return 'image/png'
+  if (e === 'jpg' || e === 'jpeg') return 'image/jpeg'
+  if (e === 'webp') return 'image/webp'
+  if (e === 'gif') return 'image/gif'
+  return 'application/octet-stream'
+}
+
 const BRAND_LABELS: Record<string, string> = {
   xiaomi: 'Xiaomi',
   realme: 'Realme',
@@ -386,6 +405,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     return json({
       ok: true,
       url: `/v1/f/${token}`,
+      ext: fileExt(key),
       expires_in: 60,
     })
   }
@@ -500,7 +520,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (!q && !brand) throw new HttpError(400, 'اكتب حرفين على الأقل للبحث')
     if (q && q.length < 2) throw new HttpError(400, 'اكتب حرفين على الأقل للبحث')
     await rateLimit(env, `schem:${did}`, 20, 60)
-    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 60)))
+    const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get('limit') || 500)))
+    const offset = Math.max(0, Number(url.searchParams.get('offset') || 0))
     const where: string[] = []
     const binds: string[] = []
     if (brand) {
@@ -513,7 +534,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     }
     const whereSql = where.length ? ` WHERE ${where.join(' AND ')}` : ''
     const {results} = await env.STORY_DB.prepare(
-      `SELECT key AS id, size FROM story_schem_index${whereSql} LIMIT ${limit}`,
+      `SELECT key AS id, size FROM story_schem_index${whereSql} ORDER BY key LIMIT ${limit} OFFSET ${offset}`,
     )
       .bind(...binds)
       .all<{id: string; size: number}>()
@@ -537,13 +558,13 @@ async function handle(req: Request, env: Env): Promise<Response> {
       info = null
     }
     if (!info || info.exp < Date.now()) throw new HttpError(401, 'الرابط منتهٍ')
-    const obj = await env.STORY_SCHEMATICS.get(info.key)
+    const obj = await env.STORY_SCHEMATICS.get(r2Key(info.key))
     if (!obj) throw new HttpError(404, 'الملف غير موجود')
     return new Response(obj.body, {
       headers: {
         ...CORS,
-        'content-type': 'application/pdf',
-        'content-disposition': 'inline; filename="schematic.pdf"',
+        'content-type': contentTypeOf(info.key),
+        'content-disposition': `inline; filename="schematic.${fileExt(info.key) || 'bin'}"`,
         'cache-control': 'no-store',
       },
     })
@@ -564,13 +585,13 @@ async function handle(req: Request, env: Env): Promise<Response> {
       }
       if (!info || info.key !== key || info.exp < Date.now())
         throw new HttpError(401, 'الرابط منتهٍ')
-      const obj = await env.STORY_SCHEMATICS.get(key)
+      const obj = await env.STORY_SCHEMATICS.get(r2Key(key))
       if (!obj) throw new HttpError(404, 'الملف غير موجود')
       return new Response(obj.body, {
         headers: {
           ...CORS,
-          'content-type': 'application/pdf',
-          'content-disposition': 'inline; filename="schematic.pdf"',
+          'content-type': contentTypeOf(key),
+          'content-disposition': `inline; filename="schematic.${fileExt(key) || 'bin'}"`,
           'cache-control': 'no-store',
         },
       })
@@ -579,7 +600,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
     await rateLimit(env, `file:${did}`, 6, 60)
     await consumeQuota(env, did, 'schem_opens', settings.schemPerDay)
-    const obj = await env.STORY_SCHEMATICS.get(key)
+    const obj = await env.STORY_SCHEMATICS.get(r2Key(key))
     if (!obj) throw new HttpError(404, 'الملف غير موجود')
     await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts) VALUES (?,?,?)')
       .bind(did, key, Date.now())
@@ -587,8 +608,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
     return new Response(obj.body, {
       headers: {
         ...CORS,
-        'content-type': 'application/pdf',
-        'content-disposition': 'inline; filename="schematic.pdf"',
+        'content-type': contentTypeOf(key),
+        'content-disposition': `inline; filename="schematic.${fileExt(key) || 'bin'}"`,
         'cache-control': 'no-store',
       },
     })

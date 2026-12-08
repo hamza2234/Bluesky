@@ -136,11 +136,13 @@ export async function listSchematics(
   accessJwt: string,
   q = '',
   brand = '',
+  offset = 0,
 ): Promise<{total: number; files: SchematicFile[]}> {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
   if (brand) params.set('brand', brand)
-  params.set('limit', '200')
+  params.set('limit', '1000')
+  if (offset > 0) params.set('offset', String(offset))
   const d = await req<{
     total: number
     files: Array<{id?: string; key?: string; size?: number}>
@@ -149,6 +151,23 @@ export async function listSchematics(
     .map(f => ({id: String(f.id ?? f.key ?? ''), size: f.size}))
     .filter(f => f.id.length > 0)
   return {total: d.total || 0, files}
+}
+
+export async function listAllSchematics(
+  did: string,
+  accessJwt: string,
+  brand: string,
+  q = '',
+): Promise<{total: number; files: SchematicFile[]}> {
+  const files: SchematicFile[] = []
+  let total = 0
+  for (let page = 0; page < 20; page++) {
+    const r = await listSchematics(did, accessJwt, q, brand, files.length)
+    total = r.total
+    files.push(...r.files)
+    if (r.files.length === 0 || files.length >= total) break
+  }
+  return {total, files}
 }
 
 export async function listSchemBrands(
@@ -183,13 +202,13 @@ export async function getFileToken(
   did: string,
   accessJwt: string,
   key: string,
-): Promise<{url: string; expires_in: number}> {
-  const d = await req<{url: string; expires_in: number}>('/v1/file-token', {
+): Promise<{url: string; ext: string; expires_in: number}> {
+  const d = await req<{url: string; ext?: string; expires_in: number}>('/v1/file-token', {
     method: 'POST',
     headers: {...authHeaders(did, accessJwt), 'content-type': 'application/json'},
     body: JSON.stringify({key}),
   })
-  return {url: BASE + d.url, expires_in: d.expires_in}
+  return {url: BASE + d.url, ext: String(d.ext || ''), expires_in: d.expires_in}
 }
 
 export function fileUrl(id: string): string {

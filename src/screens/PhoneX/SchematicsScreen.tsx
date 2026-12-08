@@ -13,8 +13,8 @@ import {
 
 import {
   getFileToken,
+  listAllSchematics,
   listSchemBrands,
-  listSchematics,
   type SchemBrand,
   type SchematicFile,
 } from '#/features/phonex/api'
@@ -101,6 +101,7 @@ export function SchematicsScreen({
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [viewerUrl, setViewerUrl] = useState<string | null>(null)
+  const [viewerKind, setViewerKind] = useState('')
   const [viewerTitle, setViewerTitle] = useState('')
   const [opening, setOpening] = useState(false)
 
@@ -164,7 +165,7 @@ export function SchematicsScreen({
     setNote(null)
     setBusy(true)
     try {
-      const r = await listSchematics(did, accessJwt, '', b.key)
+      const r = await listAllSchematics(did, accessJwt, b.key)
       setFiles(r.files)
       setTotal(r.total)
     } catch (e: unknown) {
@@ -199,6 +200,7 @@ export function SchematicsScreen({
     setOpening(true)
     try {
       const t = await getFileToken(did, accessJwt, key)
+      setViewerKind(t.ext)
       setViewerUrl(t.url)
     } catch (e: unknown) {
       setNote(e instanceof Error ? e.message : 'تعذّر فتح الملف')
@@ -338,6 +340,7 @@ export function SchematicsScreen({
         <SchematicViewer
           visible={!!viewerUrl}
           url={viewerUrl ?? ''}
+          kind={viewerKind}
           title={viewerTitle}
           watermark={handle || did}
           onClose={() => setViewerUrl(null)}
