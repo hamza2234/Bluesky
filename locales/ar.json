@@ -1,9 +1,9 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Story",
-    "CFBundleSpokenName": "Story"
+    "CFBundleDisplayName": "فون إكس",
+    "CFBundleSpokenName": "فون إكس"
   },
   "android": {
-    "app_name": "Story"
+    "app_name": "فون إكس"
   }
 }
