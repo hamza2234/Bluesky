@@ -2,6 +2,7 @@ import {useTheme} from '#/alf'
 import {useCallback, useEffect, useMemo, useState} from 'react'
 import {
   ActivityIndicator,
+  BackHandler,
   FlatList,
   Pressable,
   StyleSheet,
@@ -186,6 +187,33 @@ export function SchematicsScreen({
     setDevice(null)
     setCategory(null)
   }
+
+  /*
+   * زر الرجوع في أندرويد كان يُغلق التطبيق لأن المستويات (شركة/مجلد/ملف) حالة
+   * داخلية لا مسارات. نلتقط الرجوع ونصعد مستوى واحدًا في كل ضغطة.
+   */
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (viewerUrl) {
+        setViewerUrl(null)
+        return true
+      }
+      if (category) {
+        setCategory(null)
+        return true
+      }
+      if (device) {
+        setDevice(null)
+        return true
+      }
+      if (selected) {
+        setSelected(null)
+        return true
+      }
+      return false
+    })
+    return () => sub.remove()
+  }, [viewerUrl, category, device, selected])
 
   const back = () => {
     if (category) {

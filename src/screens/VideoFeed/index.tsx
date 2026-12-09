@@ -206,6 +206,19 @@ export function VideoFeed({}: NativeStackScreenProps<
   useSetLightStatusBar(isFocused)
   const [reelsTab, setReelsTab] = useState<'you' | 'discover'>('you')
 
+  /*
+   * لا صوت خارج شاشة الريلز: مغادرة الشاشة أو تصغير التطبيق أو تبديل تبويب
+   * الريلز يوقف كل المشغّلات المسجّلة، لا الفيديو المرئي وحده.
+   */
+  useFocusEffect(
+    useCallback(() => {
+      return () => pauseAllReels()
+    }, []),
+  )
+  useOnAppStateChange(state => {
+    if (state !== 'active') pauseAllReels()
+  })
+
   return (
     <ThemeProvider theme="dark">
       <Layout.Screen
@@ -349,6 +362,7 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
           )
           if (
             feedPost &&
+            !(feedPost.post.record as app.bsky.feed.post.Main).reply &&
             bsky.isType(app.bsky.embed.video.view, feedPost.post.embed)
           ) {
             items.push({

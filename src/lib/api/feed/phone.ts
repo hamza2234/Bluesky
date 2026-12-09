@@ -84,6 +84,12 @@ function withRealTime(
   return post
 }
 
+/** التعليقات تبقى تحت منشوراتها ولا تظهر كمنشورات مستقلة في الخلاصة. */
+function isReply(post: app.bsky.feed.defs.PostView): boolean {
+  const rec = post.record as {reply?: unknown} | undefined
+  return !!rec?.reply
+}
+
 function isArabic(post: app.bsky.feed.defs.PostView): boolean {
   const rec = post.record as {langs?: string[]} | undefined
   return !!rec?.langs?.some(l => l === 'ar' || l.startsWith('ar-'))
@@ -159,7 +165,7 @@ export class PhoneFeedAPI implements FeedAPI {
 
   async peekLatest(): Promise<app.bsky.feed.defs.FeedViewPost> {
     const data = await this.search(AR_TAGS[0], 1)
-    const post = data.posts[0]
+    const post = data.posts.find(p => !isReply(p))
     if (!post) throw new Error('No phone posts')
     return {post: withRealTime(post)}
   }
@@ -186,7 +192,7 @@ export class PhoneFeedAPI implements FeedAPI {
     if (!cursor) {
       const community = await this.loadCommunity(signal)
       for (const post of community) {
-        if (this.seen.has(post.uri)) continue
+        if (this.seen.has(post.uri) || isReply(post)) continue
         this.seen.add(post.uri)
         collected.push({post: withRealTime(post)})
       }
@@ -202,7 +208,7 @@ export class PhoneFeedAPI implements FeedAPI {
       const res = await this.search(tag, limit, innerCursor, signal)
       nextTagCursor = res.cursor
       for (const post of res.posts) {
-        if (this.seen.has(post.uri)) continue
+        if (this.seen.has(post.uri) || isReply(post)) continue
         this.seen.add(post.uri)
         collected.push({post: withRealTime(post)})
       }

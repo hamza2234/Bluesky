@@ -52,11 +52,9 @@ import * as Layout from '#/components/Layout'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE, IS_WEB} from '#/env'
 import {useDemoMode} from '#/storage/hooks/demo-mode'
-import {HomePhoneXPage} from '#/screens/PhoneX/HomePhoneXPage'
 
-const COMPAT_FEED_DESCRIPTOR = 'phonex|compat' as unknown as FeedDescriptor
-const SCHEM_FEED_DESCRIPTOR = 'phonex|schem' as unknown as FeedDescriptor
 const PHONE_FEED_DESCRIPTOR = 'phonex|phone' as unknown as FeedDescriptor
+const DISCOVER_DESCRIPTOR = DISCOVER_FEED_URI as unknown as FeedDescriptor
 
 const PHONE_FEED_INFO: FeedSourceInfo = {
   type: 'feed',
@@ -72,6 +70,13 @@ const PHONE_FEED_INFO: FeedSourceInfo = {
   likeCount: undefined,
   likeUri: undefined,
   contentMode: undefined,
+}
+
+const DISCOVER_FEED_INFO: FeedSourceInfo = {
+  ...PHONE_FEED_INFO,
+  uri: DISCOVER_DESCRIPTOR,
+  feedDescriptor: DISCOVER_DESCRIPTOR,
+  displayName: 'اكتشاف',
 }
 
 type Props = NativeStackScreenProps<HomeTabNavigatorParams, 'Home' | 'Start'>
@@ -144,14 +149,11 @@ function HomeScreenReady({
 }) {
   const {i18n} = useLingui()
   const ax = useAnalytics()
+  // الرئيسية تبويبان فقط: هواتف واكتشاف. التوافقات والمخططات لهما أيقونتان
+  // مستقلتان في شريط التنقل، فلا يُكرَّران هنا.
   const allFeeds = useMemo(
-    () => [
-      COMPAT_FEED_DESCRIPTOR,
-      SCHEM_FEED_DESCRIPTOR,
-      PHONE_FEED_DESCRIPTOR,
-      ...pinnedFeedInfos.map(f => f.feedDescriptor),
-    ],
-    [pinnedFeedInfos],
+    () => [PHONE_FEED_DESCRIPTOR, DISCOVER_DESCRIPTOR],
+    [],
   )
   const maybeRawSelectedFeed: FeedDescriptor = useSelectedFeed() ?? allFeeds[0]
   const setSelectedFeed = useSetSelectedFeed()
@@ -164,14 +166,10 @@ function HomeScreenReady({
 
   useSetTitle(
     selectedIndex === 0
-      ? 'التوافقات'
-      : selectedIndex === 1
-        ? 'المخططات'
-        : selectedIndex === 2
-          ? 'هواتف'
-          : selectedFeedInfo
-            ? getLocalizedFeedName(selectedFeedInfo, i18n)
-            : undefined,
+      ? 'هواتف'
+      : selectedFeedInfo
+        ? getLocalizedFeedName(selectedFeedInfo, i18n)
+        : 'اكتشاف',
   )
   useOTAUpdates()
 
@@ -284,20 +282,14 @@ function HomeScreenReady({
           {...props}
           testID="homeScreenFeedTabs"
           onPressSelected={onPressSelected}
-          feeds={
-            hasSession
-              ? [
-                  {displayName: 'التوافقات', uri: COMPAT_FEED_DESCRIPTOR},
-                  {displayName: 'المخططات', uri: SCHEM_FEED_DESCRIPTOR},
-                  {displayName: 'هواتف', uri: PHONE_FEED_DESCRIPTOR},
-                  ...pinnedFeedInfos,
-                ]
-              : [{displayName: 'اكتشف', uri: DISCOVER_FEED_URI}]
-          }
+          feeds={[
+            {displayName: 'هواتف', uri: PHONE_FEED_DESCRIPTOR},
+            {displayName: 'اكتشاف', uri: DISCOVER_DESCRIPTOR},
+          ]}
         />
       )
     },
-    [onPressSelected, pinnedFeedInfos, demoMode, hasSession],
+    [onPressSelected, demoMode],
   )
 
   const renderFollowingEmptyState = useCallback(() => {
@@ -356,49 +348,24 @@ function HomeScreenReady({
       onPageSelected={onPageSelected}
       onPageScrollStateChanged={onPageScrollStateChanged}
       renderTabBar={renderTabBar}>
-      <HomePhoneXPage key="compatPage" tab="compat" />
-      <HomePhoneXPage key="schemPage" tab="schem" />
       <FeedPage
         key="phoneFeedPage"
         testID="phoneFeedPage"
         isPageFocused={maybeSelectedFeed === PHONE_FEED_DESCRIPTOR}
-        isPageAdjacent={Math.abs(selectedIndex - 2) === 1}
+        isPageAdjacent={Math.abs(selectedIndex - 0) === 1}
         feed={PHONE_FEED_DESCRIPTOR}
         renderEmptyState={renderCustomFeedEmptyState}
         feedInfo={PHONE_FEED_INFO}
       />
-      {pinnedFeedInfos.map((feedInfo, index) => {
-        const feed = feedInfo.feedDescriptor
-        const pageIndex = index + 3
-        if (feed === 'following') {
-          return (
-            <FeedPage
-              key={feed}
-              testID="followingFeedPage"
-              isPageFocused={maybeSelectedFeed === feed}
-              isPageAdjacent={Math.abs(selectedIndex - pageIndex) === 1}
-              feed={feed}
-              feedParams={homeFeedParams}
-              renderEmptyState={renderFollowingEmptyState}
-              renderEndOfFeed={FollowingEndOfFeed}
-              feedInfo={feedInfo}
-            />
-          )
-        }
-        const savedFeedConfig = feedInfo.savedFeed
-        return (
-          <FeedPage
-            key={feed}
-            testID="customFeedPage"
-            isPageFocused={maybeSelectedFeed === feed}
-            isPageAdjacent={Math.abs(selectedIndex - pageIndex) === 1}
-            feed={feed}
-            renderEmptyState={renderCustomFeedEmptyState}
-            savedFeedConfig={savedFeedConfig}
-            feedInfo={feedInfo}
-          />
-        )
-      })}
+      <FeedPage
+        key="discoverFeedPage"
+        testID="discoverFeedPage"
+        isPageFocused={maybeSelectedFeed === DISCOVER_DESCRIPTOR}
+        isPageAdjacent={Math.abs(selectedIndex - 1) === 1}
+        feed={DISCOVER_DESCRIPTOR}
+        renderEmptyState={renderCustomFeedEmptyState}
+        feedInfo={DISCOVER_FEED_INFO}
+      />
     </Pager>
   ) : (
     <Pager

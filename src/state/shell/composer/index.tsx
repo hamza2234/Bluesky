@@ -141,11 +141,16 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
        */
       cancelPendingPurge()
       setState(prevOpts => {
-        if (prevOpts) {
-          // Never replace an already open composer.
-          return prevOpts
+        if (!prevOpts) return opts
+        /*
+         * A composer left over from a previous action must not swallow the new
+         * one: that is how a reply ends up published as a standalone post,
+         * because the stale state has no `replyTo`.
+         */
+        if (opts.replyTo && prevOpts.replyTo?.uri !== opts.replyTo.uri) {
+          return opts
         }
-        return opts
+        return prevOpts
       })
     }
   })
