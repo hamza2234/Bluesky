@@ -241,7 +241,7 @@ const COMMUNITY_POSTS = 40
 const COMMUNITY_WINDOW = 30 * DAY
 
 const AD_PREFIX = 'ads/'
-const AD_MAX_BYTES = 4 * 1024 * 1024
+const AD_MAX_BYTES = 2 * 1024 * 1024
 const AD_EXT_MIME: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -308,6 +308,14 @@ async function serveAdImage(env: Env, name: string): Promise<Response> {
   return new Response(obj.body, {headers})
 }
 
+/** فك ترميز base64 بحلقة بسيطة: أسرع وأخف من Uint8Array.from على الصور الكبيرة. */
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
 async function createAnnouncement(
   env: Env,
   body: Record<string, unknown>,
@@ -323,7 +331,7 @@ async function createAnnouncement(
   if (imageB64) {
     const ext = String(body.imageExt ?? 'png').toLowerCase().replace(/[^a-z]/g, '')
     if (!AD_EXT_MIME[ext]) throw new HttpError(400, 'صيغة الصورة غير مدعومة')
-    const bytes = Uint8Array.from(atob(imageB64), c => c.charCodeAt(0))
+    const bytes = b64ToBytes(imageB64)
     if (!bytes.length) throw new HttpError(400, 'الصورة فارغة')
     if (bytes.length > AD_MAX_BYTES) throw new HttpError(413, 'الصورة كبيرة (أقصى 4MB)')
     const name = `${id}.${ext}`
@@ -708,7 +716,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 <title>تحميل PhoneX</title>
 <body style="font-family:system-ui;background:#0b0b0f;color:#fff;text-align:center;padding:48px 20px">
 <h1 style="font-size:26px">تحميل PhoneX</h1>
-<p style="color:#9aa0a6">الإصدار 53 — ثبّته فوق النسخة الحالية دون حذف البيانات</p>
+<p style="color:#9aa0a6">الإصدار 55 — ثبّته فوق النسخة الحالية دون حذف البيانات</p>
 <a href="/download/PhoneX.apk" style="display:inline-block;margin-top:24px;padding:16px 36px;background:#1d9bf0;color:#fff;border-radius:999px;text-decoration:none;font-weight:700">تحميل APK</a>
 <p style="color:#666;font-size:13px;margin-top:32px">إن لم يبدأ التحميل، اضغط مطوّلاً على الزر ثم «تنزيل الرابط».</p>
 </body></html>`,

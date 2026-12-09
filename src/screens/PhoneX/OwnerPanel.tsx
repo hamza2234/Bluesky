@@ -239,6 +239,11 @@ export function OwnerPanel({
         setMsg('صيغة الصورة غير مدعومة — استخدم JPG أو PNG')
         return
       }
+      // حد الخادم 2MB على البايتات؛ base64 يضخّم الحجم نحو 1.37x.
+      if (asset.base64.length > 2_700_000) {
+        setMsg('الصورة كبيرة — اختر صورة أصغر من 2MB')
+        return
+      }
       setAdImage({b64: asset.base64, ext})
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : 'تعذّر اختيار الصورة')
