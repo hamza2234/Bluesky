@@ -619,3 +619,32 @@ ws.on('open', () => ws.send(JSON.stringify({version: 2, method: 'reload'})))
 ```
 
 The message socket requires protocol `version: 2`. Do not send an `Origin` header unless it matches the dev server host, or the trust check will reject the connection.
+
+## PhoneX fork (branch `phonex-isolated`)
+
+Fork of Bluesky at `hamza2234/Bluesky`, plus a standalone backend in `story-api/`
+(Cloudflare Worker + D1 + R2 + KV) that serves subscriptions, compatibility
+data, schematics and the APK download.
+
+Key places:
+
+- `src/screens/PhoneX/` – `PhoneXScreen` (compat/schem tabs), `CompatScreen`,
+  `SchematicsScreen`, `OwnerPanel`.
+- `src/features/phonex/` – API client, i18n, theme, `SupportFab`.
+- `src/view/screens/Home.tsx` – home pager; deliberately only two tabs
+  (هواتف, اكتشاف). Compat and schematics are reached from the bottom bar.
+- `src/lib/api/feed/phone.ts` – phone feed; replies are filtered out so comments
+  never surface as standalone posts.
+
+Release pipeline (no EAS account needed):
+
+1. Bump `versionCode` in `app.config.js`.
+2. `git push origin phonex-isolated`.
+3. `GH_TOKEN=$GITHUB_TOKEN gh workflow run build-phonex-apk.yml --ref phonex-isolated`
+   (~30 min; publishes a GitHub Release `phonex-apk-<run_number>`).
+4. `gh run download <id> -n PhoneX-APK`, then
+   `npx wrangler r2 object put "s-finder/download/PhoneX.apk" --file=PhoneX.apk --content-type=application/vnd.android.package-archive --remote`
+   so the link `https://story-api.hmzzhproxy29127.workers.dev/download/PhoneX.apk` serves it.
+
+Never upload to Google Play without explicit approval. Never modify
+`/workspace/phonex-original`.
