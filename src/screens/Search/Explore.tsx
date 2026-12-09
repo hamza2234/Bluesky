@@ -41,9 +41,9 @@ import {
   StarterPackCardSkeleton,
 } from '#/screens/Search/components/StarterPackCard'
 import {ExploreInterestsCard} from '#/screens/Search/modules/ExploreInterestsCard'
+import {ExplorePhonePosts} from '#/screens/Search/modules/ExplorePhonePosts'
 import {ExploreTrendingTopics} from '#/screens/Search/modules/ExploreTrendingTopics'
 import {ExploreTrendingVideos} from '#/screens/Search/modules/ExploreTrendingVideos'
-import {ExplorePhonePosts} from '#/screens/Search/modules/ExplorePhonePosts'
 import {atoms as a, native, platform, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button} from '#/components/Button'
@@ -315,8 +315,11 @@ export function Explore({
 
   const qc = useQueryClient()
   const [isPTR, setIsPTR] = useState(false)
+  // يتغيّر مع كل سحب للتحديث فيبدّل وسوم وحدة صيانة الهواتف ومنشوراتها.
+  const [phoneRound, setPhoneRound] = useState(0)
   const onPTR = useCallback(async () => {
     setIsPTR(true)
+    setPhoneRound(r => r + 1)
     await Promise.all([
       qc.resetQueries({
         queryKey: createGetTrendsQueryKey(),
@@ -812,7 +815,7 @@ export function Explore({
           return <ExploreTrendingVideos />
         }
         case 'phonePosts': {
-          return <ExplorePhonePosts />
+          return <ExplorePhonePosts refreshToken={phoneRound} />
         }
         case 'profile': {
           return (
@@ -1085,6 +1088,7 @@ export function Explore({
       useFullExperience,
       l,
       fetchNextPageFeedPreviews,
+      phoneRound,
     ],
   )
 

@@ -5,7 +5,7 @@ import {atoms as a, native, useTheme} from '#/alf'
 import {borderRadius} from '#/alf/tokens'
 import {Button} from '#/components/Button'
 import {Text} from '#/components/Typography'
-import {type HandleSuggestionsProps} from './shared'
+import {type HandleSuggestionsProps, shortHandle} from './shared'
 
 /**
  * Native: suggestions render inline beneath the availability error, animating
@@ -64,7 +64,7 @@ export function HandleSuggestions({
               a.border_b_0,
             ],
           ]}>
-          <Text style={[a.text_md]}>{suggestion.handle}</Text>
+          <Text style={[a.text_md]}>{shortHandle(suggestion.handle)}</Text>
           <Text style={[a.text_sm, {color: t.palette.positive_700}]}>
             <Trans comment="Shown next to an available username suggestion in the account creation flow">
               Available

@@ -14,3 +14,11 @@ export type HandleSuggestionsProps = {
    */
   sift: UseSiftReturn
 }
+
+/**
+ * الاقتراح يظهر للمستخدم باسم مختصر بلا نطاق الشبكة (bsky.social)، كما لا
+ * يُعرض النطاق في أي مكان آخر من التطبيق.
+ */
+export function shortHandle(handle: string): string {
+  return handle.replace(/\.bsky\.social$/i, '')
+}

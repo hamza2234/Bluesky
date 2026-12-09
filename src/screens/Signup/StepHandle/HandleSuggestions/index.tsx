@@ -5,7 +5,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
 import {type com} from '#/lexicons'
-import {type HandleSuggestionsProps} from './shared'
+import {type HandleSuggestionsProps, shortHandle} from './shared'
 
 type Suggestion = com.atproto.temp.checkHandleAvailability.Suggestion & {
   key: string
@@ -83,7 +83,7 @@ function SuggestionRow({
         t.atoms.border_contrast_low,
         (active || s.hovered || s.pressed) && t.atoms.bg_contrast_25,
       ]}>
-      <Text style={[a.text_md]}>{item.handle}</Text>
+      <Text style={[a.text_md]}>{shortHandle(item.handle)}</Text>
       <Text style={[a.text_sm, {color: t.palette.positive_700}]}>
         <Trans comment="Shown next to an available username suggestion in the account creation flow">
           Available

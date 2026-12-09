@@ -1,17 +1,10 @@
-import {useTheme} from '#/alf'
 import {useEffect, useState} from 'react'
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import {Modal, Pressable, StyleSheet, Text, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {WebView} from 'react-native-webview'
 
-import {PX, palette} from './theme'
 import {phoneXText} from './i18n'
+import {PX} from './theme'
 
 function jsString(value: string): string {
   return value
@@ -30,11 +23,11 @@ const ENGINE = `
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:-apple-system,system-ui,sans-serif;
     -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-  #stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#000}
-  #content{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0;will-change:transform}
+  #stage{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#000;contain:paint}
+  #content{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0}
   #content img{display:block;max-width:none;image-rendering:auto}
   .page{position:relative;background:#fff;margin:0 auto 12px;box-shadow:0 2px 14px #000a;width:max-content}
-  .page canvas{display:block}
+  .page canvas{display:block;background:#fff}
   .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
   .wm span{color:rgba(0,0,0,.06);font-size:22px;font-weight:900;transform:rotate(-28deg);white-space:nowrap}
   #hud{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:10px;
@@ -134,6 +127,11 @@ ${ENGINE}
   var E=window.__engine;
   var img=new Image();
   img.onload=function(){
+    /*
+     * الصورة الضخمة تتجاوز حدّ نسيج WebView فتظهر مناطق سوداء عند التكبير؛
+     * نقيّد العرض المرسوم ونترك التكبير للـ CSS.
+     */
+    if(img.naturalWidth>3000){img.style.width='3000px';img.style.height='auto';}
     var wrap=document.createElement('div');
     wrap.style.position='relative';wrap.style.display='inline-block';
     wrap.appendChild(img);
@@ -163,48 +161,59 @@ ${ENGINE}
 <script>
 (function(){
   var E=window.__engine, doc=null, base=1, pages=[], timer=null;
-  var DPR=Math.min(window.devicePixelRatio||1,3);
-  var MAXW=4096;
+  var DPR=Math.min(window.devicePixelRatio||1,2);
+  /*
+   * WebView على أندرويد لا يرسم لوحة قماشية تتجاوز حدّه (غالبًا 2048–4096 بكسل
+   * لكل بعد، وتقلّ مع الذاكرة)، فكانت الصفحة تظهر نصفها أسود. نقيّد كل لوحة
+   * بهذا الحد ونترك التكبير للـ CSS.
+   */
+  var MAXSIDE=2048;
   function renderPage(i,quality){
     var p=pages[i]; if(!p||p.rendering) return;
-    var vpCss=p.page.getViewport({scale:base});
-    var target=base*quality;
-    if(vpCss.width*target*DPR>MAXW) target=MAXW/(vpCss.width*DPR);
-    if(p.renderedQuality&&p.renderedQuality>=target*0.98) return;
+    var q=Math.min(Math.min(quality,6), MAXSIDE/Math.max(1,p.cssW*DPR));
+    var cssW=p.cssW, cssH=p.cssH;
+    var qEff=q;
+    if(cssW*qEff*DPR>MAXSIDE) qEff=MAXSIDE/(cssW*DPR);
+    if(cssH*qEff*DPR>MAXSIDE) qEff=MAXSIDE/(cssH*DPR);
+    if(p.renderedQuality&&p.renderedQuality>=qEff*0.98) return;
+    var w=Math.max(1,Math.floor(cssW*qEff*DPR));
+    var h=Math.max(1,Math.floor(cssH*qEff*DPR));
     p.rendering=true;
-    var vp=p.page.getViewport({scale:target});
+    var vp=p.page.getViewport({scale:qEff});
     var off=document.createElement('canvas');
-    off.width=Math.floor(vp.width*DPR);
-    off.height=Math.floor(vp.height*DPR);
+    off.width=Math.max(1,w); off.height=Math.max(1,h);
     var octx=off.getContext('2d');
-    octx.setTransform(1,0,0,1,0,0);
-    octx.scale(DPR,DPR);
-    p.page.render({canvasContext:octx,viewport:vp}).promise.then(function(){
-      var canvas=p.canvas, ctx=canvas.getContext('2d');
-      canvas.width=off.width;
-      canvas.height=off.height;
-      canvas.style.width=Math.floor(vpCss.width)+'px';
-      canvas.style.height=Math.floor(vpCss.height)+'px';
-      ctx.setTransform(1,0,0,1,0,0);
-      ctx.drawImage(off,0,0);
-      p.renderedQuality=target;p.rendering=false;
+    p.page.render({
+      canvasContext:octx,
+      viewport:vp,
+      transform: DPR!==1?[DPR,0,0,DPR,0,0]:null,
+    }).promise.then(function(){
+      /*
+       * نرسم في لوحة منفصلة ثم نبدّلها، فتبقى الصورة القديمة معروضة حتى تجهز
+       * الجديدة — بدل أن تُفرَّغ اللوحة وتظهر سوداء لحظة إعادة الرسم.
+       */
+      var next=document.createElement('canvas');
+      next.width=off.width; next.height=off.height;
+      next.style.width=cssW+'px'; next.style.height=cssH+'px';
+      next.style.display='block';
+      next.getContext('2d').drawImage(off,0,0);
+      if(p.canvas&&p.canvas.parentNode){
+        p.canvas.parentNode.replaceChild(next,p.canvas);
+      }
+      p.canvas=next;
+      p.renderedQuality=qEff;p.rendering=false;
+      off.width=off.height=0;
     }).catch(function(){p.rendering=false;});
   }
-  function renderAll(q){ for(var i=0;i<pages.length;i++) renderPage(i,q); }
-  function visiblePages(){
-    var st=E.stage.getBoundingClientRect(), out=[];
+  function renderVisible(q){
+    if(!doc) return;
+    var st=E.stage.getBoundingClientRect();
     for(var i=0;i<pages.length;i++){
       var r=pages[i].canvas.getBoundingClientRect();
-      if(r.bottom>st.top-80&&r.top<st.bottom+80) out.push(i);
+      if(r.bottom>st.top-600&&r.top<st.bottom+600) renderPage(i,q);
     }
-    return out;
   }
-  function sharpNow(){
-    if(!doc) return;
-    var q=Math.min(8,Math.max(2,E.getScale()));
-    var vis=visiblePages();
-    for(var i=0;i<vis.length;i++) renderPage(vis[i],q);
-  }
+  function sharpNow(){ renderVisible(Math.min(6,Math.max(2,E.getScale()))); }
   E.setZoomEnd(function(){ if(timer) clearTimeout(timer); timer=setTimeout(sharpNow,220); });
   function start(){
     var W=window.innerWidth;
@@ -214,13 +223,18 @@ ${ENGINE}
       for(var n=1;n<=doc.numPages;n++){
         jobs.push((function(num){
           return doc.getPage(num).then(function(pg){
+            var vpCss=pg.getViewport({scale:base});
             var wrap=document.createElement('div');wrap.className='page';
             var canvas=document.createElement('canvas');
+            canvas.style.width=Math.floor(vpCss.width)+'px';
+            canvas.style.height=Math.floor(vpCss.height)+'px';
+            canvas.style.display='block';
             wrap.appendChild(canvas);
             if("${wm}"){var w=document.createElement('div');w.className='wm';
               var sp=document.createElement('span');sp.textContent="${wm}";w.appendChild(sp);wrap.appendChild(w);}
             E.content.appendChild(wrap);
-            pages.push({page:pg,canvas:canvas,renderedQuality:0,rendering:false});
+            pages.push({page:pg,canvas:canvas,cssW:Math.floor(vpCss.width),
+              cssH:Math.floor(vpCss.height),renderedQuality:0,rendering:false});
           });
         })(n));
       }
@@ -228,9 +242,9 @@ ${ENGINE}
     }).then(function(){
       E.msg.style.display='none';
       E.setFitMode('width');
-      renderAll(2);
       E.fit();
-      setTimeout(function(){renderAll(2);E.fit();},80);
+      renderPage(0,2);
+      setTimeout(function(){renderVisible(1.6);E.fit();},80);
     }).catch(function(e){E.fail('تعذّر عرض المخطط: '+(e&&e.message?e.message:'خطأ'));});
   }
   var WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -250,7 +264,8 @@ ${ENGINE}
 }
 
 function buildHtml(url: string, watermark: string, kind = ''): string {
-  if (IMAGE_EXT.has(String(kind).toLowerCase())) return imageHtml(url, watermark)
+  if (IMAGE_EXT.has(String(kind).toLowerCase()))
+    return imageHtml(url, watermark)
   return pdfHtml(url, watermark)
 }
 
@@ -269,7 +284,6 @@ export function SchematicViewer({
   kind?: string
   onClose: () => void
 }) {
-  const c = palette(useTheme().name)
   const T = phoneXText()
   const insets = useSafeAreaInsets()
   const [error, setError] = useState<string | null>(null)
@@ -289,7 +303,10 @@ export function SchematicViewer({
           <Text style={[styles.title, {color: '#fff'}]} numberOfLines={1}>
             {title || T.schematic}
           </Text>
-          <Pressable onPress={onClose} style={styles.close}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={styles.close}>
             <Text style={styles.closeText}>{T.close}</Text>
           </Pressable>
         </View>
@@ -337,6 +354,11 @@ const styles = StyleSheet.create({
   },
   closeText: {fontSize: 13, fontWeight: '800', color: '#fff'},
   web: {flex: 1, backgroundColor: '#000'},
-  center: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
   error: {fontSize: 14, textAlign: 'center', lineHeight: 22},
 })

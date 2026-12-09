@@ -1,5 +1,4 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react'
-import {DISCOVER_FEED_URI} from '#/lib/constants'
 import {
   I18nManager,
   type ListRenderItem,
@@ -19,11 +18,11 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated'
-import {scheduleOnRN} from 'react-native-worklets'
 import {
   useSafeAreaFrame,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context'
+import {scheduleOnRN} from 'react-native-worklets'
 import {useEvent, useEventListener} from 'expo'
 import {Image, type ImageStyle} from 'expo-image'
 import {LinearGradient} from 'expo-linear-gradient'
@@ -46,7 +45,7 @@ import {
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
 import {getCurrentState, useOnAppStateChange} from '#/lib/appState'
-import {HITSLOP_20} from '#/lib/constants'
+import {DISCOVER_FEED_URI} from '#/lib/constants'
 import {useHaptics} from '#/lib/haptics'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
@@ -67,6 +66,7 @@ import {useIsRTL} from '#/lib/rtl'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {cleanError} from '#/lib/strings/errors'
 import {sanitizeDisplayHandle} from '#/lib/strings/handles'
+import {postTimestamp} from '#/lib/strings/time'
 import {logger} from '#/logger'
 import {
   POST_TOMBSTONE,
@@ -138,12 +138,11 @@ import {
   useFeedItemFeedback,
 } from '#/features/feedFeedback'
 import {usePostFeedQuery as useFollowingV2PostFeedQuery} from '#/features/followingV2/home/queries/postFeed'
+import {SupportFab} from '#/features/phonex/SupportFab'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {ReelsCommentsSheet} from './components/CommentsSheet'
 import {Scrubber, VIDEO_PLAYER_BOTTOM_INSET} from './components/Scrubber'
-import {postTimestamp} from '#/lib/strings/time'
-import {SupportFab} from '#/features/phonex/SupportFab'
 
 function createThreeVideoPlayers(
   sources?: [string, string, string],
@@ -307,11 +306,9 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
       case 'author':
         return `author|${params.did}|${params.filter}` as const
       case 'phonex':
-        return (
-          reelsTab === 'discover'
-            ? `feedgen|${DISCOVER_FEED_URI}`
-            : 'phonex|phone'
-        ) as unknown as FeedDescriptor
+        return (reelsTab === 'discover'
+          ? `feedgen|${DISCOVER_FEED_URI}`
+          : 'phonex|phone') as unknown as FeedDescriptor
       default:
         throw new Error(`Invalid video feed params ${JSON.stringify(params)}`)
     }
@@ -424,23 +421,58 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
   const currentIndexRef = useRef(0)
 
   /*
+   * مصدر واحد للصوت: أي مشغّل غير الحالي يُسكت فورًا عند تبديل العنصر، حتى لو
+   * تخطّى التمرير السريع عنصرًا فبقي مشغّله يعمل مع الجديد.
+   */
+  useEffect(() => {
+    if (!players) return
+    players.forEach((p, i) => {
+      if (i === currentIndex % 3) return
+      try {
+        p.pause()
+      } catch {}
+    })
+  }, [players, currentIndex])
+
+  // عند مغادرة الشاشة لا يبقى أي صوت يعمل في الخلفية.
+  useEffect(() => {
+    if (isFocused) return
+    players?.forEach(p => {
+      try {
+        p.pause()
+      } catch {}
+    })
+  }, [isFocused, players])
+
+  /*
    * Reels run dry when a page holds no videos: the list falls through to the
    * footer, which fills the screen with the loading spinner and then black.
    * Keep pulling pages in the background until a few videos are queued, and
    * stop after a run of pages that bring none.
    */
   const dryPagesRef = useRef(0)
+  const [isExhausted, setIsExhausted] = useState(false)
   useEffect(() => {
     if (!hasNextPage || isFetchingNextPage) return
     if (videos.length - currentIndex >= 3) {
       dryPagesRef.current = 0
+      setIsExhausted(false)
       return
     }
-    if (dryPagesRef.current >= 10) return
+    if (dryPagesRef.current >= 10) {
+      // لا مزيد من المقاطع: نُنهي التحميل بدل مؤشر يدور إلى الأبد.
+      setIsExhausted(true)
+      return
+    }
     dryPagesRef.current += 1
     void fetchNextPage()
-  }, [videos.length, currentIndex, hasNextPage, isFetchingNextPage, fetchNextPage])
-
+  }, [
+    videos.length,
+    currentIndex,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  ])
 
   const scrollGesture = useNativeGesture()
 
@@ -593,7 +625,8 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
     currentIndexRef.current = 0
     setCurrentIndex(0)
     dryPagesRef.current = 0
-    Promise.resolve(refetch?.()).finally(() => {
+    setIsExhausted(false)
+    void Promise.resolve(refetch?.()).finally(() => {
       setIsRefreshing(false)
       listRef.current?.scrollToOffset({offset: 0, animated: false})
       updateVideoState(0)
@@ -642,12 +675,14 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
    * Silence the outgoing video the moment the finger moves, instead of
    * waiting for the next item to become fully visible and start playing.
    */
-  const pauseAllVideos = useCallback(() => {
-    players?.forEach(p => {
-      try {
-        p.pause()
-      } catch {}
-    })
+  /*
+   * إسكات المقطع الظاهر فقط عند بدء السحب: إيقاف المشغّلات الثلاثة كان يقطع
+   * تحميل المقطع التالي فيبدأ التشغيل متقطعًا بعد التمرير.
+   */
+  const pauseActiveVideo = useCallback(() => {
+    try {
+      players?.[currentIndexRef.current % 3]?.pause()
+    } catch {}
   }, [players])
 
   const resumeCurrentVideo = useCallback(() => {
@@ -671,8 +706,8 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
           pagingEnabled={true}
           ListFooterComponent={
             <ListFooter
-              hasNextPage={hasNextPage}
-              isFetchingNextPage={isFetchingNextPage}
+              hasNextPage={hasNextPage && !isExhausted}
+              isFetchingNextPage={isFetchingNextPage && !isExhausted}
               error={cleanError(error)}
               onRetry={fetchNextPage}
               height={height}
@@ -680,6 +715,16 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
               renderEndMessage={renderEndMessage}
               style={[a.justify_center, a.border_0]}
             />
+          }
+          ListEmptyComponent={
+            isExhausted || (!hasNextPage && !isFetchingNextPage) ? (
+              <View
+                style={[a.flex_1, a.justify_center, a.align_center, {height}]}>
+                <Text style={[a.text_md, a.text_center, {color: '#fff'}]}>
+                  لا توجد مقاطع الآن. اسحب للأسفل للتحديث.
+                </Text>
+              </View>
+            ) : undefined
           }
           onEndReached={() => {
             if (hasNextPage && !isFetchingNextPage) {
@@ -691,7 +736,7 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
           viewabilityConfig={viewabilityConfig}
           refreshing={isRefreshing}
           onRefresh={onRefresh}
-          onDragBegin={pauseAllVideos}
+          onDragBegin={pauseActiveVideo}
           onDragEnd={resumeCurrentVideo}
         />
       </GestureDetector>
@@ -997,7 +1042,31 @@ function VideoItemInner({
     }
   })
 
-  if (failed) return null
+  if (failed) {
+    // بدل الشاشة السوداء: نعرض صورة المقطع المصغّرة إن وُجدت.
+    const poster = embed.thumbnail
+    return (
+      <View
+        style={[
+          a.absolute,
+          {
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: fullBleed ? 0 : bottom + VIDEO_PLAYER_BOTTOM_INSET,
+          },
+        ]}>
+        {poster ? (
+          <Image
+            source={{uri: poster}}
+            style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}}
+            contentFit="cover"
+            accessibilityIgnoresInvertColors
+          />
+        ) : null}
+      </View>
+    )
+  }
 
   return (
     <VideoView

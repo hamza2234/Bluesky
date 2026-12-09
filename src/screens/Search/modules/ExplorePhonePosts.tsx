@@ -3,8 +3,8 @@ import {View} from 'react-native'
 
 import {useSearchPostsV2Query} from '#/state/queries/search-posts-v2'
 import {Post} from '#/view/com/post/Post'
-import {Text} from '#/components/Typography'
 import {useTheme} from '#/alf'
+import {Text} from '#/components/Typography'
 
 // الوسوم مخفية عن المستخدم — تُجلب منشوراتها فقط وتُدمج بلا تكرار.
 const PHONE_TAGS = [
@@ -16,47 +16,79 @@ const PHONE_TAGS = [
   'صيانة_مبايل',
   'اصلاح_الهواتف',
   'إصلاح_الهواتف',
+  'قطع_غيار',
+  'برمجة_هواتف',
+  'شاشة_هاتف',
+  'بطارية_هاتف',
 ]
+
+const PICK_COUNT = 4
+
+/*
+ * الوسوم كانت ثابتة فتظهر نفس المنشورات في كل مرة. نبدأ من موضع عشوائي عند
+ * تشغيل التطبيق، ونتقدّم عند كل سحب للتحديث.
+ */
+const LAUNCH_OFFSET = Math.floor(Math.random() * PHONE_TAGS.length)
+
+function pickTags(round: number): string[] {
+  const n = PHONE_TAGS.length
+  const start = (LAUNCH_OFFSET + round * PICK_COUNT) % n
+  return Array.from(
+    {length: PICK_COUNT},
+    (_, i) => PHONE_TAGS[(start + i * 3) % n],
+  )
+}
+
+function postTime(post: {indexedAt?: string; record?: unknown}): string {
+  const rec = post.record as {createdAt?: string} | undefined
+  return rec?.createdAt || post.indexedAt || ''
+}
 
 /**
  * وحدة «صيانة الهواتف» داخل اكتشف.
+ *
+ * `refreshToken` يتغيّر مع كل سحب للتحديث فيتبدّل اختيار الوسوم وتُجلب منشورات
+ * جديدة، بدل أن تبقى القائمة كما هي.
  */
-export function ExplorePhonePosts() {
+export function ExplorePhonePosts({refreshToken = 0}: {refreshToken?: number}) {
   const t = useTheme()
-  const q1 = useSearchPostsV2Query({query: `#${PHONE_TAGS[0]}`, sort: 'latest', languages: ['ar']})
-  const q2 = useSearchPostsV2Query({query: `#${PHONE_TAGS[1]}`, sort: 'latest', languages: ['ar']})
-  const q3 = useSearchPostsV2Query({query: `#${PHONE_TAGS[2]}`, sort: 'latest', languages: ['ar']})
-  const q4 = useSearchPostsV2Query({query: `#${PHONE_TAGS[3]}`, sort: 'latest', languages: ['ar']})
-  const q5 = useSearchPostsV2Query({query: `#${PHONE_TAGS[4]}`, sort: 'latest', languages: ['ar']})
-  const q6 = useSearchPostsV2Query({query: `#${PHONE_TAGS[5]}`, sort: 'latest', languages: ['ar']})
-  const q7 = useSearchPostsV2Query({query: `#${PHONE_TAGS[6]}`, sort: 'latest', languages: ['ar']})
-  const q8 = useSearchPostsV2Query({query: `#${PHONE_TAGS[7]}`, sort: 'latest', languages: ['ar']})
+  const tags = useMemo(() => pickTags(refreshToken), [refreshToken])
+
+  const q0 = useSearchPostsV2Query({
+    query: `#${tags[0]}`,
+    sort: 'latest',
+    languages: ['ar'],
+  })
+  const q1 = useSearchPostsV2Query({
+    query: `#${tags[1]}`,
+    sort: 'latest',
+    languages: ['ar'],
+  })
+  const q2 = useSearchPostsV2Query({
+    query: `#${tags[2]}`,
+    sort: 'latest',
+    languages: ['ar'],
+  })
+  const q3 = useSearchPostsV2Query({
+    query: `#${tags[3]}`,
+    sort: 'latest',
+    languages: ['ar'],
+  })
 
   const posts = useMemo(() => {
     const seen = new Set<string>()
-    const all = [q1, q2, q3, q4, q5, q6, q7, q8]
+    const all = [q0, q1, q2, q3]
       .flatMap(q => q.data?.pages.flatMap(p => p.posts) ?? [])
       .filter(p => {
         if (seen.has(p.uri)) return false
+        // الردود لا تظهر كمنشورات، مكانها شاشة التعليقات.
+        if ((p.record as {reply?: unknown} | undefined)?.reply) return false
         seen.add(p.uri)
         return true
       })
-    for (const p of all) {
-      const rec = p.record as {createdAt?: string} | undefined
-      if (rec?.createdAt) p.indexedAt = rec.createdAt as typeof p.indexedAt
-    }
-    all.sort((a, b) => (b.indexedAt || '').localeCompare(a.indexedAt || ''))
-    return all.slice(0, 6)
-  }, [
-    q1.data,
-    q2.data,
-    q3.data,
-    q4.data,
-    q5.data,
-    q6.data,
-    q7.data,
-    q8.data,
-  ])
+    all.sort((a, b) => postTime(b).localeCompare(postTime(a)))
+    return all.slice(0, 8)
+  }, [q0.data, q1.data, q2.data, q3.data])
 
   if (posts.length === 0) return null
 

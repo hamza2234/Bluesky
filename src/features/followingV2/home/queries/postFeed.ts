@@ -233,22 +233,31 @@ const PHONE_WIDE_TAGS = [
   'سعر هاتف',
 ]
 
+const PHONE_ALL_TAGS = Array.from(
+  new Set([PHONE_PRIMARY_TAG, ...PHONE_EXTRA_TAGS, ...PHONE_WIDE_TAGS]),
+)
+
+/**
+ * الوسم الأول هو الذي يملأ أعلى الخلاصة، فبقاؤه ثابتًا كان يجمّد الترتيب عند
+ * كل تحديث. نبدأ من موضع مختلف في كل تشغيل، ثم نتقدم بخطوة في كل صفحة، حتى
+ * يأتي أعلى الخلاصة من وسم آخر كل مرة.
+ */
+const PHONE_SESSION_SEED = Math.floor(Math.random() * PHONE_ALL_TAGS.length)
 let phonePageTick = 0
 
 function nextPhonePageTags(): string[] {
-  const all = [PHONE_PRIMARY_TAG, ...PHONE_EXTRA_TAGS]
-  const start = phonePageTick++ % PHONE_WIDE_TAGS.length
-  const wide = Array.from(
-    {length: 5},
-    (_, i) => PHONE_WIDE_TAGS[(start + i) % PHONE_WIDE_TAGS.length],
-  )
-  return [PHONE_PRIMARY_TAG, ...wide, ...all.slice(1, 4)]
+  const n = PHONE_ALL_TAGS.length
+  const start = (PHONE_SESSION_SEED + phonePageTick++ * 5) % n
+  const picks: string[] = []
+  for (let i = 0; i < 5; i++) {
+    picks.push(PHONE_ALL_TAGS[(start + i * 7) % n])
+  }
+  return Array.from(new Set(picks))
 }
 
 function nextPhoneTag(current: string): string {
-  const all = [PHONE_PRIMARY_TAG, ...PHONE_EXTRA_TAGS, ...PHONE_WIDE_TAGS]
-  const i = all.indexOf(current)
-  return all[(i + 1) % all.length]
+  const i = PHONE_ALL_TAGS.indexOf(current)
+  return PHONE_ALL_TAGS[(i + 1) % PHONE_ALL_TAGS.length]
 }
 
 export function usePostFeedQuery(
@@ -530,7 +539,11 @@ export function usePostFeedFetcher(feedDesc: FeedDescriptor) {
   ): Promise<FeedPageUnselected> => {
     const decoded = decodePhoneCursor(pageParam?.cursor)
 
-    const run = async (tag: string, cursor: string | undefined, lim: number) => {
+    const run = async (
+      tag: string,
+      cursor: string | undefined,
+      lim: number,
+    ) => {
       const res = await client.call(app.bsky.feed.searchPostsV2, {
         query: tag,
         limit: lim,
@@ -550,6 +563,8 @@ export function usePostFeedFetcher(feedDesc: FeedDescriptor) {
       for (const r of results) {
         for (const p of r.posts) {
           if (seen.has(p.uri)) continue
+          // الردود لا تظهر كمنشورات في الخلاصة؛ مكانها شاشة التعليقات.
+          if ((p.record as app.bsky.feed.post.Main | undefined)?.reply) continue
           seen.add(p.uri)
           feed.push({post: withRealTime(p)})
         }
@@ -566,12 +581,19 @@ export function usePostFeedFetcher(feedDesc: FeedDescriptor) {
       const tags = nextPhonePageTags()
       const settled = await Promise.allSettled(
         tags.map((tag, i) =>
-          run(tag, undefined, i === 0 ? limit : Math.max(6, limit / 2)),
+          run(tag, undefined, i === 0 ? limit : Math.max(8, limit / 2)),
         ),
       )
       const results = settled.flatMap((r, i) =>
         r.status === 'fulfilled' ? [{tag: tags[i], posts: r.value.posts}] : [],
       )
+      if (results.length === 0) {
+        // كل الوسوم فشلت: نرمي الخطأ بدل عرض خلاصة فارغة تبدو كأنها «لم تجلب».
+        const first = settled.find(
+          (r): r is PromiseRejectedResult => r.status === 'rejected',
+        )
+        throw first ? first.reason : new Error('phone feed: no results')
+      }
       const primary = settled[0]
       const primaryCursor =
         primary.status === 'fulfilled' ? primary.value.cursor : undefined
