@@ -214,6 +214,72 @@ async function saveUserSig(env: Env, did: string) {
     .run()
 }
 
+/**
+ * منشورات مستخدمي التطبيق، ليظهر ما ينشرونه في تبويب «هواتف» دون انتظار
+ * فهرس البحث. تُخزَّن دقيقة واحدة لأن النداء الواحد يستهلك ٢٥ طلبًا خارجيًا.
+ */
+const COMMUNITY_CACHE_KEY = 'community:feed:v1'
+const COMMUNITY_USERS = 25
+const COMMUNITY_POSTS = 40
+const COMMUNITY_WINDOW = 30 * DAY
+
+async function communityFeed(env: Env) {
+  const cached = await env.STORY_QUOTA.get(COMMUNITY_CACHE_KEY)
+  if (cached) return JSON.parse(cached) as {posts: unknown[]; updated_at: number}
+
+  const rows = await env.STORY_DB.prepare(
+    "SELECT did FROM story_users WHERE did LIKE 'did:%' ORDER BY COALESCE(device_at, 0) DESC LIMIT ?",
+  )
+    .bind(COMMUNITY_USERS)
+    .all<{did: string}>()
+
+  const since = Date.now() - COMMUNITY_WINDOW
+  const posts: Record<string, unknown>[] = []
+
+  await Promise.all(
+    (rows.results || []).map(async row => {
+      try {
+        const res = await fetch(
+          `https://api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(row.did)}&limit=6&filter=posts_no_replies`,
+        )
+        if (!res.ok) return
+        const data = (await res.json()) as {
+          feed?: {post?: Record<string, unknown>}[]
+        }
+        for (const item of data.feed || []) {
+          const post = item.post
+          if (!post || typeof post.uri !== 'string') continue
+          const record = post.record as {createdAt?: string} | undefined
+          const at = Date.parse(record?.createdAt || '')
+          if (!Number.isFinite(at) || at < since) continue
+          posts.push(post)
+        }
+      } catch {}
+    }),
+  )
+
+  const seen = new Set<string>()
+  const unique = posts
+    .filter(p => {
+      const uri = String(p.uri)
+      if (seen.has(uri)) return false
+      seen.add(uri)
+      return true
+    })
+    .sort((a, b) => {
+      const ta = Date.parse((a.record as {createdAt?: string})?.createdAt || '')
+      const tb = Date.parse((b.record as {createdAt?: string})?.createdAt || '')
+      return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0)
+    })
+    .slice(0, COMMUNITY_POSTS)
+
+  const payload = {posts: unique, updated_at: Date.now()}
+  await env.STORY_QUOTA.put(COMMUNITY_CACHE_KEY, JSON.stringify(payload), {
+    expirationTtl: 60,
+  })
+  return payload
+}
+
 async function logEvent(env: Env, did: string, kind: string, payload: string) {
   const last = await env.STORY_DB.prepare(
     'SELECT hash FROM story_sub_events ORDER BY id DESC LIMIT 1',
@@ -490,6 +556,10 @@ async function handle(req: Request, env: Env): Promise<Response> {
       .bind(id, body.did || null, body.platform || '', now, now)
       .run()
     return json({ok: true})
+  }
+
+  if (path === '/v1/community/feed' && req.method === 'GET') {
+    return json(await communityFeed(env))
   }
 
   if (path === '/v1/xapp/session' && req.method === 'POST') {

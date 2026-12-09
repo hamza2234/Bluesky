@@ -1,35 +1,67 @@
 import {type Client} from '@atproto/lex'
 
+import {BASE} from '#/features/phonex/api'
 import {app} from '#/lexicons'
+import {getAppLanguageAsContentLanguage} from '#/state/preferences/languages'
 import {type FeedAPI, type FeedAPIResponse} from './types'
 
-const PRIMARY_TAG = 'هواتف'
-const EXTRA_TAGS = [
+/** وسوم عربية: هواتف، صيانة، سوفت وير، قطع غيار. */
+const AR_TAGS = [
+  'هواتف',
   'هاتف',
   'جوال',
   'جوالات',
   'موبايل',
   'مبايل',
-  'صيانة هواتف',
-  'صيانة جوال',
-  'صيانة موبايل',
-  'قطع غيار هواتف',
-  'شاشة هواتف',
-  'شاشات هواتف',
-  'بطارية هواتف',
-  'برمجة هواتف',
+  'صيانة',
+  'صيانة_هواتف',
+  'صيانة_الهواتف',
+  'صيانة_موبايل',
+  'صيانة_جوال',
+  'اصلاح_الهواتف',
+  'إصلاح_الهواتف',
+  'برمجة_هواتف',
+  'برمجة_الجوال',
+  'سوفت_وير',
+  'سوفتوير',
+  'فلاشة',
+  'تحديث_اندرويد',
+  'شاشة_هواتف',
+  'بطارية_هواتف',
+  'قطع_غيار',
+  'هاردوير',
   'ايفون',
   'سامسونج',
   'شاومي',
   'ريلمي',
   'هواوي',
+  'اوبو',
+  'فيفو',
+  'انفينكس',
+  'تكنو',
 ]
 
-function encodeCursor(tag: string, cursor?: string) {
-  return JSON.stringify({tag, cursor})
+/** وسوم إنجليزية تظهر بعد العربية. */
+const EN_TAGS = [
+  'phone repair',
+  'smartphone',
+  'firmware',
+  'android update',
+  'iphone repair',
+  'screen replacement',
+  'battery replacement',
+  'custom rom',
+]
+
+const ALL_TAGS = [...AR_TAGS, ...EN_TAGS]
+
+type Cursor = {tag: string; cursor?: string}
+
+function encodeCursor(tag: string, cursor?: string): string {
+  return JSON.stringify({tag, cursor} satisfies Cursor)
 }
 
-function decodeCursor(raw: string): {tag: string; cursor?: string} | null {
+function decodeCursor(raw: string): Cursor | null {
   try {
     const parsed = JSON.parse(raw) as {tag?: unknown; cursor?: unknown}
     if (typeof parsed.tag !== 'string') return null
@@ -42,13 +74,6 @@ function decodeCursor(raw: string): {tag: string; cursor?: string} | null {
   }
 }
 
-/** Stay on the current tag while it pages, then move to the next one. */
-function nextCursor(tags: string[], index: number, cursor?: string) {
-  if (cursor) return encodeCursor(tags[index], cursor)
-  const nextTag = tags[index + 1]
-  return nextTag ? encodeCursor(nextTag) : undefined
-}
-
 function withRealTime(
   post: app.bsky.feed.defs.PostView,
 ): app.bsky.feed.defs.PostView {
@@ -59,17 +84,22 @@ function withRealTime(
   return post
 }
 
+function isArabic(post: app.bsky.feed.defs.PostView): boolean {
+  const rec = post.record as {langs?: string[]} | undefined
+  return !!rec?.langs?.some(l => l === 'ar' || l.startsWith('ar-'))
+}
+
 /**
- * A feed over phone-related hashtags, merged into one stream. Used by the
- * "هواتف" Home tab, so it goes through the same feed engine as Discover.
+ * تغذية «هواتف»: تجمع وسوم الصيانة والهواتف والسوفت وير، وتضع العربية قبل
+ * الإنجليزية حين تكون لغة التطبيق عربية، وتضيف منشورات مستخدمي فون إكس من
+ * خادمنا أولًا كي تظهر منشوراتهم الجديدة بسرعة.
  */
 export class PhoneFeedAPI implements FeedAPI {
   client: Client
-  /** Tags walked for the current pagination chain, in order. */
-  private tags: string[] = [PRIMARY_TAG, ...EXTRA_TAGS]
   private tagIndex = 0
-  /** Bumped on every top-page fetch so refresh lands on other tags. */
   private rotation = -1
+  private seen = new Set<string>()
+  private community: app.bsky.feed.defs.PostView[] | null = null
 
   constructor({client}: {client: Client}) {
     this.client = client
@@ -93,21 +123,42 @@ export class PhoneFeedAPI implements FeedAPI {
     )
   }
 
+  /**
+   * منشورات مستخدمي التطبيق من خادم Story. تُقرأ مرة لكل تحميل، وإن تعذّر
+   * الوصول إليها نكمل بالبحث وحده.
+   */
+  private async loadCommunity(signal?: AbortSignal) {
+    if (this.community) return this.community
+    try {
+      const res = await fetch(`${BASE}/v1/community/feed?limit=40`, {signal})
+      if (!res.ok) return (this.community = [])
+      const data = (await res.json()) as {
+        posts?: app.bsky.feed.defs.PostView[]
+      }
+      this.community = Array.isArray(data.posts) ? data.posts : []
+    } catch {
+      this.community = []
+    }
+    return this.community
+  }
+
+  /** كل سحب للتحديث يبدأ من وسم آخر، فتأتي منشورات مختلفة. */
   private startChain() {
-    /*
-     * كل سحب للتحديث يبدأ من وسم مختلف. التمرير على الوسم نفسه كان يعيد نفس
-     * المنشورات فيبدو أن التحديث لا يعمل. الدورة الأولى تبقى على الوسم
-     * الأساسي كي تكون الشاشة الأولى هي الأكثر صلة بالموضوع.
-     */
-    const all = [PRIMARY_TAG, ...EXTRA_TAGS]
     this.rotation += 1
-    const offset = this.rotation % all.length
-    this.tags = [...all.slice(offset), ...all.slice(0, offset)]
-    this.tagIndex = 0
+    this.tagIndex = this.rotation % ALL_TAGS.length
+    this.seen.clear()
+  }
+
+  private rank(feed: app.bsky.feed.defs.FeedViewPost[]) {
+    if (getAppLanguageAsContentLanguage() !== 'ar') return feed
+    // الفرز مستقر: العربية أولًا مع بقاء ترتيب الحداثة داخل كل مجموعة.
+    return [...feed].sort(
+      (a, b) => Number(isArabic(b.post)) - Number(isArabic(a.post)),
+    )
   }
 
   async peekLatest(): Promise<app.bsky.feed.defs.FeedViewPost> {
-    const data = await this.search(PRIMARY_TAG, 1)
+    const data = await this.search(AR_TAGS[0], 1)
     const post = data.posts[0]
     if (!post) throw new Error('No phone posts')
     return {post: withRealTime(post)}
@@ -122,30 +173,48 @@ export class PhoneFeedAPI implements FeedAPI {
     limit: number
     signal?: AbortSignal
   }): Promise<FeedAPIResponse> {
-    let innerCursor: string | undefined
+    const decoded = cursor ? decodeCursor(cursor) : null
     if (!cursor) {
       this.startChain()
-    } else {
-      const decoded = decodeCursor(cursor)
-      if (decoded) {
-        const at = this.tags.indexOf(decoded.tag)
-        this.tagIndex = at === -1 ? 0 : at
-        innerCursor = decoded.cursor
+    } else if (decoded) {
+      const at = ALL_TAGS.indexOf(decoded.tag)
+      if (at !== -1) this.tagIndex = at
+    }
+
+    const collected: app.bsky.feed.defs.FeedViewPost[] = []
+
+    if (!cursor) {
+      const community = await this.loadCommunity(signal)
+      for (const post of community) {
+        if (this.seen.has(post.uri)) continue
+        this.seen.add(post.uri)
+        collected.push({post: withRealTime(post)})
       }
     }
 
-    for (let attempt = 0; attempt < this.tags.length; attempt++) {
-      const tag = this.tags[this.tagIndex] ?? PRIMARY_TAG
+    let innerCursor = decoded?.cursor
+    let nextTagCursor: string | undefined
+    let tag = ALL_TAGS[this.tagIndex] ?? AR_TAGS[0]
+
+    // املأ الصفحة من الوسم الحالي، وانتقل للوسم التالي إن كان فارغًا.
+    for (let hops = 0; hops < ALL_TAGS.length; hops++) {
+      tag = ALL_TAGS[this.tagIndex] ?? AR_TAGS[0]
       const res = await this.search(tag, limit, innerCursor, signal)
-      const feed = res.posts.map(post => ({post: withRealTime(post)}))
-      if (feed.length > 0) {
-        const next = nextCursor(this.tags, this.tagIndex, res.cursor)
-        return {feed, cursor: next}
+      nextTagCursor = res.cursor
+      for (const post of res.posts) {
+        if (this.seen.has(post.uri)) continue
+        this.seen.add(post.uri)
+        collected.push({post: withRealTime(post)})
       }
-      this.tagIndex += 1
+      if (collected.length > 0) break
+      this.tagIndex = (this.tagIndex + 1) % ALL_TAGS.length
       innerCursor = undefined
     }
 
-    return {feed: [], cursor: undefined}
+    const next = nextTagCursor
+      ? encodeCursor(tag, nextTagCursor)
+      : encodeCursor(ALL_TAGS[(this.tagIndex + 1) % ALL_TAGS.length])
+
+    return {feed: this.rank(collected), cursor: next}
   }
 }

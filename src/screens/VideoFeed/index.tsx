@@ -947,16 +947,34 @@ function VideoItemInner({
     durationTracker.setPlaying(evt.isPlaying)
   })
 
+  const retriesRef = useRef(0)
+
+  useEffect(() => {
+    retriesRef.current = 0
+  }, [embed.playlist])
+
   useEventListener(player, 'statusChange', evt => {
     if (evt.status === 'error') {
       durationTracker.flush('error')
       /*
-       * Keep the thumbnail in place rather than a black frame; the pooled
-       * player is replaced with the right source on the next swipe.
+       * فشل التحميل كان يترك بطاقة معطّلة حتى يمرّر المستخدم. أعد تحميل
+       * المصدر مرتين قبل الاستسلام، ثم أبقِ الصورة المصغّرة بدل شاشة سوداء.
        */
+      if (retriesRef.current < 2) {
+        retriesRef.current += 1
+        const attempt = retriesRef.current
+        setTimeout(() => {
+          try {
+            player.replace(embed.playlist)
+            if (active) player.play()
+          } catch {}
+        }, 400 * attempt)
+        return
+      }
       setFailed(true)
     }
     if (evt.status === 'readyToPlay') {
+      retriesRef.current = 0
       setFailed(false)
       if (IS_ANDROID) setIsReady(true)
     }

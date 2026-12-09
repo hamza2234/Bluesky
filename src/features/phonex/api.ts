@@ -1,5 +1,5 @@
 // عميل خادم Story المستقل على Cloudflare. لا علاقة له بخادم فون إكس.
-const BASE = 'https://story-api.hmzzhproxy29127.workers.dev'
+export const BASE = 'https://story-api.hmzzhproxy29127.workers.dev'
 
 export class ApiError extends Error {
   status: number
