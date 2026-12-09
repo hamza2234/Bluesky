@@ -63,7 +63,7 @@ export function toNiceDomain(url: string): string {
   try {
     const urlp = new URL(url)
     if (`https://${urlp.host}` === BSKY_SERVICE) {
-      return 'Story'
+      return 'PhoneX'
     }
     return urlp.host ? urlp.host : url
   } catch (e) {
@@ -105,7 +105,7 @@ export function toNiceHostingUrl(url: string): string {
   try {
     const urlp = new URL(url)
     if (urlp.host.endsWith(BSKY_HOSTING_ENDSWITH)) {
-      return 'Story'
+      return 'PhoneX'
     }
     return urlp.host
   } catch {
