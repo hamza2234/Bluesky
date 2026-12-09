@@ -528,7 +528,9 @@ export default {
 async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url)
   if (req.method === 'OPTIONS') return new Response(null, {status: 204, headers: CORS})
-  if (req.method !== 'GET' && req.method !== 'POST') throw new HttpError(405, 'طريقة غير مسموحة')
+  if (req.method !== 'GET' && req.method !== 'POST' && req.method !== 'HEAD') {
+    throw new HttpError(405, 'طريقة غير مسموحة')
+  }
 
   const path = url.pathname
   const ip = req.headers.get('cf-connecting-ip') || 'unknown'
@@ -536,6 +538,35 @@ async function handle(req: Request, env: Env): Promise<Response> {
   await assertNotBanned(env, 'ip', ip)
 
   if (path === '/health') return json({ok: true, service: 'story-api'})
+
+  if (path === '/download' || path === '/download/') {
+    return new Response(
+      `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تحميل PhoneX</title>
+<body style="font-family:system-ui;background:#0b0b0f;color:#fff;text-align:center;padding:48px 20px">
+<h1 style="font-size:26px">تحميل PhoneX</h1>
+<p style="color:#9aa0a6">الإصدار 52 — يعمل فوق النسخة الحالية دون حذف البيانات</p>
+<a href="/download/PhoneX.apk" style="display:inline-block;margin-top:24px;padding:16px 36px;background:#1d9bf0;color:#fff;border-radius:999px;text-decoration:none;font-weight:700">تحميل APK</a>
+<p style="color:#666;font-size:13px;margin-top:32px">إن لم يبدأ التحميل، اضغط مطوّلاً على الزر ثم «تنزيل الرابط».</p>
+</body></html>`,
+      {headers: {'content-type': 'text/html; charset=utf-8'}},
+    )
+  }
+
+  if (path === '/download/PhoneX.apk') {
+    const obj = await env.STORY_SCHEMATICS.get('download/PhoneX.apk')
+    if (!obj) throw new HttpError(404, 'الملف غير موجود')
+    const headers = new Headers()
+    obj.writeHttpMetadata(headers)
+    headers.set('content-type', 'application/vnd.android.package-archive')
+    headers.set('content-disposition', 'attachment; filename="PhoneX.apk"')
+    headers.set('cache-control', 'public, max-age=300')
+    headers.set('etag', obj.httpEtag)
+    headers.set('content-length', String(obj.size))
+    headers.set('access-control-allow-origin', '*')
+    return new Response(req.method === 'HEAD' ? null : obj.body, {headers})
+  }
 
   const legal = legalResponse(path)
   if (legal) return legal
