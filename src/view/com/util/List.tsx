@@ -45,6 +45,10 @@ export type ListProps<ItemT = any> = Omit<
   headerOffset?: number
   refreshing?: boolean
   onRefresh?: () => void
+  /** Fired on the JS thread when the finger starts dragging the list. */
+  onDragBegin?: () => void
+  /** Fired on the JS thread when the finger lifts. */
+  onDragEnd?: () => void
   /** The index may be unavailable for native viewability tokens. */
   onItemSeen?: (item: ItemT, index: number | undefined) => void
   desktopFixedHeight?: number | boolean
@@ -65,6 +69,8 @@ let List = forwardRef<ListMethods, ListProps>(
       onScrolledDownChange,
       refreshing,
       onRefresh,
+      onDragBegin,
+      onDragEnd,
       onItemSeen,
       headerOffset,
       sideBorders,
@@ -115,10 +121,16 @@ let List = forwardRef<ListMethods, ListProps>(
     const scrollHandler = useAnimatedScrollHandler({
       onBeginDrag(e, ctx) {
         onBeginDragFromContext?.(e, ctx)
+        if (onDragBegin != null) {
+          scheduleOnRN(onDragBegin)
+        }
       },
       onEndDrag(e, ctx) {
         scheduleOnRN(updateActiveVideoViewAsync)
         onEndDragFromContext?.(e, ctx)
+        if (onDragEnd != null) {
+          scheduleOnRN(onDragEnd)
+        }
       },
       onScroll(e, ctx) {
         onScrollFromContext?.(e, ctx)

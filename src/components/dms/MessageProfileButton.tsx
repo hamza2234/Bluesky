@@ -32,13 +32,21 @@ export function MessageProfileButton({
       navigation.navigate('MessagesConversation', {conversation: convo.id})
     },
     onError: () => {
-      Toast.show(_(msg`Failed to create conversation`))
+      Toast.show(
+        _(
+          msg`لا يمكن بدء المحادثة. يجب المتابعة من الطرفين ورد المتابعة لغرض المراسلة.`,
+        ),
+      )
     },
   })
 
   const onPress = useCallback(() => {
     if (!convoAvailability?.canChat) {
-      Toast.show(_(msg`Failed to create conversation`))
+      Toast.show(
+        _(
+          msg`لا يمكن بدء المحادثة. يجب المتابعة من الطرفين ورد المتابعة لغرض المراسلة.`,
+        ),
+      )
       return
     }
 

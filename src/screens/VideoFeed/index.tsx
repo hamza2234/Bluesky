@@ -87,7 +87,7 @@ import {
 import {useProfileFollowMutationQueue} from '#/state/queries/profile'
 import {useRequireAuth, useSession} from '#/state/session'
 import {useSetLightStatusBar} from '#/state/shell/light-status-bar'
-import {List} from '#/view/com/util/List'
+import {List, type ListMethods} from '#/view/com/util/List'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {ThreadComposePrompt} from '#/screens/PostThread/components/ThreadComposePrompt'
 import {Header} from '#/screens/VideoFeed/components/Header'
@@ -328,7 +328,7 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
   const followingV2Query = useFollowingV2PostFeedQuery(feedDesc, feedParams, {
     enabled: isFollowingV2,
   })
-  const {data, error, hasNextPage, isFetchingNextPage, fetchNextPage} =
+  const {data, error, hasNextPage, isFetchingNextPage, fetchNextPage, refetch} =
     isFollowingV2 ? followingV2Query : legacyQuery
 
   const videos = useMemo(() => {
@@ -404,6 +404,26 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
   )
 
   const [currentIndex, setCurrentIndex] = useState(0)
+  const currentIndexRef = useRef(0)
+
+  /*
+   * Reels run dry when a page holds no videos: the list falls through to the
+   * footer, which fills the screen with the loading spinner and then black.
+   * Keep pulling pages in the background until a few videos are queued, and
+   * stop after a run of pages that bring none.
+   */
+  const dryPagesRef = useRef(0)
+  useEffect(() => {
+    if (!hasNextPage || isFetchingNextPage) return
+    if (videos.length - currentIndex >= 3) {
+      dryPagesRef.current = 0
+      return
+    }
+    if (dryPagesRef.current >= 10) return
+    dryPagesRef.current += 1
+    void fetchNextPage()
+  }, [videos.length, currentIndex, hasNextPage, isFetchingNextPage, fetchNextPage])
+
 
   const scrollGesture = useNativeGesture()
 
@@ -549,6 +569,20 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
     [videos, players],
   )
 
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const listRef = useRef<ListMethods | null>(null)
+  const onRefresh = useCallback(() => {
+    setIsRefreshing(true)
+    currentIndexRef.current = 0
+    setCurrentIndex(0)
+    dryPagesRef.current = 0
+    Promise.resolve(refetch?.()).finally(() => {
+      setIsRefreshing(false)
+      listRef.current?.scrollToOffset({offset: 0, animated: false})
+      updateVideoState(0)
+    })
+  }, [refetch, updateVideoState])
+
   const updateVideoStateInitially = useNonReactiveCallback(() => {
     updateVideoState(currentIndex)
   })
@@ -579,6 +613,7 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
     ({viewableItems}: {viewableItems: ViewToken[]; changed: ViewToken[]}) => {
       if (viewableItems[0]?.index != null) {
         const newIndex = viewableItems[0].index
+        currentIndexRef.current = newIndex
         setCurrentIndex(newIndex)
         updateVideoState(newIndex)
       }
@@ -586,12 +621,29 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
     [updateVideoState],
   )
 
+  /*
+   * Silence the outgoing video the moment the finger moves, instead of
+   * waiting for the next item to become fully visible and start playing.
+   */
+  const pauseAllVideos = useCallback(() => {
+    players?.forEach(p => {
+      try {
+        p.pause()
+      } catch {}
+    })
+  }, [players])
+
+  const resumeCurrentVideo = useCallback(() => {
+    updateVideoState(currentIndexRef.current)
+  }, [updateVideoState])
+
   const renderEndMessage = useCallback(() => <EndMessage />, [])
 
   return (
     <FeedFeedbackProvider value={feedFeedback}>
       <GestureDetector gesture={scrollGesture}>
         <List
+          ref={listRef}
           disableTabletLayout
           data={videos}
           renderItem={renderItem}
@@ -620,6 +672,10 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
           showsVerticalScrollIndicator={false}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
+          refreshing={isRefreshing}
+          onRefresh={onRefresh}
+          onDragBegin={pauseAllVideos}
+          onDragEnd={resumeCurrentVideo}
         />
       </GestureDetector>
     </FeedFeedbackProvider>
