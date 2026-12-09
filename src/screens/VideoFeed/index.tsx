@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native'
 import {
+  Gesture,
   GestureDetector,
   type NativeGesture,
   useNativeGesture,
@@ -18,6 +19,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated'
+import {scheduleOnRN} from 'react-native-worklets'
 import {
   useSafeAreaFrame,
   useSafeAreaInsets,
@@ -807,21 +809,17 @@ function VideoItemInner({
     presentation: embed.presentation === 'gif' ? 'gif' : 'video',
   })
 
+  // كل فيديو جديد يبدأ مخفيًا حتى أول إطار، مع مهلة أمان تمنع بقاء الشاشة سوداء.
   useEffect(() => {
-    if (IS_ANDROID) setIsReady(false)
+    if (!IS_ANDROID) return
+    setIsReady(false)
+    const t = setTimeout(() => setIsReady(true), 2500)
+    return () => clearTimeout(t)
   }, [player, embed.playlist])
 
   useEventListener(player, 'timeUpdate', evt => {
     durationTracker.observeProgress(evt.currentTime)
-    const currentUri = (
-      player as unknown as {currentSource?: {uri?: string} | null}
-    ).currentSource?.uri
-    if (
-      IS_ANDROID &&
-      !isReady &&
-      currentUri === embed.playlist &&
-      evt.currentTime >= 0.05
-    ) {
+    if (IS_ANDROID && !isReady && evt.currentTime > 0) {
       setIsReady(true)
     }
     /*
@@ -859,6 +857,7 @@ function VideoItemInner({
 
   useEventListener(player, 'statusChange', evt => {
     if (evt.status === 'error') durationTracker.flush('error')
+    if (IS_ANDROID && evt.status === 'readyToPlay') setIsReady(true)
   })
 
   return (
@@ -1648,6 +1647,18 @@ function ExpandableRichTextView({
   const isRTL = useIsRTL()
   const canExpand = measured && measuredLines > collapsedLines
 
+  const toggleExpanded = useCallback(() => setExpanded(prev => !prev), [])
+  // A JS Pressable is cancelled by the reels pan gestures; a native tap is not.
+  const toggleTap = useMemo(
+    () =>
+      Gesture.Tap()
+        .maxDistance(12)
+        .onEnd((_evt, success) => {
+          if (success) scheduleOnRN(toggleExpanded)
+        }),
+    [toggleExpanded],
+  )
+
   const text = (
     <RichText
       value={value}
@@ -1698,23 +1709,24 @@ function ExpandableRichTextView({
         </View>
       )}
       {canExpand && (
-        <Pressable
-          accessibilityHint={l`Expands or collapses post text`}
-          accessibilityLabel={expanded ? l`Read less` : l`Read more`}
-          accessibilityRole="button"
-          hitSlop={HITSLOP_20}
-          onPress={() => setExpanded(prev => !prev)}
-          style={[a.self_start, a.pt_2xs]}>
-          <Text
-            style={[
-              a.text_xs,
-              a.font_semi_bold,
-              toggleStyle,
-              isRTL && {textAlign: 'right'},
-            ]}>
-            {expanded ? <Trans>Hide</Trans> : <Trans>Show more</Trans>}
-          </Text>
-        </Pressable>
+        <GestureDetector gesture={toggleTap}>
+          <View
+            accessible
+            accessibilityHint={l`Expands or collapses post text`}
+            accessibilityLabel={expanded ? l`Read less` : l`Read more`}
+            accessibilityRole="button"
+            style={[a.self_start, a.pt_2xs]}>
+            <Text
+              style={[
+                a.text_xs,
+                a.font_semi_bold,
+                toggleStyle,
+                isRTL && {textAlign: 'right'},
+              ]}>
+              {expanded ? <Trans>Hide</Trans> : <Trans>Show more</Trans>}
+            </Text>
+          </View>
+        </GestureDetector>
       )}
     </View>
   )

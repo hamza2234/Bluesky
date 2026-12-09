@@ -23,11 +23,6 @@ const EXTRA_TAGS = [
   'شاومي',
   'ريلمي',
   'هواوي',
-  'iphone',
-  'samsung',
-  'android',
-  'phone repair',
-  'mobile repair',
 ]
 
 function withRealTime(
@@ -63,6 +58,7 @@ export class PhoneFeedAPI implements FeedAPI {
         q: tag,
         limit,
         sort: 'latest',
+        lang: 'ar',
         ...(cursor ? {cursor} : {}),
       },
       {signal},
