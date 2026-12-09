@@ -45,3 +45,15 @@ CREATE TABLE IF NOT EXISTS story_user_flags (
   screens_blocked INTEGER NOT NULL DEFAULT 0,
   updated_at      INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS story_settings (
+  id   TEXT PRIMARY KEY,
+  json TEXT NOT NULL
+);
+
+-- إعلانات المالك: صف واحد لكل إعلان، و`json` يحمل بياناته كاملة.
+CREATE TABLE IF NOT EXISTS story_announcements (
+  id         TEXT PRIMARY KEY,
+  json       TEXT NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT 0
+);

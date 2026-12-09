@@ -11,6 +11,7 @@ import {
 } from 'react-native'
 
 import {useTheme} from '#/alf'
+import {AnnouncementsBanner} from '#/features/phonex/AnnouncementsBanner'
 import {
   type Brand,
   type CompatResult,
@@ -382,6 +383,7 @@ export function CompatScreen({
           numColumns={3}
           contentContainerStyle={styles.grid}
           columnWrapperStyle={{gap: 12}}
+          ListHeaderComponent={<AnnouncementsBanner />}
           renderItem={({item}) => (
             <Pressable
               accessibilityRole="button"

@@ -123,7 +123,11 @@ function authHeaders(did: string, accessJwt: string): Record<string, string> {
   return {authorization: `Bearer ${accessJwt}`, 'x-did': did}
 }
 
-function ownerHeaders(did: string, accessJwt: string, ownerKey?: string): Record<string, string> {
+function ownerHeaders(
+  did: string,
+  accessJwt: string,
+  ownerKey?: string,
+): Record<string, string> {
   const h = authHeaders(did, accessJwt)
   if (ownerKey) h['x-owner-key'] = ownerKey
   return h
@@ -136,12 +140,23 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (iid) headers['x-install-id'] = iid
   const res = await fetch(BASE + path, {...init, headers})
-  const data = (await res.json().catch(() => ({}))) as {error?: string; days_left?: number}
-  if (!res.ok) throw new ApiError(data.error || `HTTP ${res.status}`, res.status, data.days_left)
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string
+    days_left?: number
+  }
+  if (!res.ok)
+    throw new ApiError(
+      data.error || `HTTP ${res.status}`,
+      res.status,
+      data.days_left,
+    )
   return data as T
 }
 
-export function verifySession(did: string, accessJwt: string): Promise<SessionInfo> {
+export function verifySession(
+  did: string,
+  accessJwt: string,
+): Promise<SessionInfo> {
   return req<SessionInfo>('/v1/xapp/session', {
     method: 'POST',
     headers: {'content-type': 'application/json'},
@@ -149,7 +164,10 @@ export function verifySession(did: string, accessJwt: string): Promise<SessionIn
   })
 }
 
-export async function getSubscription(did: string, accessJwt: string): Promise<Subscription> {
+export async function getSubscription(
+  did: string,
+  accessJwt: string,
+): Promise<Subscription> {
   const d = await req<{subscription: Subscription}>('/v1/xapp/subscription', {
     headers: authHeaders(did, accessJwt),
   })
@@ -177,7 +195,8 @@ let memSchemBrands: SchemBrand[] | null = null
 
 async function readStore<T>(key: string): Promise<T | null> {
   try {
-    const AS = (await import('@react-native-async-storage/async-storage')).default
+    const AS = (await import('@react-native-async-storage/async-storage'))
+      .default
     const raw = await AS.getItem(key)
     return raw ? (JSON.parse(raw) as T) : null
   } catch {
@@ -187,7 +206,8 @@ async function readStore<T>(key: string): Promise<T | null> {
 
 async function writeStore(key: string, value: unknown) {
   try {
-    const AS = (await import('@react-native-async-storage/async-storage')).default
+    const AS = (await import('@react-native-async-storage/async-storage'))
+      .default
     await AS.setItem(key, JSON.stringify(value))
   } catch {}
 }
@@ -196,8 +216,21 @@ async function writeStore(key: string, value: unknown) {
 
 // قائمة أولية حتى تظهر الشركات فورًا قبل وصول رد الشبكة.
 const SEED_BRAND_KEYS = [
-  'APPLE', 'SAMSUNG', 'XIAOMI', 'HUAWEI', 'OPPO', 'VIVO', 'REALME',
-  'INFINIX', 'TECNO', 'NOKIA', 'ONEPLUS', 'LENOVO', 'ITEL', 'HONOR', 'CLEAN',
+  'APPLE',
+  'SAMSUNG',
+  'XIAOMI',
+  'HUAWEI',
+  'OPPO',
+  'VIVO',
+  'REALME',
+  'INFINIX',
+  'TECNO',
+  'NOKIA',
+  'ONEPLUS',
+  'LENOVO',
+  'ITEL',
+  'HONOR',
+  'CLEAN',
 ] as const
 
 const SEED_BRANDS: Brand[] = SEED_BRAND_KEYS.map(k => ({
@@ -207,7 +240,10 @@ const SEED_BRANDS: Brand[] = SEED_BRAND_KEYS.map(k => ({
   records: 0,
 }))
 
-const SEED_SCHEM_BRANDS: SchemBrand[] = SEED_BRAND_KEYS.map(k => ({key: k, n: 0}))
+const SEED_SCHEM_BRANDS: SchemBrand[] = SEED_BRAND_KEYS.map(k => ({
+  key: k,
+  n: 0,
+}))
 
 export function peekBrands(): Brand[] {
   return memBrands || SEED_BRANDS
@@ -231,7 +267,10 @@ export async function hydrateSchemBrands(): Promise<SchemBrand[]> {
   return memSchemBrands || []
 }
 
-export async function listBrands(did: string, accessJwt: string): Promise<Brand[]> {
+export async function listBrands(
+  did: string,
+  accessJwt: string,
+): Promise<Brand[]> {
   const d = await req<{brands: Brand[]}>('/v1/brands', {
     headers: authHeaders(did, accessJwt),
   })
@@ -255,7 +294,9 @@ export async function listSchematics(
   const d = await req<{
     total: number
     files: Array<{id?: string; key?: string; size?: number}>
-  }>(`/v1/schematics?${params.toString()}`, {headers: authHeaders(did, accessJwt)})
+  }>(`/v1/schematics?${params.toString()}`, {
+    headers: authHeaders(did, accessJwt),
+  })
   const files = (d.files || [])
     .map(f => ({id: String(f.id ?? f.key ?? ''), size: f.size}))
     .filter(f => f.id.length > 0)
@@ -314,11 +355,17 @@ export async function getFileToken(
   accessJwt: string,
   key: string,
 ): Promise<{url: string; ext: string; expires_in: number}> {
-  const d = await req<{url: string; ext?: string; expires_in: number}>('/v1/file-token', {
-    method: 'POST',
-    headers: {...authHeaders(did, accessJwt), 'content-type': 'application/json'},
-    body: JSON.stringify({key}),
-  })
+  const d = await req<{url: string; ext?: string; expires_in: number}>(
+    '/v1/file-token',
+    {
+      method: 'POST',
+      headers: {
+        ...authHeaders(did, accessJwt),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({key}),
+    },
+  )
   return {url: BASE + d.url, ext: String(d.ext || ''), expires_in: d.expires_in}
 }
 
@@ -343,9 +390,12 @@ export async function ownerLookup(
   handle: string,
   ownerKey?: string,
 ): Promise<OwnerLookup> {
-  return req<OwnerLookup>(`/v1/owner/lookup?handle=${encodeURIComponent(handle)}`, {
-    headers: ownerHeaders(did, accessJwt, ownerKey),
-  })
+  return req<OwnerLookup>(
+    `/v1/owner/lookup?handle=${encodeURIComponent(handle)}`,
+    {
+      headers: ownerHeaders(did, accessJwt, ownerKey),
+    },
+  )
 }
 
 export async function grantHandle(
@@ -357,7 +407,10 @@ export async function grantHandle(
 ): Promise<{did: string; handle: string; days_left: number}> {
   return req('/v1/owner/grant-handle', {
     method: 'POST',
-    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    headers: {
+      ...ownerHeaders(did, accessJwt, ownerKey),
+      'content-type': 'application/json',
+    },
     body: JSON.stringify({handle, days}),
   })
 }
@@ -370,7 +423,10 @@ export async function revokeHandle(
 ): Promise<void> {
   await req('/v1/owner/revoke-handle', {
     method: 'POST',
-    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    headers: {
+      ...ownerHeaders(did, accessJwt, ownerKey),
+      'content-type': 'application/json',
+    },
     body: JSON.stringify({handle}),
   })
 }
@@ -382,7 +438,11 @@ export async function claimOwner(
 ): Promise<void> {
   await req('/v1/owner/claim', {
     method: 'POST',
-    headers: {...authHeaders(did, accessJwt), 'x-owner-key': ownerKey, 'content-type': 'application/json'},
+    headers: {
+      ...authHeaders(did, accessJwt),
+      'x-owner-key': ownerKey,
+      'content-type': 'application/json',
+    },
     body: '{}',
   })
 }
@@ -456,7 +516,10 @@ export async function blockScreens(
 ): Promise<{screens_blocked: boolean}> {
   return req('/v1/owner/block-screens', {
     method: 'POST',
-    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    headers: {
+      ...ownerHeaders(did, accessJwt, ownerKey),
+      'content-type': 'application/json',
+    },
     body: JSON.stringify({did: targetDid, blocked}),
   })
 }
@@ -470,7 +533,10 @@ export async function banUser(
 ): Promise<void> {
   await req('/v1/owner/ban', {
     method: 'POST',
-    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    headers: {
+      ...ownerHeaders(did, accessJwt, ownerKey),
+      'content-type': 'application/json',
+    },
     body: JSON.stringify({did: targetDid, ...opts}),
   })
 }
@@ -483,7 +549,10 @@ export async function unbanUser(
 ): Promise<void> {
   await req('/v1/owner/unban', {
     method: 'POST',
-    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    headers: {
+      ...ownerHeaders(did, accessJwt, ownerKey),
+      'content-type': 'application/json',
+    },
     body: JSON.stringify({did: targetDid}),
   })
 }
@@ -507,13 +576,91 @@ export async function saveOwnerSettings(
 ): Promise<OwnerSettings> {
   const d = await req<{settings: OwnerSettings}>('/v1/owner/settings', {
     method: 'POST',
-    headers: {...ownerHeaders(did, accessJwt, ownerKey), 'content-type': 'application/json'},
+    headers: {
+      ...ownerHeaders(did, accessJwt, ownerKey),
+      'content-type': 'application/json',
+    },
     body: JSON.stringify(patch),
   })
   return d.settings
 }
 
-export async function getPublicSettings(): Promise<{supportUrl: string}> {
-  const d = await req<{supportUrl?: string}>('/v1/public/settings')
-  return {supportUrl: (d.supportUrl || '').trim()}
+export async function getPublicSettings(): Promise<{
+  supportUrl: string
+  trialDays: number
+}> {
+  const d = await req<{supportUrl?: string; trialDays?: number}>(
+    '/v1/public/settings',
+  )
+  return {
+    supportUrl: (d.supportUrl || '').trim(),
+    trialDays: Math.max(0, Math.floor(Number(d.trialDays) || 0)),
+  }
+}
+
+export interface Announcement {
+  id: string
+  title: string
+  subtitle: string
+  linkUrl: string
+  imageUrl: string
+  active?: boolean
+  order?: number
+  createdAt?: string
+}
+
+/** الإعلانات العامة التي ينشرها المالك من لوحة التحكم. */
+export async function getPublicAnnouncements(): Promise<Announcement[]> {
+  const d = await req<{announcements?: Announcement[]}>(
+    '/v1/public/announcements',
+  )
+  return (d.announcements || []).filter(a => a && a.title && a.active !== false)
+}
+
+export async function ownerAnnouncements(
+  did: string,
+  accessJwt: string,
+  ownerKey?: string,
+): Promise<Announcement[]> {
+  const d = await req<{announcements?: Announcement[]}>(
+    '/v1/owner/announcements',
+    {headers: ownerHeaders(did, accessJwt, ownerKey)},
+  )
+  return d.announcements || []
+}
+
+export async function createAnnouncement(
+  did: string,
+  accessJwt: string,
+  input: {
+    title: string
+    subtitle?: string
+    linkUrl?: string
+    imageUrl?: string
+    imageB64?: string
+    imageExt?: string
+  },
+  ownerKey?: string,
+): Promise<Announcement> {
+  const d = await req<{announcement: Announcement}>('/v1/owner/announcements', {
+    method: 'POST',
+    headers: {
+      ...ownerHeaders(did, accessJwt, ownerKey),
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(input),
+  })
+  return d.announcement
+}
+
+export async function deleteAnnouncement(
+  did: string,
+  accessJwt: string,
+  id: string,
+  ownerKey?: string,
+): Promise<void> {
+  await req(`/v1/owner/announcements/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: ownerHeaders(did, accessJwt, ownerKey),
+  })
 }

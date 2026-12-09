@@ -386,6 +386,25 @@ export class FeedTuner {
     return slices
   }
 
+  /**
+   * Drops every reply, including self-threads. Used by the home tabs where a
+   * reply must never be presented as a standalone post.
+   */
+  static removeAllReplies(
+    tuner: FeedTuner,
+    slices: FeedViewPostsSlice[],
+    _dryRun: boolean,
+  ) {
+    for (let i = 0; i < slices.length; i++) {
+      const slice = slices[i]
+      if (slice.isReply && !slice.isRepost) {
+        slices.splice(i, 1)
+        i--
+      }
+    }
+    return slices
+  }
+
   static removeReposts(
     tuner: FeedTuner,
     slices: FeedViewPostsSlice[],

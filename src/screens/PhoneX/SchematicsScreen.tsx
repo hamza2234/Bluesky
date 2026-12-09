@@ -1,4 +1,3 @@
-import {useTheme} from '#/alf'
 import {useCallback, useEffect, useMemo, useState} from 'react'
 import {
   ActivityIndicator,
@@ -12,18 +11,20 @@ import {
   View,
 } from 'react-native'
 
+import {useTheme} from '#/alf'
 import {
   getFileToken,
   hydrateSchemBrands,
   listAllSchematics,
   listSchemBrands,
   peekSchemBrands,
-  type SchemBrand,
   type SchematicFile,
+  type SchemBrand,
 } from '#/features/phonex/api'
 import {BrandLogo} from '#/features/phonex/BrandLogo'
 import {SchematicViewer} from '#/features/phonex/SchematicViewer'
-import {PX, palette} from '#/features/phonex/theme'
+import {SupportFab} from '#/features/phonex/SupportFab'
+import {palette, PX} from '#/features/phonex/theme'
 
 const NAMES: Record<string, string> = {
   APPLE: 'Apple',
@@ -98,7 +99,7 @@ export function SchematicsScreen({
 
   const [selected, setSelected] = useState<SchemBrand | null>(null)
   const [files, setFiles] = useState<SchematicFile[]>([])
-  const [total, setTotal] = useState(0)
+  const [, setTotal] = useState(0)
   const [device, setDevice] = useState<string | null>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -122,10 +123,10 @@ export function SchematicsScreen({
   }, [did, accessJwt])
 
   useEffect(() => {
-    hydrateSchemBrands().then(list => {
+    void hydrateSchemBrands().then(list => {
       if (list.length) setBrands(list)
     })
-    loadBrands()
+    void loadBrands()
   }, [loadBrands])
 
   const visible = useMemo(() => {
@@ -253,17 +254,22 @@ export function SchematicsScreen({
 
     return (
       <View style={[styles.root, {backgroundColor: c.bg}]}>
+        <SupportFab bottom={24} />
         <View style={styles.detailHeader}>
-          <Pressable onPress={back}>
+          <Pressable accessibilityRole="button" onPress={back}>
             <Text style={[styles.backText, {color: PX.accent}]}>‹ رجوع</Text>
           </Pressable>
           <View style={styles.detailTitleRow}>
             <BrandLogo name={selected.key} size={34} />
             <View style={{flex: 1}}>
-              <Text style={[styles.detailTitle, {color: c.text}]} numberOfLines={1}>
+              <Text
+                style={[styles.detailTitle, {color: c.text}]}
+                numberOfLines={1}>
                 {prettyBrand(selected.key)}
               </Text>
-              <Text style={[styles.detailSub, {color: c.dim}]} numberOfLines={1}>
+              <Text
+                style={[styles.detailSub, {color: c.dim}]}
+                numberOfLines={1}>
                 {isSearch
                   ? `نتائج البحث · ${items.length}`
                   : device
@@ -274,8 +280,14 @@ export function SchematicsScreen({
           </View>
         </View>
 
-        <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+        <View
+          style={[
+            styles.searchRow,
+            {backgroundColor: c.surface, borderColor: c.surface2},
+          ]}>
           <TextInput
+            accessibilityLabel="Text input field"
+            accessibilityHint="ابحث عن جهاز أو قسم داخل الشركة"
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => search(query)}
@@ -284,6 +296,7 @@ export function SchematicsScreen({
             style={[styles.searchInput, {color: c.text}]}
           />
           <Pressable
+            accessibilityRole="button"
             onPress={() => search(query)}
             style={[styles.searchBtn, {backgroundColor: PX.accent}]}>
             <Text style={styles.searchBtnText}>بحث</Text>
@@ -306,6 +319,7 @@ export function SchematicsScreen({
               if ('count' in item) {
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     onPress={() => {
                       if (!device) setDevice(item.name)
                       else setCategory(item.name)
@@ -315,18 +329,29 @@ export function SchematicsScreen({
                       styles.fileCard,
                       {backgroundColor: c.surface, borderColor: c.surface2},
                     ]}>
-                    <View style={[styles.folderIcon, {backgroundColor: PX.accent + '1A'}]}>
+                    <View
+                      style={[
+                        styles.folderIcon,
+                        {backgroundColor: PX.accent + '1A'},
+                      ]}>
                       <Text style={{fontSize: 20}}>📁</Text>
                     </View>
                     <View style={{flex: 1}}>
-                      <Text style={[styles.fileName, {color: c.text}]} numberOfLines={2}>
+                      <Text
+                        style={[styles.fileName, {color: c.text}]}
+                        numberOfLines={2}>
                         {item.name}
                       </Text>
                       <Text style={[styles.fileSub, {color: c.dim}]}>
                         {item.count} ملف
                       </Text>
                     </View>
-                    <Text style={{color: PX.accent, fontSize: 22, fontWeight: '800'}}>
+                    <Text
+                      style={{
+                        color: PX.accent,
+                        fontSize: 22,
+                        fontWeight: '800',
+                      }}>
                       ›
                     </Text>
                   </Pressable>
@@ -335,6 +360,7 @@ export function SchematicsScreen({
               const p = pathParts(item.id)
               return (
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => openFile(item.id)}
                   style={[
                     styles.fileCard,
@@ -344,15 +370,24 @@ export function SchematicsScreen({
                     <Text style={styles.badgeText}>PDF</Text>
                   </View>
                   <View style={{flex: 1}}>
-                    <Text style={[styles.fileName, {color: c.text}]} numberOfLines={2}>
+                    <Text
+                      style={[styles.fileName, {color: c.text}]}
+                      numberOfLines={2}>
                       {p.name}
                     </Text>
-                    <Text style={[styles.fileSub, {color: c.dim}]} numberOfLines={1}>
+                    <Text
+                      style={[styles.fileSub, {color: c.dim}]}
+                      numberOfLines={1}>
                       {p.device} / {p.category}
                     </Text>
                   </View>
                   <View style={[styles.openBtn, {borderColor: PX.accent}]}>
-                    <Text style={{color: PX.accent, fontWeight: '800', fontSize: 12.5}}>
+                    <Text
+                      style={{
+                        color: PX.accent,
+                        fontWeight: '800',
+                        fontSize: 12.5,
+                      }}>
                       فتح
                     </Text>
                   </View>
@@ -361,7 +396,9 @@ export function SchematicsScreen({
             }}
           />
         )}
-        {note ? <Text style={[styles.note, {color: PX.danger}]}>{note}</Text> : null}
+        {note ? (
+          <Text style={[styles.note, {color: PX.danger}]}>{note}</Text>
+        ) : null}
         {opening ? (
           <View style={styles.opening}>
             <ActivityIndicator color={PX.accent} />
@@ -384,8 +421,15 @@ export function SchematicsScreen({
 
   return (
     <View style={[styles.root, {backgroundColor: c.bg}]}>
-      <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+      <SupportFab bottom={24} />
+      <View
+        style={[
+          styles.searchRow,
+          {backgroundColor: c.surface, borderColor: c.surface2},
+        ]}>
         <TextInput
+          accessibilityLabel="Text input field"
+          accessibilityHint="فلترة قائمة الشركات بالاسم"
           value={filter}
           onChangeText={setFilter}
           placeholder="ابحث عن شركة…"
@@ -401,8 +445,13 @@ export function SchematicsScreen({
       ) : error ? (
         <View style={styles.center}>
           <Text style={[styles.stateText, {color: PX.danger}]}>{error}</Text>
-          <Pressable onPress={loadBrands} style={[styles.retry, {borderColor: PX.accent}]}>
-            <Text style={{color: PX.accent, fontWeight: '800'}}>إعادة المحاولة</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={loadBrands}
+            style={[styles.retry, {borderColor: PX.accent}]}>
+            <Text style={{color: PX.accent, fontWeight: '800'}}>
+              إعادة المحاولة
+            </Text>
           </Pressable>
         </View>
       ) : (
@@ -414,6 +463,7 @@ export function SchematicsScreen({
           columnWrapperStyle={{gap: 12}}
           renderItem={({item}) => (
             <Pressable
+              accessibilityRole="button"
               onPress={() => openBrand(item)}
               style={({pressed}) => [
                 styles.brandCard,
@@ -435,10 +485,11 @@ export function SchematicsScreen({
                 ]}>
                 <BrandLogo name={item.key} size={46} />
               </View>
-              <Text style={[styles.brandName, {color: c.text}]} numberOfLines={1}>
+              <Text
+                style={[styles.brandName, {color: c.text}]}
+                numberOfLines={1}>
                 {prettyBrand(item.key)}
               </Text>
-
             </Pressable>
           )}
         />
@@ -462,7 +513,12 @@ const styles = StyleSheet.create({
   searchBtn: {borderRadius: PX.r.sm, paddingHorizontal: 16, paddingVertical: 9},
   searchBtnText: {color: '#fff', fontWeight: '800', fontSize: 12.5},
   grid: {padding: 14, paddingBottom: 30, gap: 12},
-  brandCard: {borderRadius: PX.r.lg, borderWidth: 1, padding: 10, alignItems: 'center'},
+  brandCard: {
+    borderRadius: PX.r.lg,
+    borderWidth: 1,
+    padding: 10,
+    alignItems: 'center',
+  },
   logoWrap: {
     width: 64,
     height: 64,
@@ -473,7 +529,12 @@ const styles = StyleSheet.create({
   },
   brandName: {fontSize: 12.5, fontWeight: '800', marginTop: 8},
   brandMembers: {fontSize: 9.5, fontWeight: '600', marginTop: 3},
-  center: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
   stateText: {fontSize: 14, textAlign: 'center'},
   retry: {
     marginTop: 14,
@@ -508,7 +569,12 @@ const styles = StyleSheet.create({
   badgeText: {color: '#fff', fontSize: 10, fontWeight: '800'},
   fileName: {fontSize: 14, fontWeight: '700'},
   fileSub: {fontSize: 11.5, marginTop: 3},
-  openBtn: {borderWidth: 1.4, borderRadius: PX.r.sm, paddingHorizontal: 12, paddingVertical: 7},
+  openBtn: {
+    borderWidth: 1.4,
+    borderRadius: PX.r.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
   note: {textAlign: 'center', padding: 10, fontSize: 13},
   opening: {
     position: 'absolute',

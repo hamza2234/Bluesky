@@ -1,8 +1,8 @@
 import {type Client} from '@atproto/lex'
 
+import {getAppLanguageAsContentLanguage} from '#/state/preferences/languages'
 import {BASE} from '#/features/phonex/api'
 import {app} from '#/lexicons'
-import {getAppLanguageAsContentLanguage} from '#/state/preferences/languages'
 import {type FeedAPI, type FeedAPIResponse} from './types'
 
 /** وسوم عربية: هواتف، صيانة، سوفت وير، قطع غيار. */
@@ -55,20 +55,39 @@ const EN_TAGS = [
 
 const ALL_TAGS = [...AR_TAGS, ...EN_TAGS]
 
-type Cursor = {tag: string; cursor?: string}
+/**
+ * عدد الوسوم التي تُقرأ في الصفحة الأولى: 4 × limit منشورًا في السحبة.
+ */
+const FIRST_PAGE_TAGS = 4
 
-function encodeCursor(tag: string, cursor?: string): string {
-  return JSON.stringify({tag, cursor} satisfies Cursor)
+/**
+ * موضع البدء مشترك بين كل النسخ: الاستعلام يعيد إنشاء PhoneFeedAPI في كل
+ * تحديث، فلو كان العدّاد داخل النسخة لعاد كل سحب إلى نفس الوسوم نفسها.
+ */
+let rotationCursor = 0
+
+type CursorEntry = {tag: string; cursor?: string}
+type Cursor = {entries: CursorEntry[]}
+
+function encodeCursor(entries: CursorEntry[]): string {
+  return JSON.stringify({entries} satisfies Cursor)
 }
 
 function decodeCursor(raw: string): Cursor | null {
   try {
-    const parsed = JSON.parse(raw) as {tag?: unknown; cursor?: unknown}
-    if (typeof parsed.tag !== 'string') return null
-    return {
-      tag: parsed.tag,
-      cursor: typeof parsed.cursor === 'string' ? parsed.cursor : undefined,
+    const parsed = JSON.parse(raw) as {entries?: unknown}
+    if (!Array.isArray(parsed.entries)) return null
+    const entries: CursorEntry[] = []
+    for (const item of parsed.entries) {
+      if (!item || typeof item !== 'object') continue
+      const {tag, cursor} = item as {tag?: unknown; cursor?: unknown}
+      if (typeof tag !== 'string') continue
+      entries.push({
+        tag,
+        cursor: typeof cursor === 'string' ? cursor : undefined,
+      })
     }
+    return entries.length ? {entries} : null
   } catch {
     return null
   }
@@ -102,10 +121,7 @@ function isArabic(post: app.bsky.feed.defs.PostView): boolean {
  */
 export class PhoneFeedAPI implements FeedAPI {
   client: Client
-  private tagIndex = 0
-  private rotation = -1
   private seen = new Set<string>()
-  private community: app.bsky.feed.defs.PostView[] | null = null
 
   constructor({client}: {client: Client}) {
     this.client = client
@@ -130,29 +146,32 @@ export class PhoneFeedAPI implements FeedAPI {
   }
 
   /**
-   * منشورات مستخدمي التطبيق من خادم Story. تُقرأ مرة لكل تحميل، وإن تعذّر
-   * الوصول إليها نكمل بالبحث وحده.
+   * منشورات مستخدمي التطبيق من خادم Story. تُقرأ من جديد مع كل سحب للتحديث
+   * حتى تظهر منشوراتهم الجديدة، وتُخزَّن داخل الصفحات اللاحقة فقط.
    */
-  private async loadCommunity(signal?: AbortSignal) {
-    if (this.community) return this.community
+  private async loadCommunity(signal?: AbortSignal, fresh = false) {
+    const url = `${BASE}/v1/community/feed${fresh ? '?fresh=1' : ''}`
     try {
-      const res = await fetch(`${BASE}/v1/community/feed?limit=40`, {signal})
-      if (!res.ok) return (this.community = [])
+      const res = await fetch(url, {signal, cache: 'no-store'})
+      if (!res.ok) return []
       const data = (await res.json()) as {
         posts?: app.bsky.feed.defs.PostView[]
       }
-      this.community = Array.isArray(data.posts) ? data.posts : []
+      return Array.isArray(data.posts) ? data.posts : []
     } catch {
-      this.community = []
+      return []
     }
-    return this.community
   }
 
-  /** كل سحب للتحديث يبدأ من وسم آخر، فتأتي منشورات مختلفة. */
-  private startChain() {
-    this.rotation += 1
-    this.tagIndex = this.rotation % ALL_TAGS.length
+  /** كل سحب للتحديث يبدأ من مجموعة وسوم أخرى، فتأتي منشورات مختلفة. */
+  private startChain(): CursorEntry[] {
+    rotationCursor = (rotationCursor + FIRST_PAGE_TAGS) % ALL_TAGS.length
     this.seen.clear()
+    const entries: CursorEntry[] = []
+    for (let i = 0; i < FIRST_PAGE_TAGS; i++) {
+      entries.push({tag: ALL_TAGS[(rotationCursor + i) % ALL_TAGS.length]})
+    }
+    return entries
   }
 
   private rank(feed: app.bsky.feed.defs.FeedViewPost[]) {
@@ -180,47 +199,48 @@ export class PhoneFeedAPI implements FeedAPI {
     signal?: AbortSignal
   }): Promise<FeedAPIResponse> {
     const decoded = cursor ? decodeCursor(cursor) : null
-    if (!cursor) {
-      this.startChain()
-    } else if (decoded) {
-      const at = ALL_TAGS.indexOf(decoded.tag)
-      if (at !== -1) this.tagIndex = at
-    }
+    let entries: CursorEntry[] = decoded?.entries ?? this.startChain()
 
     const collected: app.bsky.feed.defs.FeedViewPost[] = []
+    const push = (post: app.bsky.feed.defs.PostView) => {
+      if (this.seen.has(post.uri) || isReply(post)) return
+      this.seen.add(post.uri)
+      collected.push({post: withRealTime(post)})
+    }
 
     if (!cursor) {
-      const community = await this.loadCommunity(signal)
-      for (const post of community) {
-        if (this.seen.has(post.uri) || isReply(post)) continue
-        this.seen.add(post.uri)
-        collected.push({post: withRealTime(post)})
+      const community = await this.loadCommunity(signal, true)
+      for (const post of community) push(post)
+    }
+
+    // نقرأ الوسوم بالتوازي: صفحة واحدة تحمل محتوى عدة وسوم بدل وسم واحد.
+    const runTag = async (entry: CursorEntry) => {
+      try {
+        const res = await this.search(entry.tag, limit, entry.cursor, signal)
+        return {tag: entry.tag, posts: res.posts, cursor: res.cursor}
+      } catch (err) {
+        if (signal?.aborted) throw err
+        return {tag: entry.tag, posts: [], cursor: undefined}
       }
     }
 
-    let innerCursor = decoded?.cursor
-    let nextTagCursor: string | undefined
-    let tag = ALL_TAGS[this.tagIndex] ?? AR_TAGS[0]
+    let results = await Promise.all(entries.map(runTag))
+    for (const r of results) for (const post of r.posts) push(post)
 
-    // املأ الصفحة من الوسم الحالي، وانتقل للوسم التالي إن كان فارغًا.
-    for (let hops = 0; hops < ALL_TAGS.length; hops++) {
-      tag = ALL_TAGS[this.tagIndex] ?? AR_TAGS[0]
-      const res = await this.search(tag, limit, innerCursor, signal)
-      nextTagCursor = res.cursor
-      for (const post of res.posts) {
-        if (this.seen.has(post.uri) || isReply(post)) continue
-        this.seen.add(post.uri)
-        collected.push({post: withRealTime(post)})
-      }
-      if (collected.length > 0) break
-      this.tagIndex = (this.tagIndex + 1) % ALL_TAGS.length
-      innerCursor = undefined
+    // دفعة فارغة تمامًا: ننتقل لمجموعة الوسوم التالية بدل إنهاء الخلاصة.
+    if (collected.length === 0) {
+      entries = this.startChain()
+      results = await Promise.all(entries.map(runTag))
+      for (const r of results) for (const post of r.posts) push(post)
     }
 
-    const next = nextTagCursor
-      ? encodeCursor(tag, nextTagCursor)
-      : encodeCursor(ALL_TAGS[(this.tagIndex + 1) % ALL_TAGS.length])
+    const nextEntries = results
+      .filter(r => !!r.cursor)
+      .map(r => ({tag: r.tag, cursor: r.cursor}))
 
-    return {feed: this.rank(collected), cursor: next}
+    return {
+      feed: this.rank(collected),
+      cursor: nextEntries.length ? encodeCursor(nextEntries) : undefined,
+    }
   }
 }

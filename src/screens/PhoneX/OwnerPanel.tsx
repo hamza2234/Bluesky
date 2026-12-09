@@ -9,15 +9,22 @@ import {
   TextInput,
   View,
 } from 'react-native'
+import {Image} from 'expo-image'
+import {launchImageLibraryAsync} from 'expo-image-picker'
 
 import {useTheme} from '#/alf'
 import {
+  type Announcement,
   banUser,
+  BASE,
   blockScreens,
   claimOwner,
+  createAnnouncement,
+  deleteAnnouncement,
   getOwnerSettings,
   getOwnerStats,
   grantHandle,
+  ownerAnnouncements,
   ownerAttacks,
   type OwnerBan,
   type OwnerEvent,
@@ -33,7 +40,13 @@ import {
 } from '#/features/phonex/api'
 import {palette, PX} from '#/features/phonex/theme'
 
-const TABS = ['نظرة عامة', 'الحسابات', 'الأحداث', 'الهجمات'] as const
+const TABS = [
+  'نظرة عامة',
+  'الإعلانات',
+  'الحسابات',
+  'الأحداث',
+  'الهجمات',
+] as const
 type Tab = (typeof TABS)[number]
 
 const KIND_LABEL: Record<string, string> = {
@@ -104,19 +117,29 @@ export function OwnerPanel({
   const [found, setFound] = useState<OwnerLookup | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [days, setDays] = useState('30')
+  const [ads, setAds] = useState<Announcement[]>([])
+  const [adTitle, setAdTitle] = useState('')
+  const [adSubtitle, setAdSubtitle] = useState('')
+  const [adLink, setAdLink] = useState('')
+  const [adImage, setAdImage] = useState<{
+    b64: string
+    ext: string
+  } | null>(null)
 
   const loadAll = useCallback(async () => {
     setLoading(true)
     setMsg(null)
     try {
-      const [s, st, rec, atk] = await Promise.all([
+      const [s, st, rec, atk, adList] = await Promise.all([
         getOwnerStats(did, accessJwt, ownerKey || undefined),
         getOwnerSettings(did, accessJwt, ownerKey || undefined),
         ownerRecent(did, accessJwt, 10, ownerKey || undefined),
         ownerAttacks(did, accessJwt, 20, ownerKey || undefined),
+        ownerAnnouncements(did, accessJwt, ownerKey || undefined),
       ])
       setStats(s)
       setSettings(st)
+      setAds(adList)
       setSupportInput(st.supportUrl || '')
       setUsers(rec.users || [])
       setEvents(rec.events || [])
@@ -198,6 +221,54 @@ export function OwnerPanel({
     } finally {
       setBusy(false)
     }
+  }
+
+  /** صورة الإعلان تُقرأ كـ base64 وتُرفع للخادم الذي يخزّنها في R2. */
+  const pickAdImage = async () => {
+    try {
+      const res = await launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+        base64: true,
+        allowsMultipleSelection: false,
+      })
+      const asset = res.assets?.[0]
+      if (res.canceled || !asset?.base64) return
+      const ext = (asset.mimeType?.split('/')[1] || 'png').toLowerCase()
+      if (!['png', 'jpeg', 'jpg', 'webp', 'gif'].includes(ext)) {
+        setMsg('صيغة الصورة غير مدعومة — استخدم JPG أو PNG')
+        return
+      }
+      setAdImage({b64: asset.base64, ext})
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : 'تعذّر اختيار الصورة')
+    }
+  }
+
+  const publishAd = async () => {
+    const title = adTitle.trim()
+    if (!title) {
+      setMsg('عنوان الإعلان مطلوب')
+      return
+    }
+    await act(async () => {
+      await createAnnouncement(
+        did,
+        accessJwt,
+        {
+          title,
+          subtitle: adSubtitle.trim(),
+          linkUrl: adLink.trim(),
+          imageB64: adImage?.b64,
+          imageExt: adImage?.ext,
+        },
+        ownerKey || undefined,
+      )
+      setAdTitle('')
+      setAdSubtitle('')
+      setAdLink('')
+      setAdImage(null)
+    }, 'تم نشر الإعلان')
   }
 
   if (!isOwner) {
@@ -388,8 +459,31 @@ export function OwnerPanel({
               />
               <Text style={[styles.hint, {color: c.dim}]}>
                 الحد اليومي: توافقات {settings.compatPerDay} · مخططات{' '}
-                {settings.schemPerDay} · تجربة {settings.trialDays} يوم
+                {settings.schemPerDay}
               </Text>
+
+              <Text style={[styles.hint, {color: c.text, marginTop: 10}]}>
+                أيام التجربة المجانية (0 = بلا تجربة)
+              </Text>
+              <DayStepper
+                c={c}
+                value={settings.trialDays}
+                disabled={busy}
+                onChange={n =>
+                  void act(
+                    () =>
+                      saveOwnerSettings(
+                        did,
+                        accessJwt,
+                        {trialDays: n},
+                        ownerKey || undefined,
+                      ),
+                    n === 0
+                      ? 'تم إيقاف التجربة المجانية'
+                      : `أيام التجربة الآن ${n}`,
+                  )
+                }
+              />
 
               <Text style={[styles.hint, {color: c.text, marginTop: 10}]}>
                 رابط الدعم (يُحوَّل إليه كل من يضغط «تواصل مع الدعم»)
@@ -437,6 +531,170 @@ export function OwnerPanel({
           {events.slice(0, 5).map(e => (
             <EventRow key={e.id} c={c} e={e} />
           ))}
+        </>
+      ) : null}
+
+      {tab === 'الإعلانات' ? (
+        <>
+          <View
+            style={[
+              styles.card,
+              {backgroundColor: c.surface, borderColor: c.surface2},
+            ]}>
+            <Text style={[styles.section, {color: c.text}]}>إعلان جديد</Text>
+            <Text style={[styles.hint, {color: c.dim}]}>
+              يظهر أعلى شاشة التوافقات لكل المستخدمين، بصورة كاملة بلا قصّ.
+            </Text>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void pickAdImage()}
+              disabled={busy}
+              style={[
+                styles.adPicker,
+                {backgroundColor: c.surface2, borderColor: c.dim + '44'},
+              ]}>
+              {adImage ? (
+                <Image
+                  source={{
+                    uri: `data:image/${adImage.ext};base64,${adImage.b64}`,
+                  }}
+                  style={styles.adPreview}
+                  contentFit="contain"
+                />
+              ) : (
+                <Text style={[styles.hint, {color: c.dim}]}>
+                  اختر صورة الإعلان (اختياري)
+                </Text>
+              )}
+            </Pressable>
+
+            <TextInput
+              accessibilityLabel="عنوان الإعلان"
+              accessibilityHint="العنوان الظاهر أعلى شاشة التوافقات"
+              value={adTitle}
+              onChangeText={setAdTitle}
+              placeholder="عنوان الإعلان"
+              placeholderTextColor={c.dim}
+              style={[
+                styles.input,
+                {backgroundColor: c.surface2, color: c.text},
+              ]}
+            />
+            <TextInput
+              accessibilityLabel="وصف الإعلان"
+              accessibilityHint="سطر توضيحي قصير تحت العنوان"
+              value={adSubtitle}
+              onChangeText={setAdSubtitle}
+              placeholder="وصف قصير"
+              placeholderTextColor={c.dim}
+              style={[
+                styles.input,
+                {backgroundColor: c.surface2, color: c.text},
+              ]}
+            />
+            <TextInput
+              accessibilityLabel="رابط الإعلان"
+              accessibilityHint="يُفتح عند ضغط المستخدم على الإعلان"
+              value={adLink}
+              onChangeText={setAdLink}
+              placeholder="https://… (اختياري)"
+              placeholderTextColor={c.dim}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[
+                styles.input,
+                {backgroundColor: c.surface2, color: c.text},
+              ]}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={publishAd}
+              disabled={busy}
+              style={({pressed}) => [
+                styles.btn,
+                {
+                  backgroundColor: PX.accent,
+                  opacity: busy ? 0.6 : pressed ? 0.85 : 1,
+                },
+              ]}>
+              {busy ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.btnText}>نشر الإعلان</Text>
+              )}
+            </Pressable>
+          </View>
+
+          <Text style={[styles.section, {color: c.text}]}>
+            الإعلانات المنشورة ({ads.length})
+          </Text>
+          {ads.length === 0 ? (
+            <Text style={[styles.hint, {color: c.dim}]}>
+              لا توجد إعلانات بعد.
+            </Text>
+          ) : (
+            ads.map(ad => (
+              <View
+                key={ad.id}
+                style={[
+                  styles.card,
+                  {backgroundColor: c.surface, borderColor: c.surface2},
+                ]}>
+                <View style={styles.row}>
+                  {ad.imageUrl ? (
+                    <Image
+                      source={{uri: absoluteUrl(ad.imageUrl)}}
+                      style={styles.adThumb}
+                      contentFit="cover"
+                    />
+                  ) : (
+                    <View
+                      style={[styles.adThumb, {backgroundColor: c.surface2}]}
+                    />
+                  )}
+                  <View style={{flex: 1}}>
+                    <Text style={[styles.rowTitle, {color: c.text}]}>
+                      {ad.title}
+                    </Text>
+                    {ad.subtitle ? (
+                      <Text
+                        style={[styles.hint, {color: c.dim}]}
+                        numberOfLines={2}>
+                        {ad.subtitle}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    act(
+                      () =>
+                        deleteAnnouncement(
+                          did,
+                          accessJwt,
+                          ad.id,
+                          ownerKey || undefined,
+                        ),
+                      'تم حذف الإعلان',
+                    )
+                  }
+                  disabled={busy}
+                  style={({pressed}) => [
+                    styles.btn,
+                    {
+                      backgroundColor: PX.danger + '22',
+                      borderWidth: 1,
+                      borderColor: PX.danger,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}>
+                  <Text style={[styles.btnText, {color: PX.danger}]}>حذف</Text>
+                </Pressable>
+              </View>
+            ))
+          )}
         </>
       ) : null}
 
@@ -1087,4 +1345,144 @@ const styles = StyleSheet.create({
   },
   noticeText: {fontSize: 13, fontWeight: '800'},
   chipText: {fontSize: 12, fontWeight: '800'},
+  adPicker: {
+    height: 120,
+    borderRadius: PX.r.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  adPreview: {width: '100%', height: '100%'},
+  adThumb: {width: 54, height: 54, borderRadius: PX.r.sm},
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  stepBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBtnText: {fontSize: 20, fontWeight: '900', lineHeight: 22},
+  stepValue: {
+    minWidth: 74,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: PX.r.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepValueNum: {fontSize: 20, fontWeight: '900'},
+  stepValueUnit: {fontSize: 10.5, fontWeight: '700'},
+  stepChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 30,
+    borderWidth: 1,
+  },
+  stepChipText: {fontSize: 12, fontWeight: '800'},
 })
+
+/** رابط مطلق لصور الإعلانات: الخادم يخزّنها كمسار نسبي. */
+function absoluteUrl(url: string): string {
+  if (!url) return ''
+  if (/^https?:\/\//i.test(url)) return url
+  return `${BASE}${url}`
+}
+
+/**
+ * عدّاد أيام بحدود واضحة: زرّا زيادة/نقصان، وأزرار سريعة، ويقبل الصفر
+ * (صفر يوم = إيقاف الفترة المجانية تمامًا).
+ */
+function DayStepper({
+  c,
+  value,
+  onChange,
+  disabled,
+}: {
+  c: ReturnType<typeof palette>
+  value: number
+  onChange: (n: number) => void
+  disabled?: boolean
+}) {
+  const clamp = (n: number) => Math.max(0, Math.min(365, Math.floor(n)))
+  return (
+    <View style={styles.stepperRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="إنقاص يوم"
+        accessibilityHint="ينقص مدة التجربة المجانية يوماً واحداً"
+        disabled={disabled || value <= 0}
+        onPress={() => onChange(clamp(value - 1))}
+        style={[
+          styles.stepBtn,
+          {
+            backgroundColor: c.surface2,
+            borderColor: c.dim + '33',
+            opacity: disabled || value <= 0 ? 0.4 : 1,
+          },
+        ]}>
+        <Text style={[styles.stepBtnText, {color: c.text}]}>−</Text>
+      </Pressable>
+
+      <View
+        style={[
+          styles.stepValue,
+          {backgroundColor: PX.accent + '1A', borderColor: PX.accent},
+        ]}>
+        <Text style={[styles.stepValueNum, {color: PX.accent}]}>{value}</Text>
+        <Text style={[styles.stepValueUnit, {color: c.dim}]}>يوم</Text>
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="زيادة يوم"
+        accessibilityHint="يزيد مدة التجربة المجانية يوماً واحداً"
+        disabled={disabled || value >= 365}
+        onPress={() => onChange(clamp(value + 1))}
+        style={[
+          styles.stepBtn,
+          {
+            backgroundColor: c.surface2,
+            borderColor: c.dim + '33',
+            opacity: disabled || value >= 365 ? 0.4 : 1,
+          },
+        ]}>
+        <Text style={[styles.stepBtnText, {color: c.text}]}>+</Text>
+      </Pressable>
+
+      {[0, 3, 7, 14, 30].map(n => {
+        const active = value === n
+        return (
+          <Pressable
+            key={n}
+            accessibilityRole="button"
+            accessibilityLabel={n === 0 ? 'صفر يوم' : `${n} يوم`}
+            accessibilityHint="يضبط مدة التجربة المجانية فوراً"
+            disabled={disabled}
+            onPress={() => onChange(n)}
+            style={[
+              styles.stepChip,
+              {
+                backgroundColor: active ? PX.accent : c.surface2,
+                borderColor: active ? PX.accent : c.dim + '33',
+              },
+            ]}>
+            <Text
+              style={[styles.stepChipText, {color: active ? '#fff' : c.dim}]}>
+              {n}
+            </Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}

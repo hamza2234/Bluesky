@@ -1,9 +1,9 @@
 import {useMemo} from 'react'
 
-import {FeedTuner} from '#/lib/api/feed-manip'
 import {type FeedDescriptor} from '../queries/post-feed'
 import {usePreferencesQuery} from '../queries/preferences'
 import {useSession} from '../session'
+import {feedTunersFor} from './feedTunerRules'
 import {useLanguagePrefs} from './languages'
 
 export function useFeedTuners(feedDesc: FeedDescriptor) {
@@ -11,45 +11,15 @@ export function useFeedTuners(feedDesc: FeedDescriptor) {
   const {data: preferences} = usePreferencesQuery()
   const {currentAccount} = useSession()
 
-  return useMemo(() => {
-    if (feedDesc.startsWith('author')) {
-      if (
-        feedDesc.endsWith('|posts_with_replies') ||
-        feedDesc.endsWith('|posts_and_replies_only')
-      ) {
-        // Older AppViews may return reposts for the new filter.
-        return [FeedTuner.removeReposts]
-      }
-    }
-    if (feedDesc.startsWith('feedgen')) {
-      return [
-        FeedTuner.preferredLangOnly(langPrefs.contentLanguages),
-        FeedTuner.removeMutedThreads,
-      ]
-    }
-    if (feedDesc === 'following' || feedDesc.startsWith('list')) {
-      const feedTuners = [FeedTuner.removeOrphans]
-
-      if (preferences?.feedViewPrefs.hideReposts) {
-        feedTuners.push(FeedTuner.removeReposts)
-      }
-      if (preferences?.feedViewPrefs.hideReplies) {
-        feedTuners.push(FeedTuner.removeReplies)
-      } else {
-        feedTuners.push(
-          FeedTuner.followedRepliesOnly({
-            userDid: currentAccount?.did || '',
-          }),
-        )
-      }
-      if (preferences?.feedViewPrefs.hideQuotePosts) {
-        feedTuners.push(FeedTuner.removeQuotePosts)
-      }
-      feedTuners.push(FeedTuner.dedupThreads)
-      feedTuners.push(FeedTuner.removeMutedThreads)
-
-      return feedTuners
-    }
-    return []
-  }, [feedDesc, currentAccount, preferences, langPrefs])
+  return useMemo(
+    () =>
+      feedTunersFor(feedDesc, {
+        contentLanguages: langPrefs.contentLanguages,
+        hideReposts: preferences?.feedViewPrefs.hideReposts,
+        hideReplies: preferences?.feedViewPrefs.hideReplies,
+        hideQuotePosts: preferences?.feedViewPrefs.hideQuotePosts,
+        userDid: currentAccount?.did,
+      }),
+    [feedDesc, currentAccount, preferences, langPrefs],
+  )
 }

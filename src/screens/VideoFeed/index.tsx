@@ -142,6 +142,14 @@ import {SupportFab} from '#/features/phonex/SupportFab'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {ReelsCommentsSheet} from './components/CommentsSheet'
+import {
+  pauseAllReels,
+  registerReelPlayer,
+  shouldPlayReel,
+  unregisterReelPlayer,
+} from './reelAudio'
+
+export {pauseAllReels, registerReelPlayer, shouldPlayReel}
 import {Scrubber, VIDEO_PLAYER_BOTTOM_INSET} from './components/Scrubber'
 
 function createThreeVideoPlayers(
@@ -170,19 +178,9 @@ function createThreeVideoPlayers(
         waitsToMinimizeStalling: false,
       }
     } catch {}
-    allPlayers.add(p)
+    registerReelPlayer(p)
   })
   return [p1, p2, p3]
-}
-
-const allPlayers = new Set<VideoPlayer>()
-
-export function pauseAllReels() {
-  allPlayers.forEach(p => {
-    try {
-      p.pause()
-    } catch {}
-  })
 }
 
 export function VideoFeed({}: NativeStackScreenProps<
@@ -296,6 +294,13 @@ type VideoItem = {
 function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
   const {params} = useRoute<RouteProp<CommonNavigatorParams, 'VideoFeed'>>()
   const isFocused = useIsFocused()
+  /*
+   * الصوت كان يعود بعد مغادرة الشاشة لأن تحديث الحالة (وصول صفحات جديدة أو
+   * تغيّر العنصر المرئي) يستدعي play() من جديد. نقرأ التركيز من مرجع حتى لا
+   * يشغّل شيءٌ مشغّلًا بعد الخروج.
+   */
+  const isFocusedRef = useRef(isFocused)
+  isFocusedRef.current = isFocused
   const {hasSession} = useSession()
   const {height} = useSafeAreaFrame()
 
@@ -553,7 +558,11 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
 
         if (currVideo) {
           const currPlayer = [player1, player2, player3][index % 3]
-          currPlayer.play()
+          if (
+            shouldPlayReel({focused: isFocusedRef.current, moderated: false})
+          ) {
+            currPlayer.play()
+          }
         }
       } else {
         const [player1, player2, player3] = players
@@ -571,14 +580,15 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
           if (currVideo !== currPlayerCurrentSource?.source) {
             currPlayer.replace(currVideo)
           }
-          if (
+          const moderated = Boolean(
             currVideoModeration &&
             (currVideoModeration.ui('contentView').blur ||
-              currVideoModeration.ui('contentMedia').blur)
-          ) {
-            currPlayer.pause()
-          } else {
+              currVideoModeration.ui('contentMedia').blur),
+          )
+          if (shouldPlayReel({focused: isFocusedRef.current, moderated})) {
             currPlayer.play()
+          } else {
+            currPlayer.pause()
           }
         }
 
@@ -637,26 +647,33 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
     updateVideoState(currentIndex)
   })
 
+  const playersRef = useRef(players)
+  playersRef.current = players
+
   useFocusEffect(
     useCallback(() => {
-      if (!players) {
+      if (!playersRef.current) {
         // create players, set sources, start playing
         updateVideoStateInitially()
       }
       return () => {
-        if (players) {
-          // manually release players when offscreen
-          players.forEach(p => {
+        const current = playersRef.current
+        if (current) {
+          // release players when the screen loses focus or unmounts
+          current.forEach(p => {
             try {
               p.pause()
             } catch {}
-            allPlayers.delete(p)
-            p.release()
+            unregisterReelPlayer(p)
+            try {
+              p.release()
+            } catch {}
           })
+          playersRef.current = null
           setPlayers(null)
         }
       }
-    }, [players, updateVideoStateInitially]),
+    }, [updateVideoStateInitially]),
   )
 
   const onViewableItemsChanged = useCallback(

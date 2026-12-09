@@ -186,6 +186,23 @@ async function rateLimit(env: Env, key: string, limit: number, windowSec: number
   if (n > limit) throw new HttpError(429, 'طلبات كثيرة — حاول بعد قليل', {retry_after: windowSec})
 }
 
+/**
+ * مقارنة ثابتة الزمن لمفتاح المالك: نشرة SHA-256 للقيمتين ثم XOR بايتي،
+ * حتى لا يستنتج المهاجم المفتاح من فروق زمن الرفض.
+ */
+async function safeEqual(a: string, b: string): Promise<boolean> {
+  if (!a || !b) return false
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest('SHA-256', TE.encode(a)),
+    crypto.subtle.digest('SHA-256', TE.encode(b)),
+  ])
+  const x = new Uint8Array(ha)
+  const y = new Uint8Array(hb)
+  let diff = x.length ^ y.length
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i]
+  return diff === 0
+}
+
 const TE = new TextEncoder()
 
 async function hmacHex(env: Env, msg: string): Promise<string> {
@@ -223,9 +240,146 @@ const COMMUNITY_USERS = 25
 const COMMUNITY_POSTS = 40
 const COMMUNITY_WINDOW = 30 * DAY
 
-async function communityFeed(env: Env) {
-  const cached = await env.STORY_QUOTA.get(COMMUNITY_CACHE_KEY)
-  if (cached) return JSON.parse(cached) as {posts: unknown[]; updated_at: number}
+const AD_PREFIX = 'ads/'
+const AD_MAX_BYTES = 4 * 1024 * 1024
+const AD_EXT_MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+}
+
+export interface Announcement {
+  id: string
+  title: string
+  subtitle: string
+  linkUrl: string
+  imageUrl: string
+  active: boolean
+  order: number
+  createdAt: string
+}
+
+function newAdId(): string {
+  return `ad_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`
+}
+
+function cleanText(value: unknown, max: number): string {
+  return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
+}
+
+function cleanLink(value: unknown): string {
+  const url = cleanText(value, 500)
+  if (!url) return ''
+  if (!/^https?:\/\//i.test(url)) throw new HttpError(400, 'الرابط يجب أن يبدأ بـ http')
+  return url
+}
+
+/** الإعلانات النشطة فقط، الأحدث أولاً. */
+async function listAnnouncements(env: Env): Promise<Announcement[]> {
+  const rows = await env.STORY_DB.prepare(
+    'SELECT id, json FROM story_announcements',
+  ).all<{id: string; json: string}>()
+  const out: Announcement[] = []
+  for (const row of rows.results || []) {
+    try {
+      const parsed = JSON.parse(row.json) as Announcement
+      if (parsed.active === false) continue
+      out.push({...parsed, id: row.id})
+    } catch {}
+  }
+  return out.sort((a, b) => (b.order || 0) - (a.order || 0))
+}
+
+async function serveAdImage(env: Env, name: string): Promise<Response> {
+  if (!/^[A-Za-z0-9_-]{1,64}\.(png|jpe?g|webp|gif)$/.test(name)) {
+    throw new HttpError(404, 'غير موجود')
+  }
+  const obj = await env.STORY_SCHEMATICS.get(AD_PREFIX + name)
+  if (!obj) throw new HttpError(404, 'غير موجود')
+  const headers = new Headers()
+  obj.writeHttpMetadata(headers)
+  headers.set('content-type', AD_EXT_MIME[fileExt(name)] || 'application/octet-stream')
+  headers.set('cache-control', 'public, max-age=86400')
+  headers.set('etag', obj.httpEtag)
+  headers.set('access-control-allow-origin', '*')
+  headers.set('x-content-type-options', 'nosniff')
+  return new Response(obj.body, {headers})
+}
+
+async function createAnnouncement(
+  env: Env,
+  body: Record<string, unknown>,
+): Promise<Announcement> {
+  const title = cleanText(body.title, 120)
+  if (!title) throw new HttpError(400, 'العنوان مطلوب')
+  const subtitle = cleanText(body.subtitle, 240)
+  const linkUrl = cleanLink(body.linkUrl)
+  const id = newAdId()
+
+  let imageUrl = cleanText(body.imageUrl, 500)
+  const imageB64 = typeof body.imageB64 === 'string' ? body.imageB64 : ''
+  if (imageB64) {
+    const ext = String(body.imageExt ?? 'png').toLowerCase().replace(/[^a-z]/g, '')
+    if (!AD_EXT_MIME[ext]) throw new HttpError(400, 'صيغة الصورة غير مدعومة')
+    const bytes = Uint8Array.from(atob(imageB64), c => c.charCodeAt(0))
+    if (!bytes.length) throw new HttpError(400, 'الصورة فارغة')
+    if (bytes.length > AD_MAX_BYTES) throw new HttpError(413, 'الصورة كبيرة (أقصى 4MB)')
+    const name = `${id}.${ext}`
+    await env.STORY_SCHEMATICS.put(AD_PREFIX + name, bytes, {
+      httpMetadata: {contentType: AD_EXT_MIME[ext]},
+    })
+    imageUrl = `/v1/ads/${name}`
+  }
+  if (imageUrl && !/^(https?:\/\/|\/v1\/ads\/)/i.test(imageUrl)) {
+    throw new HttpError(400, 'رابط الصورة غير صالح')
+  }
+
+  const ad: Announcement = {
+    id,
+    title,
+    subtitle,
+    linkUrl,
+    imageUrl,
+    active: true,
+    order: Date.now(),
+    createdAt: new Date().toISOString(),
+  }
+  await env.STORY_DB.prepare(
+    'INSERT OR REPLACE INTO story_announcements (id, json) VALUES (?,?)',
+  )
+    .bind(id, JSON.stringify(ad))
+    .run()
+  await logEvent(env, '', 'announcement-add', JSON.stringify({id, title}))
+  return ad
+}
+
+async function deleteAnnouncement(env: Env, id: string): Promise<void> {
+  const row = await env.STORY_DB.prepare(
+    'SELECT json FROM story_announcements WHERE id=?',
+  )
+    .bind(id)
+    .first<{json: string}>()
+  if (!row) throw new HttpError(404, 'الإعلان غير موجود')
+  await env.STORY_DB.prepare('DELETE FROM story_announcements WHERE id=?')
+    .bind(id)
+    .run()
+  try {
+    const parsed = JSON.parse(row.json) as Announcement
+    const m = /^\/v1\/ads\/([A-Za-z0-9_-]{1,64}\.(?:png|jpe?g|webp|gif))$/.exec(
+      parsed.imageUrl || '',
+    )
+    if (m) await env.STORY_SCHEMATICS.delete(AD_PREFIX + m[1])
+  } catch {}
+  await logEvent(env, '', 'announcement-remove', JSON.stringify({id}))
+}
+
+async function communityFeed(env: Env, fresh = false) {
+  if (!fresh) {
+    const cached = await env.STORY_QUOTA.get(COMMUNITY_CACHE_KEY)
+    if (cached) return JSON.parse(cached) as {posts: unknown[]; updated_at: number}
+  }
 
   const rows = await env.STORY_DB.prepare(
     "SELECT did FROM story_users WHERE did LIKE 'did:%' ORDER BY COALESCE(device_at, 0) DESC LIMIT ?",
@@ -598,7 +752,25 @@ async function handle(req: Request, env: Env): Promise<Response> {
   }
 
   if (path === '/v1/community/feed' && req.method === 'GET') {
-    return json(await communityFeed(env))
+    // `fresh=1` يتجاوز الكاش القصير (60 ثانية) عند سحب المستخدم للتحديث.
+    return json(await communityFeed(env, url.searchParams.get('fresh') === '1'))
+  }
+
+  if (path === '/v1/public/settings') {
+    const settings = await getSettings(env)
+    return json({
+      ok: true,
+      supportUrl: settings.supportUrl,
+      trialDays: settings.trialDays,
+    })
+  }
+
+  if (path === '/v1/public/announcements' && req.method === 'GET') {
+    return json({ok: true, announcements: await listAnnouncements(env)})
+  }
+
+  if (path.startsWith('/v1/ads/') && req.method === 'GET') {
+    return serveAdImage(env, path.slice('/v1/ads/'.length))
   }
 
   if (path === '/v1/xapp/session' && req.method === 'POST') {
@@ -615,9 +787,10 @@ async function handle(req: Request, env: Env): Promise<Response> {
         .run()
       user = {...user, handle: v.handle}
     }
-    const keyOk =
-      !!env.STORY_OWNER_KEY &&
-      String(req.headers.get('x-owner-key') || '') === env.STORY_OWNER_KEY
+    const keyOk = await safeEqual(
+      String(req.headers.get('x-owner-key') || ''),
+      env.STORY_OWNER_KEY || '',
+    )
     return json({
       ok: true,
       did: v.did,
@@ -641,9 +814,10 @@ async function handle(req: Request, env: Env): Promise<Response> {
         .run()
       user = {...user, handle: v.handle}
     }
-    const keyOk =
-      !!env.STORY_OWNER_KEY &&
-      String(req.headers.get('x-owner-key') || '') === env.STORY_OWNER_KEY
+    const keyOk = await safeEqual(
+      String(req.headers.get('x-owner-key') || ''),
+      env.STORY_OWNER_KEY || '',
+    )
     return json({
       ok: true,
       did,
@@ -1009,7 +1183,13 @@ async function isScreensBlocked(env: Env, did: string): Promise<boolean> {
 
 async function handleOwner(req: Request, env: Env, path: string, url: URL): Promise<Response> {
   const key = req.headers.get('x-owner-key') || ''
-  const keyOk = !!env.STORY_OWNER_KEY && key === env.STORY_OWNER_KEY
+  const keyOk = await safeEqual(key, env.STORY_OWNER_KEY || '')
+  if (key && !keyOk) {
+    // تخمين المفتاح مكلف: خمس محاولات خاطئة لكل عنوان في الدقيقة.
+    const ip = req.headers.get('cf-connecting-ip') || '0.0.0.0'
+    await rateLimit(env, `ownerkey:${ip}`, 5, 60)
+    throw new HttpError(403, 'مفتاح المالك غير صحيح')
+  }
 
   if (path === '/v1/owner/claim' && req.method === 'POST') {
     if (!keyOk) throw new HttpError(403, 'مفتاح المالك غير صحيح')
@@ -1280,6 +1460,24 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     return json({ok: true, did, revoked: true, days_left: 0})
   }
 
+  if (path === '/v1/owner/announcements') {
+    if (req.method === 'GET') {
+      return json({ok: true, announcements: await listAnnouncements(env)})
+    }
+    if (req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+      const ad = await createAnnouncement(env, body)
+      return json({ok: true, announcement: ad})
+    }
+    throw new HttpError(405, 'طريقة غير مدعومة')
+  }
+
+  const adDelete = /^\/v1\/owner\/announcements\/([A-Za-z0-9_-]{1,64})$/.exec(path)
+  if (adDelete && req.method === 'DELETE') {
+    await deleteAnnouncement(env, adDelete[1])
+    return json({ok: true})
+  }
+
   if (path === '/v1/public/settings') {
     const settings = await getSettings(env)
     return json({ok: true, supportUrl: settings.supportUrl})
@@ -1292,7 +1490,10 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     const next: Settings = {
       compatPerDay: Math.max(0, Math.floor(Number(body.compatPerDay ?? cur.compatPerDay) || 0)),
       schemPerDay: Math.max(0, Math.floor(Number(body.schemPerDay ?? cur.schemPerDay) || 0)),
-      trialDays: Math.max(0, Math.floor(Number(body.trialDays ?? cur.trialDays) || 0)),
+      trialDays: Math.min(
+        365,
+        Math.max(0, Math.floor(Number(body.trialDays ?? cur.trialDays) || 0)),
+      ),
       compatLocked: body.compatLocked === undefined ? cur.compatLocked : !!body.compatLocked,
       schematicsLocked:
         body.schematicsLocked === undefined ? cur.schematicsLocked : !!body.schematicsLocked,

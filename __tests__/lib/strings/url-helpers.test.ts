@@ -148,7 +148,7 @@ describe('splitApexDomain', () => {
 })
 
 describe('isTrustedUrl', () => {
-  const cases = [
+  const cases: Array<[string, boolean]> = [
     ['#', true],
     ['#profile', true],
     ['/', true],
