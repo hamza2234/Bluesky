@@ -50,9 +50,12 @@ import * as Layout from '#/components/Layout'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE, IS_WEB} from '#/env'
 import {useDemoMode} from '#/storage/hooks/demo-mode'
+import {HomePhoneXPage} from '#/screens/PhoneX/HomePhoneXPage'
 import {FeedPage} from './FeedPage'
 import {type FeedDescriptor} from './queries/postFeed'
 
+const COMPAT_FEED_DESCRIPTOR = 'phonex|compat' as unknown as FeedDescriptor
+const SCHEM_FEED_DESCRIPTOR = 'phonex|schem' as unknown as FeedDescriptor
 const PHONE_FEED_DESCRIPTOR = 'phonex|phone' as unknown as FeedDescriptor
 
 const PHONE_FEED_INFO: FeedSourceInfo = {
@@ -142,7 +145,12 @@ function HomeScreenReady({
   const {i18n} = useLingui()
   const ax = useAnalytics()
   const allFeeds = useMemo(
-    () => [PHONE_FEED_DESCRIPTOR, ...pinnedFeedInfos.map(f => f.feedDescriptor)],
+    () => [
+      COMPAT_FEED_DESCRIPTOR,
+      SCHEM_FEED_DESCRIPTOR,
+      PHONE_FEED_DESCRIPTOR,
+      ...pinnedFeedInfos.map(f => f.feedDescriptor),
+    ],
     [pinnedFeedInfos],
   )
   const storedFeed = useSelectedFeed()
@@ -152,15 +160,19 @@ function HomeScreenReady({
   const selectedIndex = Math.max(0, maybeFoundIndex)
   const maybeSelectedFeed: FeedDescriptor | undefined = allFeeds[selectedIndex]
   const selectedFeedInfo =
-    selectedIndex > 0 ? pinnedFeedInfos[selectedIndex - 1] : undefined
+    selectedIndex > 2 ? pinnedFeedInfos[selectedIndex - 3] : undefined
   const requestNotificationsPermission = useRequestNotificationsPermission()
 
   useSetTitle(
     selectedIndex === 0
-      ? 'هواتف'
-      : selectedFeedInfo
-        ? getLocalizedFeedName(selectedFeedInfo, i18n)
-        : undefined,
+      ? 'التوافقات'
+      : selectedIndex === 1
+        ? 'المخططات'
+        : selectedIndex === 2
+          ? 'هواتف'
+          : selectedFeedInfo
+            ? getLocalizedFeedName(selectedFeedInfo, i18n)
+            : undefined,
   )
   useOTAUpdates()
 
@@ -274,6 +286,8 @@ function HomeScreenReady({
           testID="homeScreenFeedTabs"
           onPressSelected={onPressSelected}
           feeds={[
+            {displayName: 'التوافقات', uri: COMPAT_FEED_DESCRIPTOR},
+            {displayName: 'المخططات', uri: SCHEM_FEED_DESCRIPTOR},
             {displayName: 'هواتف', uri: PHONE_FEED_DESCRIPTOR},
             ...pinnedFeedInfos,
           ]}
@@ -328,18 +342,20 @@ function HomeScreenReady({
       onPageSelected={onPageSelected}
       onPageScrollStateChanged={onPageScrollStateChanged}
       renderTabBar={renderTabBar}>
+      <HomePhoneXPage key="compatPage" tab="compat" />
+      <HomePhoneXPage key="schemPage" tab="schem" />
       <FeedPage
         key="phoneFeedPage"
         testID="phoneFeedPage"
         isPageFocused={maybeSelectedFeed === PHONE_FEED_DESCRIPTOR}
-        isPageAdjacent={Math.abs(selectedIndex - 0) === 1}
+        isPageAdjacent={Math.abs(selectedIndex - 2) === 1}
         feed={PHONE_FEED_DESCRIPTOR}
         renderEmptyState={renderCustomFeedEmptyState}
         feedInfo={PHONE_FEED_INFO}
       />
       {pinnedFeedInfos.map((feedInfo, index) => {
         const feed = feedInfo.feedDescriptor
-        const pageIndex = index + 1
+        const pageIndex = index + 3
         if (feed === 'following') {
           return (
             <FeedPage

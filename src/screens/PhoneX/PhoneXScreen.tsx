@@ -34,20 +34,12 @@ function formatDate(ms: number): string {
 export function PhoneXScreen() {
   const c = palette(useTheme().name)
   const T = phoneXText()
-  const {footerHeight} = useShellLayout()
   const route = useRoute()
   const paramTab = (route.params as {tab?: Tab} | undefined)?.tab
   const [tab, setTab] = useState<Tab>(paramTab === 'schem' ? 'schem' : 'compat')
   useEffect(() => {
     if (paramTab === 'compat' || paramTab === 'schem') setTab(paramTab)
   }, [paramTab])
-  const {did, accessJwt, handle, hasSession, subscription, loading, error, refresh} =
-    usePhoneX()
-
-  const active = !!subscription?.active
-  const bodyStyle = useAnimatedStyle(() => ({
-    paddingBottom: footerHeight.get(),
-  }))
 
   return (
     <View style={[styles.root, {backgroundColor: c.bg}]}>
@@ -76,6 +68,23 @@ export function PhoneXScreen() {
         })}
       </View>
 
+      <PhoneXTabContent tab={tab} />
+    </View>
+  )
+}
+
+export function PhoneXTabContent({tab}: {tab: Tab}) {
+  const c = palette(useTheme().name)
+  const T = phoneXText()
+  const {footerHeight} = useShellLayout()
+  const {did, accessJwt, handle, hasSession, subscription, loading, error, refresh} =
+    usePhoneX()
+  const bodyStyle = useAnimatedStyle(() => ({
+    paddingBottom: footerHeight.get(),
+  }))
+
+  return (
+    <>
       {!hasSession ? (
         <Center color={c.dim} text={T.loginPrompt} />
       ) : loading ? (
@@ -131,7 +140,7 @@ export function PhoneXScreen() {
           )}
         </Animated.View>
       )}
-    </View>
+    </>
   )
 }
 

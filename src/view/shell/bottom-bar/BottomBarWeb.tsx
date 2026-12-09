@@ -127,44 +127,52 @@ export function BottomBarWeb() {
               href="/"
               navItem="home"
               hasNew={hasHomeBadge && isFollowingV2HomeDotEnabled(ax)}>
-              {({isActive}) => {
-                const Icon = isActive ? HomeFilled : Home
-                return (
-                  <Icon
-                    aria-hidden={true}
-                    width={iconWidth + 1}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.homeIcon]}
-                  />
-                )
-              }}
+{({isActive}) => (
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color: isActive
+                        ? t.palette.primary_500
+                        : t.atoms.text.color,
+                      fontWeight: isActive ? '800' : '600',
+                    },
+                  ]}>
+                  الرئيسية
+                </Text>
+              )}
             </NavItem>
             <NavItem routeName="Search" href="/search" navItem="search">
-              {({isActive}) => {
-                const Icon = isActive ? MagnifyingGlassFilled : MagnifyingGlass
-                return (
-                  <Icon
-                    aria-hidden={true}
-                    width={iconWidth + 2}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.searchIcon]}
-                  />
-                )
-              }}
+{({isActive}) => (
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color: isActive
+                        ? t.palette.primary_500
+                        : t.atoms.text.color,
+                      fontWeight: isActive ? '800' : '600',
+                    },
+                  ]}>
+                  اكتشف
+                </Text>
+              )}
             </NavItem>
             <NavItem routeName="Reels" href="/reels" navItem="reels">
-              {({isActive}) => {
-                const Icon = isActive ? ReelsFilledIcon : ReelsIcon
-                return (
-                  <Icon
-                    aria-hidden={true}
-                    width={iconWidth}
-                    style={[
-                      styles.ctrlIcon,
-                      t.atoms.text,
-                      isActive && {color: t.palette.primary_500},
-                    ]}
-                  />
-                )
-              }}
+{({isActive}) => (
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color: isActive
+                        ? t.palette.primary_500
+                        : t.atoms.text.color,
+                      fontWeight: isActive ? '800' : '600',
+                    },
+                  ]}>
+                  ريلز
+                </Text>
+              )}
             </NavItem>
 
             {hasSession && (
@@ -181,20 +189,20 @@ export function BottomBarWeb() {
                   hasNew={
                     aa.flags.chatDisabled ? false : unreadMessageCount.hasNew
                   }>
-                  {({isActive}) => {
-                    const Icon = isActive ? MessageFilled : Message
-                    return (
-                      <Icon
-                        aria-hidden={true}
-                        width={iconWidth - 1}
-                        style={[
-                          styles.ctrlIcon,
-                          t.atoms.text,
-                          styles.messagesIcon,
-                        ]}
-                      />
-                    )
-                  }}
+{({isActive}) => (
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color: isActive
+                        ? t.palette.primary_500
+                        : t.atoms.text.color,
+                      fontWeight: isActive ? '800' : '600',
+                    },
+                  ]}>
+                  الرسائل
+                </Text>
+              )}
                 </NavItem>
                 <NavItem
                   routeName="Profile"
@@ -209,29 +217,18 @@ export function BottomBarWeb() {
                   navItem="profile"
                   onLongPress={onLongPressProfile}>
                   {({isActive}) => (
-                    <View style={styles.ctrlIconSizingWrapper}>
-                      <View
-                        style={[
-                          styles.ctrlIcon,
-                          isLabeler
-                            ? styles.profileIconSquare
-                            : styles.profileIcon,
-                          isActive && [
-                            isLabeler
-                              ? styles.onProfileSquare
-                              : styles.onProfile,
-                            {borderColor: t.atoms.text.color},
-                          ],
-                        ]}>
-                        <UserAvatar
-                          avatar={profile?.avatar}
-                          size={iconWidth - 3}
-                          type={
-                            profile?.associated?.labeler ? 'labeler' : 'user'
-                          }
-                        />
-                      </View>
-                    </View>
+                    <Text
+                      style={[
+                        styles.tabLabel,
+                        {
+                          color: isActive
+                            ? t.palette.primary_500
+                            : t.atoms.text.color,
+                          fontWeight: isActive ? '800' : '600',
+                        },
+                      ]}>
+                      حسابي
+                    </Text>
                   )}
                 </NavItem>
               </>

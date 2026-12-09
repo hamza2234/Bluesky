@@ -16,8 +16,13 @@ export const styles = StyleSheet.create({
   bottomBarWeb: a.fixed,
   ctrl: {
     flex: 1,
-    paddingTop: 13,
-    paddingBottom: 4,
+    justifyContent: 'center',
+    paddingTop: 14,
+    paddingBottom: 10,
+  },
+  tabLabel: {
+    fontSize: 11.5,
+    textAlign: 'center',
   },
   notificationCount: {
     position: 'absolute',

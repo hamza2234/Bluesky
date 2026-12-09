@@ -769,6 +769,8 @@ function VideoItemInner({
 }) {
   const {bottom} = useSafeAreaInsets()
   const [isReady, setIsReady] = useState(!IS_ANDROID)
+  const [failed, setFailed] = useState(false)
+  const retriedRef = useRef(false)
   const reportDialogMetadata =
     ReportDialogMetadataContext.useReportDialogMetadataContext()
   const ax = useAnalytics()
@@ -811,6 +813,8 @@ function VideoItemInner({
 
   // كل فيديو جديد يبدأ مخفيًا حتى أول إطار، مع مهلة أمان تمنع بقاء الشاشة سوداء.
   useEffect(() => {
+    retriedRef.current = false
+    setFailed(false)
     if (!IS_ANDROID) return
     setIsReady(false)
     const t = setTimeout(() => setIsReady(true), 2500)
@@ -856,9 +860,34 @@ function VideoItemInner({
   })
 
   useEventListener(player, 'statusChange', evt => {
-    if (evt.status === 'error') durationTracker.flush('error')
-    if (IS_ANDROID && evt.status === 'readyToPlay') setIsReady(true)
+    if (evt.status === 'error') {
+      durationTracker.flush('error')
+      /*
+       * A pooled player can fail on a stale source after fast swipes. Retry the
+       * item's own source once, then fall back to the thumbnail instead of
+       * leaving the reader on a black frame.
+       */
+      if (!retriedRef.current) {
+        retriedRef.current = true
+        setTimeout(() => {
+          try {
+            player.replace(embed.playlist)
+            if (active) player.play()
+          } catch {
+            setFailed(true)
+          }
+        }, 400)
+      } else {
+        setFailed(true)
+      }
+    }
+    if (evt.status === 'readyToPlay') {
+      setFailed(false)
+      if (IS_ANDROID) setIsReady(true)
+    }
   })
+
+  if (failed) return null
 
   return (
     <VideoView

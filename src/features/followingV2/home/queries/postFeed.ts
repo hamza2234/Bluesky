@@ -190,6 +190,67 @@ const PHONE_EXTRA_TAGS = [
   'برمجة هواتف',
 ]
 
+type PhoneCursor = {tag: string; cursor?: string}
+
+function encodePhoneCursor(c: PhoneCursor): string {
+  return JSON.stringify(c)
+}
+
+function decodePhoneCursor(raw: string | undefined): PhoneCursor | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as PhoneCursor
+    if (typeof parsed?.tag === 'string') return parsed
+  } catch {}
+  return null
+}
+
+/** وسوم إضافية أوسع، تُدار بالتناوب حتى يتغير محتوى الخلاصة عند التحديث. */
+const PHONE_WIDE_TAGS = [
+  'شاحن',
+  'سماعة',
+  'ايفون',
+  'اندرويد',
+  'تطبيقات',
+  'تحديث',
+  'شاشة',
+  'بطارية',
+  'كاميرا',
+  'تصوير',
+  'ريلمي',
+  'اوبو',
+  'فيفو',
+  'انفينكس',
+  'تكنو',
+  'نوكيا',
+  'اكسسوارات',
+  'جوال جديد',
+  'هاتف جديد',
+  'مراجعة هاتف',
+  'مقارنة هواتف',
+  'افضل هاتف',
+  'عرض هواتف',
+  'سعر هاتف',
+]
+
+let phonePageTick = 0
+
+function nextPhonePageTags(): string[] {
+  const all = [PHONE_PRIMARY_TAG, ...PHONE_EXTRA_TAGS]
+  const start = phonePageTick++ % PHONE_WIDE_TAGS.length
+  const wide = Array.from(
+    {length: 5},
+    (_, i) => PHONE_WIDE_TAGS[(start + i) % PHONE_WIDE_TAGS.length],
+  )
+  return [PHONE_PRIMARY_TAG, ...wide, ...all.slice(1, 4)]
+}
+
+function nextPhoneTag(current: string): string {
+  const all = [PHONE_PRIMARY_TAG, ...PHONE_EXTRA_TAGS, ...PHONE_WIDE_TAGS]
+  const i = all.indexOf(current)
+  return all[(i + 1) % all.length]
+}
+
 export function usePostFeedQuery(
   feedDesc: FeedDescriptor,
   params?: FeedParams,
@@ -457,46 +518,80 @@ export function usePostFeedFetcher(feedDesc: FeedDescriptor) {
   const client = useAppviewClient()
 
   // خلاصة الهواتف: نفس محرك الخلاصة، لكنها تدمج نتائج وسوم الهواتف المخفية
-  // بترتيب البحث (top) بدل الاستعلام عن feed generator بعيد.
+  // بترتيب البحث (recent) بدل الاستعلام عن feed generator بعيد.
+  //
+  // المؤشر يحمل اسم الوسم ومؤشره، فننتقل وسمًا وسمًا بدل الاعتماد على مؤشر
+  // وسم واحد ينتهي بعد صفحات قليلة (كان ذلك يترك الريلز على شاشة سوداء).
+  // الصفحة الأولى تدوّر مجموعة من الوسوم الواسعة، فيجلب السحب للتحديث
+  // منشورات مختلفة في كل مرة.
   const fetchPhonePage = async (
     pageParam: RQPageParam,
     limit: number,
   ): Promise<FeedPageUnselected> => {
-    const cursor = pageParam?.cursor
-    const tags = cursor
-      ? [PHONE_PRIMARY_TAG]
-      : [PHONE_PRIMARY_TAG, ...PHONE_EXTRA_TAGS]
-    const settled = await Promise.allSettled(
-      tags.map(tag =>
-        client.call(app.bsky.feed.searchPostsV2, {
-          query: tag,
-          limit,
-          sort: 'recent',
-          languages: ['ar'],
-          queryLanguage: 'ar',
-          ...(cursor ? {cursor} : {}),
-        }),
-      ),
-    )
-    const seen = new Set<string>()
-    const feed: app.bsky.feed.defs.FeedViewPost[] = []
-    for (const s of settled) {
-      if (s.status !== 'fulfilled') continue
-      for (const p of s.value.posts) {
-        if (seen.has(p.uri)) continue
-        seen.add(p.uri)
-        feed.push({post: withRealTime(p)})
+    const decoded = decodePhoneCursor(pageParam?.cursor)
+
+    const run = async (tag: string, cursor: string | undefined, lim: number) => {
+      const res = await client.call(app.bsky.feed.searchPostsV2, {
+        query: tag,
+        limit: lim,
+        sort: 'recent',
+        languages: ['ar'],
+        queryLanguage: 'ar',
+        ...(cursor ? {cursor} : {}),
+      })
+      return res
+    }
+
+    const merge = (
+      results: {tag: string; posts: app.bsky.feed.defs.PostView[]}[],
+    ) => {
+      const seen = new Set<string>()
+      const feed: app.bsky.feed.defs.FeedViewPost[] = []
+      for (const r of results) {
+        for (const p of r.posts) {
+          if (seen.has(p.uri)) continue
+          seen.add(p.uri)
+          feed.push({post: withRealTime(p)})
+        }
+      }
+      feed.sort(
+        (a, b) =>
+          new Date(b.post.indexedAt).getTime() -
+          new Date(a.post.indexedAt).getTime(),
+      )
+      return feed
+    }
+
+    if (!decoded) {
+      const tags = nextPhonePageTags()
+      const settled = await Promise.allSettled(
+        tags.map((tag, i) =>
+          run(tag, undefined, i === 0 ? limit : Math.max(6, limit / 2)),
+        ),
+      )
+      const results = settled.flatMap((r, i) =>
+        r.status === 'fulfilled' ? [{tag: tags[i], posts: r.value.posts}] : [],
+      )
+      const primary = settled[0]
+      const primaryCursor =
+        primary.status === 'fulfilled' ? primary.value.cursor : undefined
+      return {
+        cursor: primaryCursor
+          ? encodePhoneCursor({tag: tags[0], cursor: primaryCursor})
+          : encodePhoneCursor({tag: nextPhoneTag(tags[0])}),
+        feed: merge(results),
+        fetchedAt: Date.now(),
       }
     }
-    feed.sort(
-      (a, b) =>
-        new Date(b.post.indexedAt).getTime() -
-        new Date(a.post.indexedAt).getTime(),
-    )
-    const primary = settled[0]
+
+    const res = await run(decoded.tag, decoded.cursor, limit)
+    const next =
+      res.cursor && res.cursor !== decoded.cursor
+        ? encodePhoneCursor({tag: decoded.tag, cursor: res.cursor})
+        : encodePhoneCursor({tag: nextPhoneTag(decoded.tag)})
     return {
-      cursor: primary?.status === 'fulfilled' ? primary.value.cursor : undefined,
-      feed,
+      cursor: next,
+      feed: merge([{tag: decoded.tag, posts: res.posts}]),
       fetchedAt: Date.now(),
     }
   }

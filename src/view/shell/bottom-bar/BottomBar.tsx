@@ -7,7 +7,6 @@ import {type BottomTabBarProps} from '@react-navigation/bottom-tabs'
 import {StackActions} from '@react-navigation/native'
 
 import {PressableScale} from '#/lib/custom-animations/PressableScale'
-import {BOTTOM_BAR_AVI} from '#/lib/demo'
 import {useHaptics} from '#/lib/haptics'
 import {useDedupe} from '#/lib/hooks/useDedupe'
 import {useHideBottomBarBorder} from '#/lib/hooks/useHideBottomBarBorder'
@@ -18,41 +17,23 @@ import {getTabState, TabState} from '#/lib/routes/helpers'
 import {type SharedNavTab, TAB_TO_NAV_ITEM} from '#/lib/routes/tab-to-nav-item'
 import {emitSoftReset} from '#/state/events'
 import {useHomeBadge} from '#/state/home-badge'
-import {useProfileQuery} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {useShellLayout} from '#/state/shell/shell-layout'
 import {useCloseAllActiveElements} from '#/state/util'
-import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {Logo} from '#/view/icons/Logo'
 import {Logotype} from '#/view/icons/Logotype'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
+import {Text} from '#/components/Typography'
 import {useDialogControl} from '#/components/Dialog'
 import {SwitchAccountDialog} from '#/components/dialogs/SwitchAccount'
-import {
-  HomeOpen_Filled_Corner0_Rounded as HomeFilled,
-  HomeOpen_Stoke2_Corner0_Rounded as Home,
-} from '#/components/icons/HomeOpen'
-import {
-  MagnifyingGlass_Filled_Stroke2_Corner0_Rounded as MagnifyingGlassFilled,
-  MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlass,
-} from '#/components/icons/MagnifyingGlass'
-import {
-  Play_Filled_Corner2_Rounded as ReelsFilledIcon,
-  Play_Stroke2_Corner2_Rounded as ReelsIcon,
-} from '#/components/icons/Play'
-import {ChainLink_Stroke2_Corner0_Rounded as CompatIcon} from '#/components/icons/ChainLink'
-import {DotGrid2x3_Stroke2_Corner0_Rounded as SchematicsIcon} from '#/components/icons/DotGrid'
 import {useAnalytics} from '#/analytics'
-import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
-import {useActorStatus} from '#/features/liveNow'
-import {useDemoMode} from '#/storage/hooks/demo-mode'
 import {useNavigationLayout} from '#/storage/hooks/ui-preferences'
 import {styles} from './BottomBarStyles'
 
 export function BottomBar({navigation}: BottomTabBarProps) {
-  const {hasSession, currentAccount} = useSession()
+  const {hasSession} = useSession()
   const t = useTheme()
   const {t: l} = useLingui()
   const ax = useAnalytics()
@@ -62,7 +43,6 @@ export function BottomBar({navigation}: BottomTabBarProps) {
     useNavigationTabState()
   const hasHomeBadge = useHomeBadge()
   const footerMinimalShellTransform = useMinimalShellFooterTransform()
-  const {data: profile} = useProfileQuery({did: currentAccount?.did})
   const {requestSwitchToAccount} = useLoggedOutViewControls()
   const closeAllActiveElements = useCloseAllActiveElements()
   const dedupe = useDedupe()
@@ -70,7 +50,6 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const haptics = useHaptics()
   const hideBorder = useHideBottomBarBorder()
   const [navigationLayout] = useNavigationLayout()
-  const iconWidth = 28
 
   const navigationLayoutStyle =
     navigationLayout === 'windows'
@@ -155,10 +134,6 @@ export function BottomBar({navigation}: BottomTabBarProps) {
     accountSwitchControl.open()
   }, [accountSwitchControl, haptics])
 
-  const [demoMode] = useDemoMode()
-  const {isActive: live} = useActorStatus(profile)
-  const isLabeler = profile?.associated?.labeler
-
   return (
     <>
       <SwitchAccountDialog control={accountSwitchControl} />
@@ -180,40 +155,18 @@ export function BottomBar({navigation}: BottomTabBarProps) {
           <>
             <Btn
               testID="bottomBarHomeBtn"
-              icon={
-                isAtHome ? (
-                  <HomeFilled
-                    width={iconWidth + 1}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.homeIcon]}
-                  />
-                ) : (
-                  <Home
-                    width={iconWidth + 1}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.homeIcon]}
-                  />
-                )
-              }
-              hasNew={hasHomeBadge && isFollowingV2HomeDotEnabled(ax)}
+              label="الرئيسية"
+              active={isAtHome}
+              hasNew={hasHomeBadge}
               onPress={onPressHome}
               accessibilityRole="tab"
               accessibilityLabel={l`Home`}
               accessibilityHint=""
             />
             <Btn
-              icon={
-                isAtSearch ? (
-                  <MagnifyingGlassFilled
-                    width={iconWidth + 2}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.searchIcon]}
-                  />
-                ) : (
-                  <MagnifyingGlass
-                    testID="bottomBarSearchBtn"
-                    width={iconWidth + 2}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.searchIcon]}
-                  />
-                )
-              }
+              testID="bottomBarSearchBtn"
+              label="اكتشف"
+              active={isAtSearch}
               onPress={onPressSearch}
               accessibilityRole="search"
               accessibilityLabel={l`Search`}
@@ -221,23 +174,8 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             />
             <Btn
               testID="bottomBarReelsBtn"
-              icon={
-                isAtReels ? (
-                  <ReelsFilledIcon
-                    width={iconWidth}
-                    style={[
-                      styles.ctrlIcon,
-                      t.atoms.text,
-                      {color: t.palette.primary_500},
-                    ]}
-                  />
-                ) : (
-                  <ReelsIcon
-                    width={iconWidth}
-                    style={[styles.ctrlIcon, t.atoms.text]}
-                  />
-                )
-              }
+              label="ريلز"
+              active={isAtReels}
               onPress={onPressReels}
               accessibilityRole="tab"
               accessibilityLabel={l`Reels`}
@@ -245,16 +183,8 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             />
             <Btn
               testID="bottomBarPhoneXBtn"
-              icon={
-                <CompatIcon
-                  width={iconWidth}
-                  style={[
-                    styles.ctrlIcon,
-                    t.atoms.text,
-                    isAtPhoneX && {color: t.palette.primary_500},
-                  ]}
-                />
-              }
+              label="فون إكس"
+              active={isAtPhoneX}
               onPress={onPressPhoneX}
               accessibilityRole="tab"
               accessibilityLabel="فون إكس"
@@ -262,16 +192,8 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             />
             <Btn
               testID="bottomBarSchematicsBtn"
-              icon={
-                <SchematicsIcon
-                  width={iconWidth}
-                  style={[
-                    styles.ctrlIcon,
-                    t.atoms.text,
-                    isAtSchematics && {color: t.palette.primary_500},
-                  ]}
-                />
-              }
+              label="المخططات"
+              active={isAtSchematics}
               onPress={onPressSchematics}
               accessibilityRole="tab"
               accessibilityLabel="المخططات"
@@ -279,32 +201,8 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             />
             <Btn
               testID="bottomBarProfileBtn"
-              icon={
-                <View style={styles.ctrlIconSizingWrapper}>
-                  <View
-                    style={[
-                      styles.ctrlIcon,
-                      isLabeler ? styles.profileIconSquare : styles.profileIcon,
-                      isAtMyProfile && [
-                        isLabeler ? styles.onProfileSquare : styles.onProfile,
-                        {
-                          borderColor: t.atoms.text.color,
-                          borderWidth: live ? 0 : 1,
-                        },
-                      ],
-                    ]}>
-                    <UserAvatar
-                      avatar={demoMode ? BOTTOM_BAR_AVI : profile?.avatar}
-                      size={iconWidth - (isAtMyProfile ? 3 : 2)}
-                      // See https://github.com/bluesky-social/social-app/pull/1801:
-                      usePlainRNImage={true}
-                      type={profile?.associated?.labeler ? 'labeler' : 'user'}
-                      live={live}
-                      hideLiveBadge
-                    />
-                  </View>
-                </View>
-              }
+              label="حسابي"
+              active={isAtMyProfile}
               onPress={onPressProfile}
               onLongPress={onLongPressProfile}
               accessibilityRole="tab"
@@ -370,7 +268,8 @@ interface BtnProps extends Pick<
   | 'accessibilityLabel'
 > {
   testID?: string
-  icon: JSX.Element
+  label: string
+  active?: boolean
   hasNew?: boolean
   onPress?: (event: GestureResponderEvent) => void
   onLongPress?: (event: GestureResponderEvent) => void
@@ -378,7 +277,8 @@ interface BtnProps extends Pick<
 
 function Btn({
   testID,
-  icon,
+  label,
+  active,
   hasNew,
   onPress,
   onLongPress,
@@ -397,10 +297,20 @@ function Btn({
       accessible={accessible}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      targetScale={0.8}
+      targetScale={0.9}
       accessibilityLargeContentTitle={accessibilityLabel}
       accessibilityShowsLargeContentViewer>
-      {icon}
+      <Text
+        numberOfLines={1}
+        style={[
+          styles.tabLabel,
+          {
+            color: active ? t.palette.primary_500 : t.atoms.text.color,
+            fontWeight: active ? '800' : '600',
+          },
+        ]}>
+        {label}
+      </Text>
       {hasNew ? (
         <View
           style={[styles.hasNewBadge, {backgroundColor: t.palette.primary_500}]}
