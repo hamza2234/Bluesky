@@ -8,12 +8,12 @@ import {useSession} from '#/state/session'
 import {
   listBrands,
   listSchemBrands,
+  loadInstallId,
   registerInstall,
   verifySession,
   type SessionInfo,
 } from './api'
 
-const INSTALL_KEY = 'story_install_id'
 const sessionKey = (did: string) => `phonex_session_${did}`
 const memSession: Record<string, SessionInfo> = {}
 
@@ -88,11 +88,7 @@ export function usePhoneX() {
     let alive = true
     ;(async () => {
       try {
-        let id = await AsyncStorage.getItem(INSTALL_KEY)
-        if (!id) {
-          id = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-          await AsyncStorage.setItem(INSTALL_KEY, id)
-        }
+        const id = await loadInstallId()
         if (alive) await registerInstall(id, Platform.OS, did || undefined)
       } catch {
         // عدّاد الإحصائيات لا يجب أن يعطّل التطبيق.

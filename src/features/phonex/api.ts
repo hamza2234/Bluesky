@@ -75,19 +75,34 @@ export function setInstallId(id: string) {
   if (id) cachedInstallId = id
 }
 
+/**
+ * معرّف ثابت للجهاز يبقى نفسه بعد إعادة التثبيت، وإلا عاد المستخدم إلى
+ * «الحساب مربوط بهاتف آخر» عند كل حذف وتنزيل. معرّف التخزين المحلي احتياطي
+ * على المنصّات التي لا توفّر معرّف جهاز (iOS/الويب).
+ */
+async function stableDeviceId(): Promise<string> {
+  try {
+    const {getAndroidId} = await import('expo-application')
+    const androidId = getAndroidId()
+    if (androidId) return `and-${androidId}`
+  } catch {}
+  return ''
+}
+
 /** معرّف التثبيت يُرسل مع كل طلب حتى يربط الخادم الاشتراك بهاتف واحد. */
-async function loadInstallId(): Promise<string> {
+export async function loadInstallId(): Promise<string> {
   if (cachedInstallId) return cachedInstallId
   if (!installPromise) {
     installPromise = (async () => {
       const AsyncStorage = (
         await import('@react-native-async-storage/async-storage')
       ).default
-      let id = await AsyncStorage.getItem(INSTALL_KEY)
-      if (!id) {
-        id = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-        await AsyncStorage.setItem(INSTALL_KEY, id)
-      }
+      const stored = await AsyncStorage.getItem(INSTALL_KEY)
+      const id =
+        (await stableDeviceId()) ||
+        stored ||
+        `${Date.now()}-${Math.random().toString(36).slice(2)}`
+      if (id !== stored) await AsyncStorage.setItem(INSTALL_KEY, id)
       cachedInstallId = id
       return id
     })().catch(() => '')

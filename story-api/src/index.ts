@@ -293,8 +293,18 @@ async function loadUserChecked(
     await logEvent(env, did, 'device-bind', installId)
     user = {...user, device_id: installId, device_at: Date.now()}
   } else if (user.device_id !== installId) {
-    await logEvent(env, did, 'device-mismatch', installId)
-    throw new HttpError(403, 'الحساب مربوط بهاتف آخر', {device_bound: true})
+    // الترقية من المعرّف العشوائي القديم الذي كان يُفقد بإعادة التثبيت إلى
+    // معرّف الجهاز الثابت: يُقبل مرة واحدة ثم يعود الربط صارمًا.
+    if (!user.device_id.startsWith('and-') && installId.startsWith('and-')) {
+      await env.STORY_DB.prepare('UPDATE story_users SET device_id=?, device_at=? WHERE did=?')
+        .bind(installId, Date.now(), did)
+        .run()
+      await logEvent(env, did, 'device-migrate', JSON.stringify({from: user.device_id, to: installId}))
+      user = {...user, device_id: installId, device_at: Date.now()}
+    } else {
+      await logEvent(env, did, 'device-mismatch', installId)
+      throw new HttpError(403, 'الحساب مربوط بهاتف آخر', {device_bound: true})
+    }
   }
   const expected = await signUser(env, user)
   if (user.sig && user.sig !== expected) {
