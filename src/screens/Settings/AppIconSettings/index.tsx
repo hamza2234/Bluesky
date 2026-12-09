@@ -94,10 +94,10 @@ export function AppIconSettingsScreen({}: Props) {
                 a.font_semi_bold,
                 t.atoms.text_contrast_medium,
               ]}>
-              <Trans>Story+</Trans>
+              <Trans>PhoneX+</Trans>
             </Text>
             <Group
-              label={_(msg`Story+ icons`)}
+              label={_(msg`PhoneX+ icons`)}
               value={currentAppIcon}
               onChange={onSetAppIcon}>
               {sets.core.map((icon, i) => (

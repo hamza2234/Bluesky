@@ -4,13 +4,11 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
-import {toNiceDomain} from '#/lib/strings/url-helpers'
 import {atoms as a, tokens, useTheme} from '#/alf'
-import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {Button} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import {ServerInputDialog} from '#/components/dialogs/ServerInput'
 import {Globe_Stroke2_Corner0_Rounded as GlobeIcon} from '#/components/icons/Globe'
-import {PencilLine_Stroke2_Corner0_Rounded as PencilIcon} from '#/components/icons/Pencil'
 import {Text} from '#/components/Typography'
 
 export function HostingProvider({
@@ -45,31 +43,11 @@ export function HostingProvider({
           <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
             <Trans>You are creating an account on</Trans>
           </Text>
-          <Button
-            label={toNiceDomain(serviceUrl)}
-            accessibilityHint={_(msg`Changes hosting provider`)}
-            onPress={onPressSelectService}
-            variant="ghost"
-            color="secondary"
-            size="tiny"
-            style={[
-              a.px_xs,
-              {marginHorizontal: tokens.space.xs * -1},
-              {paddingVertical: 0},
-            ]}>
-            <ButtonText style={[a.text_sm]}>
-              {toNiceDomain(serviceUrl)}
-            </ButtonText>
-            <ButtonIcon icon={PencilIcon} />
-          </Button>
+          <Text style={[a.text_sm, a.font_bold]}>PhoneX</Text>
         </View>
       ) : (
-        <Button
+        <View
           testID="selectServiceButton"
-          label={toNiceDomain(serviceUrl)}
-          accessibilityHint={_(msg`Changes hosting provider`)}
-          variant="solid"
-          color="secondary"
           style={[
             a.w_full,
             a.flex_row,
@@ -79,44 +57,13 @@ export function HostingProvider({
             a.pl_md,
             a.pr_sm,
             a.gap_xs,
-          ]}
-          onPress={onPressSelectService}>
-          {({hovered, pressed}) => {
-            const interacted = hovered || pressed
-            return (
-              <>
-                <View style={a.pr_xs}>
-                  <GlobeIcon
-                    size="md"
-                    fill={
-                      interacted
-                        ? t.palette.contrast_800
-                        : t.palette.contrast_500
-                    }
-                  />
-                </View>
-                <Text style={[a.text_md]}>{toNiceDomain(serviceUrl)}</Text>
-                <View
-                  style={[
-                    a.rounded_sm,
-                    interacted
-                      ? t.atoms.bg_contrast_300
-                      : t.atoms.bg_contrast_100,
-                    {marginLeft: 'auto', padding: 6},
-                  ]}>
-                  <PencilIcon
-                    size="sm"
-                    style={{
-                      color: interacted
-                        ? t.palette.contrast_800
-                        : t.palette.contrast_500,
-                    }}
-                  />
-                </View>
-              </>
-            )
-          }}
-        </Button>
+            t.atoms.bg_contrast_25,
+          ]}>
+          <View style={a.pr_xs}>
+            <GlobeIcon size="md" fill={t.palette.contrast_500} />
+          </View>
+          <Text style={[a.text_md]}>PhoneX</Text>
+        </View>
       )}
     </>
   )

@@ -85,6 +85,7 @@ export function OwnerPanel({
   const [tab, setTab] = useState<Tab>('نظرة عامة')
   const [stats, setStats] = useState<OwnerStats | null>(null)
   const [settings, setSettings] = useState<OwnerSettings | null>(null)
+  const [supportInput, setSupportInput] = useState('')
   const [users, setUsers] = useState<OwnerUser[]>([])
   const [events, setEvents] = useState<OwnerEvent[]>([])
   const [bans, setBans] = useState<OwnerBan[]>([])
@@ -109,6 +110,7 @@ export function OwnerPanel({
       ])
       setStats(s)
       setSettings(st)
+      setSupportInput(st.supportUrl || '')
       setUsers(rec.users || [])
       setEvents(rec.events || [])
       setAttackEvents(atk.events || [])
@@ -277,6 +279,40 @@ export function OwnerPanel({
                 الحد اليومي: توافقات {settings.compatPerDay} · مخططات {settings.schemPerDay} ·
                 تجربة {settings.trialDays} يوم
               </Text>
+
+              <Text style={[styles.hint, {color: c.text, marginTop: 10}]}>
+                رابط الدعم (يُحوَّل إليه كل من يضغط «تواصل مع الدعم»)
+              </Text>
+              <View style={styles.row}>
+                <TextInput
+                  value={supportInput}
+                  onChangeText={setSupportInput}
+                  placeholder="https://wa.me/... أو t.me/..."
+                  placeholderTextColor={c.dim}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={[styles.input, {backgroundColor: c.surface2, color: c.text}]}
+                />
+                <Pressable
+                  onPress={() =>
+                    act(
+                      () =>
+                        saveOwnerSettings(
+                          did,
+                          accessJwt,
+                          {supportUrl: supportInput.trim()},
+                          ownerKey || undefined,
+                        ),
+                      'تم حفظ رابط الدعم',
+                    )
+                  }
+                  style={({pressed}) => [
+                    styles.btn,
+                    {backgroundColor: PX.accent, opacity: pressed ? 0.85 : 1},
+                  ]}>
+                  <Text style={styles.btnText}>حفظ</Text>
+                </Pressable>
+              </View>
             </View>
           ) : null}
 
@@ -296,7 +332,7 @@ export function OwnerPanel({
                 value={query}
                 onChangeText={setQuery}
                 onSubmitEditing={lookup}
-                placeholder="user.bsky.social"
+                placeholder="اسم المستخدم"
                 placeholderTextColor={c.dim}
                 autoCapitalize="none"
                 style={[styles.input, {backgroundColor: c.surface2, color: c.text}]}

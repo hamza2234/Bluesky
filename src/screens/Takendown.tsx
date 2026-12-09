@@ -211,7 +211,7 @@ export function Takendown() {
                 <Trans>
                   Your account was found to be in violation of the{' '}
                   <SimpleInlineLinkText
-                    label={_(msg`Story Social Terms of Service`)}
+                    label={_(msg`PhoneX Terms of Service`)}
                     to="https://bsky.social/about/support/tos"
                     style={[a.text_md, a.leading_snug]}>
                     Story Social Terms of Service

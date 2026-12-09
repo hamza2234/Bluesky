@@ -199,12 +199,12 @@ function LandingScreenLoaded({
           ) : null}
           <View style={[a.gap_sm]}>
             <Button
-              label={_(msg`Join Story`)}
+              label={_(msg`Join PhoneX`)}
               onPress={onJoinPress}
               color="primary"
               size="large">
               <ButtonText style={[a.text_lg]}>
-                <Trans>Join Story</Trans>
+                <Trans>Join PhoneX</Trans>
               </ButtonText>
             </Button>
             <View style={[a.flex_row, a.align_center, a.gap_xs]}>
@@ -318,11 +318,11 @@ function LandingScreenLoaded({
       <Prompt.Outer control={androidDialogControl}>
         <Prompt.Content>
           <Prompt.TitleText>
-            <Trans>Download Story</Trans>
+            <Trans>Download PhoneX</Trans>
           </Prompt.TitleText>
           <Prompt.DescriptionText>
             <Trans>
-              The experience is better in the app. Download Story now and
+              The experience is better in the app. Download PhoneX now and
               we'll pick back up where you left off.
             </Trans>
           </Prompt.DescriptionText>

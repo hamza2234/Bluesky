@@ -572,7 +572,7 @@ function ContactItem({
         </Text>
         {phoneNumber && currentAccount && (
           <Button
-            label={_(msg`Invite ${name} to join Story`)}
+            label={_(msg`Invite ${name} to join PhoneX`)}
             color="secondary"
             size="small"
             onPress={async () => {
@@ -583,7 +583,7 @@ function ContactItem({
                 await SMS.sendSMSAsync(
                   [phoneNumber],
                   _(
-                    msg`I'm on Story as ${currentAccount.handle} - come find me! https://bsky.app/download`,
+                    msg`I'm on PhoneX as ${currentAccount.handle} - come find me! https://bsky.app/download`,
                   ),
                 )
               } catch (err) {

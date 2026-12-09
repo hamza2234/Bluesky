@@ -107,7 +107,7 @@ export const SplashScreen = ({
                 onPress={onPressCreateAccount}
                 label={_(msg`Create new account`)}
                 accessibilityHint={_(
-                  msg`Opens flow to create a new Story account`,
+                  msg`Opens flow to create a new PhoneX account`,
                 )}
                 size="large"
                 variant="solid"
@@ -121,7 +121,7 @@ export const SplashScreen = ({
                 onPress={onPressSignin}
                 label={_(msg`Sign in`)}
                 accessibilityHint={_(
-                  msg`Opens flow to sign in to your existing Story account`,
+                  msg`Opens flow to sign in to your existing PhoneX account`,
                 )}
                 size="large"
                 variant="solid"
@@ -164,17 +164,17 @@ function Footer() {
         t.atoms.border_contrast_medium,
       ]}>
       <InlineLinkText
-        label={_(msg`Learn more about Story`)}
+        label={_(msg`Learn more about PhoneX`)}
         to="https://bsky.social">
         <Trans>Business</Trans>
       </InlineLinkText>
       <InlineLinkText
-        label={_(msg`Read the Story blog`)}
+        label={_(msg`Read the PhoneX blog`)}
         to="https://bsky.social/about/blog">
         <Trans>Blog</Trans>
       </InlineLinkText>
       <InlineLinkText
-        label={_(msg`See jobs at Story`)}
+        label={_(msg`See jobs at PhoneX`)}
         to="https://bsky.social/about/join">
         <Trans comment="Link to a page with job openings at Story">
           Jobs

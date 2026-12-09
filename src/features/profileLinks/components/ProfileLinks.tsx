@@ -161,7 +161,7 @@ function ProfileLinksRow({
             did={profile.did}
             arrow
             opensLink
-            hint={l`Opens ${getLinkHost(link.url)} outside Story`}
+            hint={l`Opens ${getLinkHost(link.url)} outside PhoneX`}
             onPress={() => {
               playTapHaptic()
               logClick(link)

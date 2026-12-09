@@ -82,18 +82,20 @@ export function createInitialOnboardingState(
   } = {starterPacksStepEnabled: true, findContactsStepEnabled: false},
 ): OnboardingState {
   const screens: OnboardingState['screens'] = {
-    profile: true,
-    interests: true,
-    'suggested-accounts': true,
-    'suggested-starterpacks': starterPacksStepEnabled,
-    'find-contacts-intro': findContactsStepEnabled,
-    'find-contacts': findContactsStepEnabled,
+    profile: false,
+    interests: false,
+    'suggested-accounts': false,
+    'suggested-starterpacks': false,
+    'find-contacts-intro': false,
+    'find-contacts': false,
     finished: true,
   }
+  void starterPacksStepEnabled
+  void findContactsStepEnabled
 
   return {
     screens,
-    activeStep: 'profile',
+    activeStep: 'finished',
     stepTransitionDirection: 'Forward',
     interestsStepResults: {
       selectedInterests: [],

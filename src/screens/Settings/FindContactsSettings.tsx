@@ -580,7 +580,7 @@ function StatusFooter({syncedAt}: {syncedAt: string}) {
         </Text>
         <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
           <Trans>
-            Story stores your contacts as encoded data. Removing your contacts
+            PhoneX stores your contacts as encoded data. Removing your contacts
             will immediately delete this data.
           </Trans>
         </Text>

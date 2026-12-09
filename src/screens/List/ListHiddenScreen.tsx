@@ -148,7 +148,7 @@ export function ListHiddenScreen({
             ) : isOwner ? (
               <Trans>
                 This list – created by you – contains possible violations of
-                Story's community guidelines in its name or description.
+                PhoneX's community guidelines in its name or description.
               </Trans>
             ) : (
               <Trans>

@@ -705,7 +705,7 @@ function BackdatedPostIndicator({post}: {post: app.bsky.feed.defs.PostView}) {
           </Prompt.DescriptionText>
           <Prompt.DescriptionText>
             <Trans>
-              Story cannot confirm the authenticity of the claimed date.
+              PhoneX cannot confirm the authenticity of the claimed date.
             </Trans>
           </Prompt.DescriptionText>
         </Prompt.Content>

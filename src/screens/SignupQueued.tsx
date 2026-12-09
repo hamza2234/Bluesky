@@ -146,7 +146,7 @@ export function SignupQueued() {
             </Text>
             <P style={[t.atoms.text_contrast_medium]}>
               <Trans>
-                There's been a rush of new users to Story! We'll activate your
+                There's been a rush of new users to PhoneX! We'll activate your
                 account as soon as we can.
               </Trans>
             </P>

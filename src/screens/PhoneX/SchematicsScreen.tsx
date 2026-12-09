@@ -366,7 +366,7 @@ export function SchematicsScreen({
         />
       </View>
 
-      {loading ? (
+      {loading && brands.length === 0 ? (
         <View style={styles.center}>
           <ActivityIndicator color={PX.accent} />
         </View>

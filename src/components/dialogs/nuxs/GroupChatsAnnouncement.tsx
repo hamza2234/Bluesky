@@ -184,7 +184,7 @@ export function GroupChatsAnnouncement() {
               icon={ChainLinkIcon}
               titleText={<Trans>Add people with a link</Trans>}
               descriptionText={
-                <Trans>Post it to Story or share anywhere.</Trans>
+                <Trans>Post it to PhoneX or share anywhere.</Trans>
               }
             />
             <Feature

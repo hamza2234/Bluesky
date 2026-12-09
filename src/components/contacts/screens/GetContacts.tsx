@@ -235,7 +235,7 @@ export function GetContacts({
         </Text>
         <Text style={style}>
           <Trans>
-            Story helps friends find each other by creating an encoded digital
+            PhoneX helps friends find each other by creating an encoded digital
             fingerprint, called a "hash", and then looking for matching hashes.
           </Trans>
         </Text>
@@ -267,7 +267,7 @@ export function GetContacts({
         ]}>
         <Text style={[a.text_sm, a.pb_xs]}>
           <Trans>
-            I consent to Story using my contacts for mutual friend discovery
+            I consent to PhoneX using my contacts for mutual friend discovery
             and to retain hashed data for matching until I opt out.
           </Trans>
         </Text>

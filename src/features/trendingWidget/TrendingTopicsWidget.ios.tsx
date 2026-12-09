@@ -169,7 +169,7 @@ function TrendingTopicsWidget(
           ]}>
           {isSmall
             ? (props.shortTitle ?? 'Trending')
-            : (props.title ?? 'Trending on Story')}
+            : (props.title ?? 'Trending on PhoneX')}
         </Text>
         <Spacer minLength={0} />
       </HStack>

@@ -1,3 +1,4 @@
+import {openSupport} from '#/features/phonex/support'
 import {type ComponentProps, type JSX, memo, useCallback} from 'react'
 import {
   Linking,
@@ -361,7 +362,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
   }, [currentAccount])
 
   const onPressHelp = useCallback(() => {
-    void Linking.openURL(HELP_DESK_URL)
+    void openSupport()
   }, [])
 
   // rendering

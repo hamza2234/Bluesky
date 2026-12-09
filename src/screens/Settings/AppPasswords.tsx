@@ -66,7 +66,7 @@ export function AppPasswordsScreen({}: Props) {
             <SettingsList.Item>
               <Admonition type="tip" style={[a.flex_1]}>
                 <Trans>
-                  Use app passwords to sign in to other Story clients without
+                  Use app passwords to sign in to other PhoneX clients without
                   giving full access to your account or password.
                 </Trans>
               </Admonition>

@@ -592,7 +592,7 @@ function HostingProviderIndicator({
         {state.status === 'detected' || state.status === 'overridden' ? (
           <Trans>Hosting provider: {toNiceHostingUrl(state.pdsUrl)}</Trans>
         ) : state.status === 'email' ? (
-          <Trans>Hosting provider: Story</Trans>
+          <Trans>Hosting provider: PhoneX</Trans>
         ) : (
           <Trans>Hosting provider</Trans>
         )}

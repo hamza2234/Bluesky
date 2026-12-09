@@ -74,7 +74,7 @@ function DeactivateAccountDialogInner({
       <Prompt.DescriptionText>
         <Trans>
           Your profile, posts, feeds, and lists will no longer be visible to
-          other Story users. You can reactivate your account at any time by
+          other PhoneX users. You can reactivate your account at any time by
           logging in.
         </Trans>
       </Prompt.DescriptionText>

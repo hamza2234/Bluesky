@@ -70,7 +70,7 @@ export function ModerationInboxReportDetailsScreen({
           moderateProfile(labeler.creator, moderationOpts).ui('displayName'),
         )
       : moderationService && isAppLabeler(moderationService)
-        ? l`Story Moderation Service`
+        ? l`PhoneX Moderation Service`
         : moderationService
   const isLoading = !reportQuery.isError && !reportQuery.data
 

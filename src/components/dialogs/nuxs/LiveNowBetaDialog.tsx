@@ -180,7 +180,7 @@ export function LiveNowBetaDialog() {
                 },
               ]}>
               <Trans>
-                Streaming on Twitch? Set your live status on Story to add a
+                Streaming on Twitch? Set your live status on PhoneX to add a
                 badge to your avatar. Tapping it takes people straight to your
                 stream.
               </Trans>

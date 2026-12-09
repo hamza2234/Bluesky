@@ -5,7 +5,8 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
-import {FEEDBACK_FORM_URL, HELP_DESK_URL} from '#/lib/constants'
+import {FEEDBACK_FORM_URL} from '#/lib/constants'
+import {useSupportUrl} from '#/features/phonex/support'
 import {useIsRTL} from '#/lib/rtl'
 import {useSession} from '#/state/session'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
@@ -44,6 +45,7 @@ function useWebQueryParams() {
 }
 
 export function DesktopRightNav({routeName}: {routeName: string}) {
+  const supportUrl = useSupportUrl()
   const t = useTheme()
   const {_} = useLingui()
   const {hasSession, currentAccount} = useSession()
@@ -133,7 +135,7 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
         <Text style={[t.atoms.text_contrast_low]}>{' ∙ '}</Text>
         <InlineLinkText
           label={_(msg`Help`)}
-          to={HELP_DESK_URL}
+          to={supportUrl}
           style={[t.atoms.text_contrast_medium]}>
           {_(msg`Help`)}
         </InlineLinkText>

@@ -1,3 +1,4 @@
+import {openSupport} from '#/features/phonex/support'
 import {type PropsWithChildren, useEffect, useReducer, useState} from 'react'
 import {AppState, type AppStateStatus, View} from 'react-native'
 import ReactNativeDeviceAttest from 'react-native-device-attest'
@@ -26,7 +27,7 @@ import {atoms as a, native, useBreakpoints, useTheme} from '#/alf'
 import {AppLanguageDropdown} from '#/components/AppLanguageDropdown'
 import {Divider} from '#/components/Divider'
 import {LinearGradientBackground} from '#/components/LinearGradientBackground'
-import {InlineLinkText} from '#/components/Link'
+import {createStaticClick, InlineLinkText} from '#/components/Link'
 import {ScreenTransition} from '#/components/ScreenTransition'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
@@ -239,7 +240,7 @@ export function Signup({onPressBack}: {onPressBack: () => void}) {
                           <Trans>Having trouble?</Trans>{' '}
                           <InlineLinkText
                             label={l`Contact support`}
-                            to={FEEDBACK_FORM_URL({email: state.email})}
+                            {...createStaticClick(() => void openSupport())}
                             style={[!gtMobile && a.text_md]}>
                             <Trans>Contact support</Trans>
                           </InlineLinkText>

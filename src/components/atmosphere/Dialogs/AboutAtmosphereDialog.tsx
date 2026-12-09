@@ -49,7 +49,7 @@ export function AboutAtmosphereDialog({
           </Text>
           <Text style={[a.text_md, a.leading_snug, t.atoms.text_contrast_high]}>
             <Trans>
-              An open network of connected apps. Story is one of them, so
+              An open network of connected apps. PhoneX is one of them, so
               you’re already part of it!
             </Trans>
           </Text>
@@ -60,7 +60,7 @@ export function AboutAtmosphereDialog({
               icon={PersonIcon}
               color={t.palette.primary_500}
               title={l`One account, many apps`}
-              description={l`Use your Story account to try apps for blogging, photos, livestreams and more. No starting over.`}
+              description={l`Use your PhoneX account to try apps for blogging, photos, livestreams and more. No starting over.`}
             />
             <Feature
               icon={ChainLinkIcon}

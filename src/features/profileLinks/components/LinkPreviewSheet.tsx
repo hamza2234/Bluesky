@@ -82,7 +82,7 @@ function LinkPreviewSheetInner({
           <Button
             testID="profileLinkPreviewOpenBtn"
             label={l`Open link`}
-            accessibilityHint={l`Opens ${link.url} outside Story`}
+            accessibilityHint={l`Opens ${link.url} outside PhoneX`}
             onPress={e => control.close(() => onOpen(link, e))}
             size="large"
             color="primary">

@@ -465,7 +465,7 @@ export function ModerationScreenInner({
                     <Trans>
                       Adult content can only be enabled via the Web at{' '}
                       <InlineLinkText
-                        label={l`The Story web application`}
+                        label={l`The PhoneX web application`}
                         to=""
                         onPress={evt => {
                           evt.preventDefault()

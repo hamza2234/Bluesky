@@ -175,7 +175,7 @@ export function NoAccessScreen() {
                         </Text>
                         <Text style={[textStyles]}>
                           <Trans>
-                            You are accessing Story from a region that legally
+                            You are accessing PhoneX from a region that legally
                             requires us to verify your age before allowing you
                             to access the app.
                           </Trans>
@@ -250,7 +250,7 @@ export function NoAccessScreen() {
                           <Text style={[textStyles]}>
                             <Trans>
                               Unfortunately, your declared age indicates that
-                              you are not old enough to access Story in your
+                              you are not old enough to access PhoneX in your
                               region.
                             </Trans>
                           </Text>
@@ -266,7 +266,7 @@ export function NoAccessScreen() {
                       <Text style={[textStyles]}>
                         <Trans>
                           Unfortunately, the birthdate you have saved to your
-                          profile makes you too young to access Story.
+                          profile makes you too young to access PhoneX.
                         </Trans>
                       </Text>
 

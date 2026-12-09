@@ -465,7 +465,7 @@ function Header({
           {richText ? <RichText value={richText} style={[a.text_md]} /> : null}
           {!hasSession ? (
             <Button
-              label={l`Join Story`}
+              label={l`Join PhoneX`}
               onPress={() => {
                 setActiveStarterPack({
                   uri: starterPack.uri,
@@ -475,7 +475,7 @@ function Header({
               color="primary"
               size="large">
               <ButtonText style={[a.text_lg]}>
-                <Trans>Join Story</Trans>
+                <Trans>Join PhoneX</Trans>
               </ButtonText>
             </Button>
           ) : null}

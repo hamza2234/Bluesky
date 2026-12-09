@@ -59,16 +59,17 @@ const ENGINE = `
 (function(){
   var stage=document.getElementById('stage'), content=document.getElementById('content'),
       pct=document.getElementById('pct'), msg=document.getElementById('msg');
-  var s=1, tx=0, ty=0, W=0, H=0, cw=0, ch=0, MIN=0.05, MAX=64;
+  var s=1, tx=0, ty=0, W=0, H=0, cw=0, ch=0, MIN=0.05, MAX=64, fitScale=1;
   function apply(){ content.style.transform='translate3d('+tx+'px,'+ty+'px,0) scale('+s+')';
     pct.textContent=Math.round(s*100)+'%'; }
   function measure(){ W=stage.clientWidth; H=stage.clientHeight; cw=content.offsetWidth; ch=content.offsetHeight; }
   var fitMode='contain';
-  function fit(){ measure(); if(!cw||!ch) return; s=Math.min(W/cw,H/ch);
+  function fit(){ measure(); if(!cw||!ch) return; s=Math.min(W/cw,H/ch); fitScale=s;
     tx=(W-cw*s)/2; ty=(H-ch*s)/2; apply(); }
-  function fitWidth(){ measure(); if(!cw) return; s=W/cw; tx=0; ty=0; apply(); }
+  function fitWidth(){ measure(); if(!cw) return; s=W/cw; fitScale=s; tx=0; ty=0; apply(); }
   function doFit(){ if(fitMode==='width') fitWidth(); else fit(); }
-  function zoomAt(f,cx,cy){ var ns=Math.max(MIN,Math.min(MAX,s*f)); var k=ns/s;
+  function zoomAt(f,cx,cy){ var minS=Math.max(MIN,fitScale*0.85);
+    var ns=Math.max(minS,Math.min(MAX,s*f)); var k=ns/s;
     tx=cx-(cx-tx)*k; ty=cy-(cy-ty)*k; s=ns; apply(); }
   var pts={}, lastDist=0, lastMid=null, panning=false, last=null;
   function dist(a,b){var dx=a.x-b.x,dy=a.y-b.y;return Math.sqrt(dx*dx+dy*dy);}
@@ -172,14 +173,20 @@ ${ENGINE}
     if(p.renderedQuality&&p.renderedQuality>=target*0.98) return;
     p.rendering=true;
     var vp=p.page.getViewport({scale:target});
-    var canvas=p.canvas, ctx=canvas.getContext('2d');
-    canvas.width=Math.floor(vp.width*DPR);
-    canvas.height=Math.floor(vp.height*DPR);
-    canvas.style.width=Math.floor(vpCss.width)+'px';
-    canvas.style.height=Math.floor(vpCss.height)+'px';
-    ctx.setTransform(1,0,0,1,0,0);
-    ctx.scale(DPR,DPR);
-    p.page.render({canvasContext:ctx,viewport:vp}).promise.then(function(){
+    var off=document.createElement('canvas');
+    off.width=Math.floor(vp.width*DPR);
+    off.height=Math.floor(vp.height*DPR);
+    var octx=off.getContext('2d');
+    octx.setTransform(1,0,0,1,0,0);
+    octx.scale(DPR,DPR);
+    p.page.render({canvasContext:octx,viewport:vp}).promise.then(function(){
+      var canvas=p.canvas, ctx=canvas.getContext('2d');
+      canvas.width=off.width;
+      canvas.height=off.height;
+      canvas.style.width=Math.floor(vpCss.width)+'px';
+      canvas.style.height=Math.floor(vpCss.height)+'px';
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.drawImage(off,0,0);
       p.renderedQuality=target;p.rendering=false;
     }).catch(function(){p.rendering=false;});
   }

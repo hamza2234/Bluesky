@@ -91,7 +91,7 @@ export function ModerationInboxNoticeDetailsScreen({
           moderateProfile(labeler.creator, moderationOpts).ui('displayName'),
         )
       : moderationService && isAppLabeler(moderationService)
-        ? l`Story Moderation Service`
+        ? l`PhoneX Moderation Service`
         : moderationService
   const data = subjectQuery.data?.pages[0]
   const isLoading = !data && !subjectQuery.isError

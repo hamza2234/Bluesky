@@ -316,6 +316,7 @@ interface Settings {
   schematicsLocked: boolean
   freeAccess: boolean
   ownerDids: string[]
+  supportUrl: string
 }
 
 async function getSettings(env: Env): Promise<Settings> {
@@ -331,6 +332,7 @@ async function getSettings(env: Env): Promise<Settings> {
     schematicsLocked: !!s.schematicsLocked,
     freeAccess: !!s.freeAccess,
     ownerDids: Array.isArray(s.ownerDids) ? (s.ownerDids as unknown[]).map(String) : [],
+    supportUrl: typeof s.supportUrl === 'string' ? s.supportUrl : '',
   }
 }
 
@@ -1159,6 +1161,11 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     return json({ok: true, did, revoked: true, days_left: 0})
   }
 
+  if (path === '/v1/public/settings') {
+    const settings = await getSettings(env)
+    return json({ok: true, supportUrl: settings.supportUrl})
+  }
+
   if (path === '/v1/owner/settings') {
     if (req.method === 'GET') return json({ok: true, settings: await getSettings(env)})
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
@@ -1174,6 +1181,8 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
       ownerDids: Array.isArray(body.ownerDids)
         ? (body.ownerDids as unknown[]).map(String).filter(d => d.startsWith('did:'))
         : cur.ownerDids,
+      supportUrl:
+        typeof body.supportUrl === 'string' ? body.supportUrl.trim().slice(0, 500) : cur.supportUrl,
     }
     await env.STORY_DB.prepare("INSERT OR REPLACE INTO story_settings (id,json) VALUES ('main',?)")
       .bind(JSON.stringify(next))

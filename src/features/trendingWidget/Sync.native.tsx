@@ -43,7 +43,7 @@ export function TrendingTopicsWidgetSync() {
       comment:
         'Header of the small Trending Topics home screen widget, next to the Story logo. Keep it short.',
     }),
-    title: l`Trending on Story`,
+    title: l`Trending on PhoneX`,
   }
 
   useEffect(() => {

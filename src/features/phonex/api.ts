@@ -178,12 +178,28 @@ async function writeStore(key: string, value: unknown) {
 }
 
 /** القائمة المحفوظة محليًا — تُعرض فورًا بلا انتظار الشبكة. */
+
+// قائمة أولية حتى تظهر الشركات فورًا قبل وصول رد الشبكة.
+const SEED_BRAND_KEYS = [
+  'APPLE', 'SAMSUNG', 'XIAOMI', 'HUAWEI', 'OPPO', 'VIVO', 'REALME',
+  'INFINIX', 'TECNO', 'NOKIA', 'ONEPLUS', 'LENOVO', 'ITEL', 'HONOR', 'CLEAN',
+] as const
+
+const SEED_BRANDS: Brand[] = SEED_BRAND_KEYS.map(k => ({
+  id: k,
+  label: k === 'ONEPLUS' ? 'OnePlus' : k[0] + k.slice(1).toLowerCase(),
+  file: k,
+  records: 0,
+}))
+
+const SEED_SCHEM_BRANDS: SchemBrand[] = SEED_BRAND_KEYS.map(k => ({key: k, n: 0}))
+
 export function peekBrands(): Brand[] {
-  return memBrands || []
+  return memBrands || SEED_BRANDS
 }
 
 export function peekSchemBrands(): SchemBrand[] {
-  return memSchemBrands || []
+  return memSchemBrands || SEED_SCHEM_BRANDS
 }
 
 export async function hydrateBrands(): Promise<Brand[]> {
@@ -391,6 +407,7 @@ export interface OwnerSettings {
   schematicsLocked: boolean
   freeAccess: boolean
   ownerDids: string[]
+  supportUrl: string
 }
 
 export async function ownerRecent(
@@ -479,4 +496,9 @@ export async function saveOwnerSettings(
     body: JSON.stringify(patch),
   })
   return d.settings
+}
+
+export async function getPublicSettings(): Promise<{supportUrl: string}> {
+  const d = await req<{supportUrl?: string}>('/v1/public/settings')
+  return {supportUrl: (d.supportUrl || '').trim()}
 }

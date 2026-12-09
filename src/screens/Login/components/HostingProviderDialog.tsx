@@ -181,7 +181,7 @@ function DialogInner({
               {isEmail ? (
                 <Trans>
                   Your hosting provider can’t be detected from an email address,
-                  so the default Story service will be used. Enter your
+                  so the default PhoneX service will be used. Enter your
                   username instead, or set your provider manually.
                 </Trans>
               ) : (
@@ -234,7 +234,7 @@ function DialogInner({
             nativeID="dialog-description"
             style={[t.atoms.text_contrast_medium, a.text_sm, a.leading_snug]}>
             <Trans>
-              Story is an open network where you can choose your hosting
+              PhoneX is an open network where you can choose your hosting
               provider. If you're a developer, you can host your own server.
             </Trans>{' '}
             <InlineLinkText

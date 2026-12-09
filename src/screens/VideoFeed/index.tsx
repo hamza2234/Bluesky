@@ -159,7 +159,18 @@ function createThreeVideoPlayers(
   const p3 = createVideoPlayer(sources?.[2] ?? '')
   p3.loop = true
   p3.timeUpdateEventInterval = eventInterval
+  ;[p1, p2, p3].forEach(p => allPlayers.add(p))
   return [p1, p2, p3]
+}
+
+const allPlayers = new Set<VideoPlayer>()
+
+export function pauseAllReels() {
+  allPlayers.forEach(p => {
+    try {
+      p.pause()
+    } catch {}
+  })
 }
 
 export function VideoFeed({}: NativeStackScreenProps<
@@ -208,7 +219,10 @@ export function VideoFeed({}: NativeStackScreenProps<
               {(['you', 'discover'] as const).map(k => (
                 <Pressable
                   key={k}
-                  onPress={() => setReelsTab(k)}
+                  onPress={() => {
+                    pauseAllReels()
+                    setReelsTab(k)
+                  }}
                   hitSlop={12}
                   accessibilityRole="tab"
                   accessibilityState={{selected: reelsTab === k}}>
@@ -525,7 +539,13 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
       return () => {
         if (players) {
           // manually release players when offscreen
-          players.forEach(p => p.release())
+          players.forEach(p => {
+            try {
+              p.pause()
+            } catch {}
+            allPlayers.delete(p)
+            p.release()
+          })
           setPlayers(null)
         }
       }
@@ -787,9 +807,21 @@ function VideoItemInner({
     presentation: embed.presentation === 'gif' ? 'gif' : 'video',
   })
 
+  useEffect(() => {
+    if (IS_ANDROID) setIsReady(false)
+  }, [player, embed.playlist])
+
   useEventListener(player, 'timeUpdate', evt => {
     durationTracker.observeProgress(evt.currentTime)
-    if (IS_ANDROID && !isReady && evt.currentTime >= 0.05) {
+    const currentUri = (
+      player as unknown as {currentSource?: {uri?: string} | null}
+    ).currentSource?.uri
+    if (
+      IS_ANDROID &&
+      !isReady &&
+      currentUri === embed.playlist &&
+      evt.currentTime >= 0.05
+    ) {
       setIsReady(true)
     }
     /*

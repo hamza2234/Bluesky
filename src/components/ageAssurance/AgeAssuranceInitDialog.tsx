@@ -286,7 +286,7 @@ function Inner() {
                   <Admonition type="tip" style={[a.mt_sm]}>
                     <Trans>
                       Use your account email address, or another real email
-                      address you control, in case KWS or Story needs to
+                      address you control, in case KWS or PhoneX needs to
                       contact you.
                     </Trans>
                   </Admonition>

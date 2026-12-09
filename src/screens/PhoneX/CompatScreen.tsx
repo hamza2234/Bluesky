@@ -265,7 +265,7 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
         />
       </View>
 
-      {loading ? (
+      {loading && brands.length === 0 ? (
         <View style={styles.center}>
           <ActivityIndicator color={PX.accent} />
         </View>

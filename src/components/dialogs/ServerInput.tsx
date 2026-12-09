@@ -141,9 +141,9 @@ function DialogInner({
           <SegmentedControl.Item
             testID="bskyServiceSelectBtn"
             value={BSKY_SERVICE}
-            label={_(msg`Story`)}>
+            label={_(msg`PhoneX`)}>
             <SegmentedControl.ItemText>
-              {_(msg`Story`)}
+              {_(msg`PhoneX`)}
             </SegmentedControl.ItemText>
           </SegmentedControl.Item>
           <SegmentedControl.Item
@@ -160,9 +160,9 @@ function DialogInner({
           <View role="tabpanel">
             <Admonition type="tip">
               <Trans>
-                Story is an open network where you can choose your own
+                PhoneX is an open network where you can choose your own
                 provider. If you're new here, we recommend sticking with the
-                default Story Social option.
+                default PhoneX Social option.
               </Trans>
             </Admonition>
           </View>
@@ -212,7 +212,7 @@ function DialogInner({
               </Trans>
             ) : (
               <Trans>
-                Story is an open network where you can choose your hosting
+                PhoneX is an open network where you can choose your hosting
                 provider. If you're a developer, you can host your own server.
               </Trans>
             )}{' '}
