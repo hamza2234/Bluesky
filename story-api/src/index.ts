@@ -554,7 +554,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 <title>تحميل PhoneX</title>
 <body style="font-family:system-ui;background:#0b0b0f;color:#fff;text-align:center;padding:48px 20px">
 <h1 style="font-size:26px">تحميل PhoneX</h1>
-<p style="color:#9aa0a6">الإصدار 52 — يعمل فوق النسخة الحالية دون حذف البيانات</p>
+<p style="color:#9aa0a6">الإصدار 53 — ثبّته فوق النسخة الحالية دون حذف البيانات</p>
 <a href="/download/PhoneX.apk" style="display:inline-block;margin-top:24px;padding:16px 36px;background:#1d9bf0;color:#fff;border-radius:999px;text-decoration:none;font-weight:700">تحميل APK</a>
 <p style="color:#666;font-size:13px;margin-top:32px">إن لم يبدأ التحميل، اضغط مطوّلاً على الزر ثم «تنزيل الرابط».</p>
 </body></html>`,
