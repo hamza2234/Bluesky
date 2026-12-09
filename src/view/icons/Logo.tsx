@@ -1,7 +1,6 @@
 import {forwardRef} from 'react'
 import {type TextProps} from 'react-native'
 import Svg, {
-  Circle,
   Defs,
   G,
   LinearGradient,
@@ -13,9 +12,12 @@ import Svg, {
 import {Image} from 'expo-image'
 
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
-import {flatten, useTheme} from '#/alf'
+import {flatten} from '#/alf'
 
 const ratio = 1
+
+/** هوية فون إكس: برتقالي دافئ، مطابق لتطبيق فون إكس الأصلي. */
+export const BRAND_ORANGE = '#FF7A18'
 
 type Props = {
   allowVariants?: boolean
@@ -24,13 +26,10 @@ type Props = {
 } & Omit<SvgProps, 'style'>
 
 export const Logo = forwardRef(function LogoImpl(props: Props, ref) {
-  const t = useTheme()
   const {allowVariants = true, fill, ...rest} = props
   const gradient = fill === 'sky'
   const styles = flatten(props.style)
-  const _fill = gradient
-    ? 'url(#sky)'
-    : fill || styles?.color || t.palette.primary_500
+  const _fill = gradient ? 'url(#sky)' : fill || styles?.color || BRAND_ORANGE
   // @ts-expect-error it's fiiiiine
   const size = parseInt(rest.width || 32, 10)
 

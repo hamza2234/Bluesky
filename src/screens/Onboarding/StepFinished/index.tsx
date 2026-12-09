@@ -265,18 +265,15 @@ function ValueProposition({
   saving: boolean
   state: OnboardingState
 }) {
-  const [subStep, setSubStep] = useState<0 | 1 | 2>(0)
+  const [subStep, setSubStep] = useState<0 | 1>(0)
   const {_} = useLingui()
   const ax = useAnalytics()
   const {gtMobile} = useBreakpoints()
 
   const onPress = () => {
-    if (subStep === 2) {
+    if (subStep === 1) {
       finishOnboarding() // has its own metrics
-    } else if (subStep === 1) {
-      setSubStep(2)
-      ax.metric('onboarding:valueProp:stepTwo:nextPressed', {})
-    } else if (subStep === 0) {
+    } else {
       setSubStep(1)
       ax.metric('onboarding:valueProp:stepOne:nextPressed', {})
     }
@@ -312,7 +309,7 @@ function ValueProposition({
 
       <OnboardingControls.Portal>
         <View style={gtMobile && [a.gap_md, a.flex_row]}>
-          {gtMobile && (IS_WEB ? subStep !== 2 : true) && (
+          {gtMobile && (IS_WEB ? subStep !== 1 : true) && (
             <Button
               disabled={saving}
               color="secondary"
@@ -331,7 +328,7 @@ function ValueProposition({
             color="primary"
             size="large"
             label={
-              subStep === 2
+              subStep === 1
                 ? _(msg`Complete onboarding and start using your account`)
                 : _(msg`Next`)
             }
@@ -339,13 +336,13 @@ function ValueProposition({
             <ButtonText>
               {saving ? (
                 <Trans>Finalizing</Trans>
-              ) : subStep === 2 ? (
+              ) : subStep === 1 ? (
                 <Trans>Let's go!</Trans>
               ) : (
                 <Trans>Next</Trans>
               )}
             </ButtonText>
-            {subStep === 2 && (
+            {subStep === 1 && (
               <ButtonIcon icon={saving ? Loader : ArrowRight} />
             )}
           </Button>

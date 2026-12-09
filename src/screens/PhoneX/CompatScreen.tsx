@@ -1,4 +1,3 @@
-import {useTheme} from '#/alf'
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
   ActivityIndicator,
@@ -11,18 +10,19 @@ import {
   View,
 } from 'react-native'
 
+import {useTheme} from '#/alf'
 import {
+  type Brand,
+  type CompatResult,
   hydrateBrands,
   listBrands,
   peekBrands,
   searchCompat,
-  type Brand,
-  type CompatResult,
 } from '#/features/phonex/api'
 import {BrandLogo} from '#/features/phonex/BrandLogo'
 import {highlightParts, smartScore} from '#/features/phonex/search'
 import {SupportFab} from '#/features/phonex/SupportFab'
-import {PX, palette} from '#/features/phonex/theme'
+import {palette, PX} from '#/features/phonex/theme'
 
 const TYPES = [
   {key: 'SCREEN', label: 'شاشات', emoji: '📱', color: '#4D8DFF'},
@@ -47,7 +47,13 @@ function typeMeta(type: string) {
  * شاشة التوافقات — مطابقة لتصميم فون إكس:
  * شبكة شركات بأيقوناتها، وبالنقر على شركة يظهر اختيار النوع ثم البحث.
  */
-export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string}) {
+export function CompatScreen({
+  did,
+  accessJwt,
+}: {
+  did: string
+  accessJwt: string
+}) {
   const scheme = useTheme().name
   const c = palette(scheme)
   const {width} = useWindowDimensions()
@@ -63,6 +69,12 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
   const [query, setQuery] = useState('')
   const [pool, setPool] = useState<CompatResult[]>([])
   const poolRef = useRef<Map<string, CompatResult[]>>(new Map())
+  // نتائج البحث من الخادم: يبحث في كل سجلات الشركة لا في أول 100 صف فقط.
+  const [remote, setRemote] = useState<CompatResult[]>([])
+  const [remoteTotal, setRemoteTotal] = useState(0)
+  const remoteRef = useRef<
+    Map<string, {results: CompatResult[]; total: number}>
+  >(new Map())
   const [searching, setSearching] = useState(false)
   const [note, setNote] = useState<string | null>(null)
 
@@ -79,10 +91,10 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
   }, [did, accessJwt])
 
   useEffect(() => {
-    hydrateBrands().then(list => {
+    void hydrateBrands().then(list => {
       if (list.length) setBrands(list)
     })
-    load()
+    void load()
   }, [load])
 
   const visible = useMemo(() => {
@@ -139,18 +151,72 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
     setType(next)
     setQuery('')
     setPool([])
-    if (next) ensurePool(next)
+    if (next) void ensurePool(next)
   }
 
   const onChangeQuery = (v: string) => {
     setQuery(v)
   }
 
+  /*
+   * البحث على الخادم عند الكتابة (كما في فون إكس الأصلي). الاعتماد على صف
+   * «البركة» المحمَّل بالاستعلام الفارغ كان يخفي كل سجل بعد أول 100، فيبدو
+   * البحث بلا نتائج مع أن السجل موجود.
+   */
+  useEffect(() => {
+    const q = query.trim()
+    const file = selected?.file?.replace(/\.json$/i, '') ?? ''
+    if (!type || !file || q.length < 2) {
+      setRemote([])
+      setRemoteTotal(0)
+      return
+    }
+    const key = `${file}|${type}|${q}`
+    const cached = remoteRef.current.get(key)
+    if (cached) {
+      setRemote(cached.results)
+      setRemoteTotal(cached.total)
+      return
+    }
+    let alive = true
+    const timer = setTimeout(() => {
+      if (!alive) return
+      setSearching(true)
+      searchCompat(did, accessJwt, q, file, type)
+        .then(r => {
+          if (!alive) return
+          remoteRef.current.set(key, r)
+          setRemote(r.results)
+          setRemoteTotal(r.total)
+          setNote(null)
+        })
+        .catch((e: unknown) => {
+          if (!alive) return
+          setRemote([])
+          setRemoteTotal(0)
+          setNote(e instanceof Error ? e.message : 'تعذّر البحث')
+        })
+        .finally(() => {
+          if (alive) setSearching(false)
+        })
+    }, 350)
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [query, type, selected, did, accessJwt])
+
   const results = useMemo(() => {
     const q = query.trim()
     if (!type || !q) return []
+    // دمج نتائج الخادم مع المخزَّن محليًا: الخادم يطابق الموديلات فقط،
+    // فالبحث المحلي يضيف تطابق النوع الفرعي واسم الشركة.
+    const byId = new Map<string, CompatResult>()
+    for (const r of remote) byId.set(r.id, r)
+    for (const r of pool) if (!byId.has(r.id)) byId.set(r.id, r)
+    const base = remote.length || pool.length ? [...byId.values()] : []
     const scored: Array<[number, CompatResult]> = []
-    for (const r of pool) {
+    for (const r of base) {
       let best = 99
       for (const m of r.models) {
         const sc = smartScore(m, q)
@@ -163,7 +229,7 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
     }
     scored.sort((a, b) => a[0] - b[0])
     return scored.map(x => x[1])
-  }, [pool, query, type])
+  }, [pool, remote, query, type])
 
   if (selected) {
     const meta = type ? typeMeta(type) : null
@@ -171,7 +237,9 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
       <View style={[styles.root, {backgroundColor: c.bg}]}>
         <SupportFab bottom={24} />
         <View style={styles.detailHeader}>
-          <Pressable onPress={() => setSelected(null)}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setSelected(null)}>
             <Text style={[styles.backText, {color: PX.accent}]}>‹ رجوع</Text>
           </Pressable>
           <View style={styles.detailTitleRow}>
@@ -187,6 +255,7 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
             const active = type === t.key
             return (
               <Pressable
+                accessibilityRole="button"
                 key={t.key}
                 onPress={() => selectType(t.key)}
                 style={[
@@ -198,7 +267,11 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
                   },
                 ]}>
                 <Text style={{fontSize: 18}}>{t.emoji}</Text>
-                <Text style={[styles.typeLabel, {color: active ? t.color : c.text}]}>
+                <Text
+                  style={[
+                    styles.typeLabel,
+                    {color: active ? t.color : c.text},
+                  ]}>
                   {t.label}
                 </Text>
               </Pressable>
@@ -206,11 +279,19 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
           })}
         </View>
 
-        <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+        <View
+          style={[
+            styles.searchRow,
+            {backgroundColor: c.surface, borderColor: c.surface2},
+          ]}>
           <TextInput
+            accessibilityLabel="بحث في التوافقات"
+            accessibilityHint="اكتب موديل الجهاز، حرفان على الأقل"
             value={query}
             onChangeText={onChangeQuery}
-            placeholder={meta ? `ابحث في ${meta.label}…` : 'اختر النوع أولًا ثم ابحث'}
+            placeholder={
+              meta ? `ابحث في ${meta.label}…` : 'اختر النوع أولًا ثم ابحث'
+            }
             placeholderTextColor={c.dim}
             editable={!!type}
             style={[styles.searchInput, {color: c.text}]}
@@ -230,9 +311,9 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
           <Center
             color={c.dim}
             text={
-              query.trim()
-                ? `لا توجد توافقات مطابقة في ${meta?.label}`
-                : `اكتب موديل الجهاز للبحث داخل ${meta?.label}`
+              query.trim().length < 2
+                ? `اكتب حرفين على الأقل للبحث داخل ${meta?.label}`
+                : `لا توجد توافقات مطابقة في ${meta?.label}`
             }
           />
         ) : (
@@ -242,7 +323,9 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
             contentContainerStyle={styles.list}
             ListHeaderComponent={
               <Text style={[styles.count, {color: c.dim}]}>
-                {results.length} نتيجة في {meta?.label}
+                {remoteTotal > results.length
+                  ? `عرض ${results.length} من ${remoteTotal} نتيجة في ${meta?.label}`
+                  : `${results.length} نتيجة في ${meta?.label}`}
               </Text>
             }
             renderItem={({item}) => (
@@ -250,7 +333,9 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
             )}
           />
         )}
-        {note ? <Text style={[styles.note, {color: PX.danger}]}>{note}</Text> : null}
+        {note ? (
+          <Text style={[styles.note, {color: PX.danger}]}>{note}</Text>
+        ) : null}
       </View>
     )
   }
@@ -258,8 +343,14 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
   return (
     <View style={[styles.root, {backgroundColor: c.bg}]}>
       <SupportFab bottom={24} />
-      <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+      <View
+        style={[
+          styles.searchRow,
+          {backgroundColor: c.surface, borderColor: c.surface2},
+        ]}>
         <TextInput
+          accessibilityLabel="بحث عن شركة"
+          accessibilityHint="يكتب جزءًا من اسم الشركة لتصفية القائمة"
           value={filter}
           onChangeText={setFilter}
           placeholder="ابحث عن شركة…"
@@ -275,8 +366,13 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
       ) : error ? (
         <View style={styles.center}>
           <Text style={[styles.stateText, {color: PX.danger}]}>{error}</Text>
-          <Pressable onPress={load} style={[styles.retry, {borderColor: PX.accent}]}>
-            <Text style={{color: PX.accent, fontWeight: '800'}}>إعادة المحاولة</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={load}
+            style={[styles.retry, {borderColor: PX.accent}]}>
+            <Text style={{color: PX.accent, fontWeight: '800'}}>
+              إعادة المحاولة
+            </Text>
           </Pressable>
         </View>
       ) : (
@@ -288,6 +384,7 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
           columnWrapperStyle={{gap: 12}}
           renderItem={({item}) => (
             <Pressable
+              accessibilityRole="button"
               onPress={() => openBrand(item)}
               style={({pressed}) => [
                 styles.brandCard,
@@ -302,17 +399,22 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
                 style={[
                   styles.logoWrap,
                   {
-                    backgroundColor: scheme === 'light' ? '#fff' : 'rgba(255,255,255,0.06)',
+                    backgroundColor:
+                      scheme === 'light' ? '#fff' : 'rgba(255,255,255,0.06)',
                     borderColor: c.dim + '22',
                   },
                 ]}>
                 <BrandLogo name={item.key || item.label} size={46} />
               </View>
-              <Text style={[styles.brandName, {color: c.text}]} numberOfLines={1}>
+              <Text
+                style={[styles.brandName, {color: c.text}]}
+                numberOfLines={1}>
                 {item.name || item.label}
               </Text>
               {item.members && item.members.length > 0 ? (
-                <Text style={[styles.brandMembers, {color: c.dim}]} numberOfLines={1}>
+                <Text
+                  style={[styles.brandMembers, {color: c.dim}]}
+                  numberOfLines={1}>
                   {item.members.join(' · ')}
                 </Text>
               ) : null}
@@ -338,7 +440,11 @@ function ResultCard({
     <View
       style={[
         styles.resultCard,
-        {backgroundColor: c.surface, borderColor: c.surface2, borderLeftColor: meta.color},
+        {
+          backgroundColor: c.surface,
+          borderColor: c.surface2,
+          borderLeftColor: meta.color,
+        },
       ]}>
       {item.sub ? (
         <View style={styles.subRow}>
@@ -356,7 +462,10 @@ function ResultCard({
             key={`${m}-${i}`}
             style={[
               styles.chip,
-              {backgroundColor: meta.color + '1F', borderColor: meta.color + '55'},
+              {
+                backgroundColor: meta.color + '1F',
+                borderColor: meta.color + '55',
+              },
             ]}>
             <Highlight
               text={m}
@@ -414,7 +523,12 @@ const styles = StyleSheet.create({
   },
   searchInput: {paddingVertical: 12, fontSize: 14},
   grid: {padding: 14, paddingBottom: 30, gap: 12},
-  brandCard: {borderRadius: PX.r.lg, borderWidth: 1, padding: 10, alignItems: 'center'},
+  brandCard: {
+    borderRadius: PX.r.lg,
+    borderWidth: 1,
+    padding: 10,
+    alignItems: 'center',
+  },
   logoWrap: {
     width: 64,
     height: 64,
@@ -425,7 +539,12 @@ const styles = StyleSheet.create({
   },
   brandName: {fontSize: 12.5, fontWeight: '800', marginTop: 8},
   brandMembers: {fontSize: 9.5, fontWeight: '600', marginTop: 3},
-  center: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
   stateText: {fontSize: 14, textAlign: 'center'},
   retry: {
     marginTop: 14,
@@ -438,17 +557,39 @@ const styles = StyleSheet.create({
   backText: {fontSize: 14, fontWeight: '800'},
   detailTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 10},
   detailTitle: {fontSize: 18, fontWeight: '900'},
-  typeRow: {flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 12},
-  typeChip: {flex: 1, borderRadius: PX.r.md, paddingVertical: 10, alignItems: 'center', gap: 4},
+  typeRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+  },
+  typeChip: {
+    flex: 1,
+    borderRadius: PX.r.md,
+    paddingVertical: 10,
+    alignItems: 'center',
+    gap: 4,
+  },
   typeLabel: {fontSize: 11.5, fontWeight: '800'},
   list: {padding: 14, gap: 10, paddingBottom: 30},
   count: {fontSize: 12.5, marginBottom: 4},
-  resultCard: {borderRadius: PX.r.md, borderWidth: 1, borderLeftWidth: 4, padding: 14, gap: 8},
+  resultCard: {
+    borderRadius: PX.r.md,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    padding: 14,
+    gap: 8,
+  },
   subRow: {flexDirection: 'row', alignItems: 'center', gap: 7},
   subBar: {width: 3, height: 14, borderRadius: 2},
   subText: {fontSize: 12, fontWeight: '800'},
   chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 7},
-  chip: {borderRadius: 8, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 5},
+  chip: {
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
   chipText: {fontSize: 12, fontWeight: '700'},
   note: {textAlign: 'center', padding: 10, fontSize: 13},
 })

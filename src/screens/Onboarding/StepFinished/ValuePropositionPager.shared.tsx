@@ -5,28 +5,19 @@ import {useLingui} from '@lingui/react'
 import {atoms as a, useTheme} from '#/alf'
 
 export type ValuePropositionPagerProps = {
-  step: 0 | 1 | 2
+  step: 0 | 1
   /**
    * Only the native pager changes pages itself (by swiping); the web pager
    * is driven entirely by the step prop.
    */
-  setStep: (step: 0 | 1 | 2) => void
+  setStep: (step: 0 | 1) => void
   avatarUri?: string
 }
 
-export function useValuePropText(step: 0 | 1 | 2) {
+export function useValuePropText(step: 0 | 1) {
   const {_} = useLingui()
 
   return [
-    {
-      title: _(msg`Free your feed`),
-      description: _(
-        msg`No more doomscrolling junk-filled algorithms. Find feeds that work for you, not against you.`,
-      ),
-      alt: _(
-        msg`A collection of popular feeds you can find on PhoneX, including News, Booksky, Game Dev, Blacksky, and Fountain Pens`,
-      ),
-    },
     {
       title: _(msg`Find your people`),
       description: _(

@@ -1,4 +1,3 @@
-import {useTheme} from '#/alf'
 import {useCallback, useEffect, useState} from 'react'
 import {
   ActivityIndicator,
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native'
 
+import {useTheme} from '#/alf'
 import {
   banUser,
   blockScreens,
@@ -19,19 +19,19 @@ import {
   getOwnerStats,
   grantHandle,
   ownerAttacks,
-  ownerLookup,
-  ownerRecent,
-  revokeHandle,
-  saveOwnerSettings,
-  unbanUser,
   type OwnerBan,
   type OwnerEvent,
   type OwnerLookup,
+  ownerLookup,
+  ownerRecent,
   type OwnerSettings,
   type OwnerStats,
   type OwnerUser,
+  revokeHandle,
+  saveOwnerSettings,
+  unbanUser,
 } from '#/features/phonex/api'
-import {PX, palette} from '#/features/phonex/theme'
+import {palette, PX} from '#/features/phonex/theme'
 
 const TABS = ['نظرة عامة', 'الحسابات', 'الأحداث', 'الهجمات'] as const
 type Tab = (typeof TABS)[number]
@@ -92,6 +92,13 @@ export function OwnerPanel({
   const [attackEvents, setAttackEvents] = useState<OwnerEvent[]>([])
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
+  // إجراء بطاقة مستخدم واحد: يعطّل أزرارها وحدها ويعرض نتيجته داخلها.
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{
+    key: string
+    ok: boolean
+    text: string
+  } | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<OwnerLookup | null>(null)
@@ -123,7 +130,7 @@ export function OwnerPanel({
   }, [did, accessJwt, ownerKey])
 
   useEffect(() => {
-    if (isOwner) loadAll()
+    if (isOwner) void loadAll()
   }, [isOwner, loadAll])
 
   const claim = async () => {
@@ -153,6 +160,29 @@ export function OwnerPanel({
     }
   }
 
+  /**
+   * كل زر داخل بطاقة مستخدم يبلّغ عن نفسه: دوران أثناء التنفيذ، ثم رسالة
+   * نجاح أو خطأ داخل البطاقة نفسها، فيعرف المالك أن الضغط عمل فعلًا.
+   */
+  const actCard = async (key: string, fn: () => Promise<string>) => {
+    setBusyKey(key)
+    setNotice(null)
+    setMsg(null)
+    try {
+      const text = await fn()
+      setNotice({key, ok: true, text})
+      await loadAll()
+    } catch (e: unknown) {
+      setNotice({
+        key,
+        ok: false,
+        text: e instanceof Error ? e.message : 'تعذّر التنفيذ',
+      })
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
   const lookup = async () => {
     const q = query.trim()
     if (!q) return
@@ -172,13 +202,23 @@ export function OwnerPanel({
 
   if (!isOwner) {
     return (
-      <ScrollView style={{backgroundColor: c.bg}} contentContainerStyle={styles.content}>
-        <View style={[styles.card, {backgroundColor: c.surface, borderColor: c.surface2}]}>
-          <Text style={[styles.title, {color: c.text}]}>تفعيل صلاحية المالك</Text>
+      <ScrollView
+        style={{backgroundColor: c.bg}}
+        contentContainerStyle={styles.content}>
+        <View
+          style={[
+            styles.card,
+            {backgroundColor: c.surface, borderColor: c.surface2},
+          ]}>
+          <Text style={[styles.title, {color: c.text}]}>
+            تفعيل صلاحية المالك
+          </Text>
           <Text style={[styles.hint, {color: c.dim}]}>
             أدخل مفتاح المالك لمرة واحدة لربط هذا الحساب بالمالك.
           </Text>
           <TextInput
+            accessibilityLabel="مفتاح المالك"
+            accessibilityHint="مفتاح سري يُدخل مرة واحدة لتفعيل الصلاحية"
             value={ownerKey}
             onChangeText={setOwnerKey}
             placeholder="مفتاح المالك"
@@ -187,15 +227,25 @@ export function OwnerPanel({
             style={[styles.input, {backgroundColor: c.surface2, color: c.text}]}
           />
           <Pressable
+            accessibilityRole="button"
             onPress={claim}
             disabled={busy}
             style={({pressed}) => [
               styles.btn,
-              {backgroundColor: PX.accent, opacity: busy ? 0.6 : pressed ? 0.85 : 1},
+              {
+                backgroundColor: PX.accent,
+                opacity: busy ? 0.6 : pressed ? 0.85 : 1,
+              },
             ]}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>تفعيل</Text>}
+            {busy ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.btnText}>تفعيل</Text>
+            )}
           </Pressable>
-          {msg ? <Text style={[styles.msg, {color: PX.accent}]}>{msg}</Text> : null}
+          {msg ? (
+            <Text style={[styles.msg, {color: PX.accent}]}>{msg}</Text>
+          ) : null}
         </View>
       </ScrollView>
     )
@@ -203,8 +253,14 @@ export function OwnerPanel({
 
   const toggle = (key: 'compatLocked' | 'schematicsLocked' | 'freeAccess') => {
     if (!settings) return
-    act(
-      () => saveOwnerSettings(did, accessJwt, {[key]: !settings[key]}, ownerKey || undefined),
+    void act(
+      () =>
+        saveOwnerSettings(
+          did,
+          accessJwt,
+          {[key]: !settings[key]},
+          ownerKey || undefined,
+        ),
       'تم التحديث',
     )
   }
@@ -214,11 +270,16 @@ export function OwnerPanel({
       style={{backgroundColor: c.bg}}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={loading} onRefresh={loadAll} tintColor={PX.accent} />
+        <RefreshControl
+          refreshing={loading}
+          onRefresh={loadAll}
+          tintColor={PX.accent}
+        />
       }>
       <View style={styles.tabs}>
         {TABS.map(t => (
           <Pressable
+            accessibilityRole="button"
             key={t}
             onPress={() => setTab(t)}
             style={[
@@ -228,7 +289,9 @@ export function OwnerPanel({
                 borderColor: tab === t ? PX.accent : c.surface2,
               },
             ]}>
-            <Text style={[styles.tabText, {color: tab === t ? '#fff' : c.dim}]}>{t}</Text>
+            <Text style={[styles.tabText, {color: tab === t ? '#fff' : c.dim}]}>
+              {t}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -238,11 +301,41 @@ export function OwnerPanel({
       {tab === 'نظرة عامة' ? (
         <>
           <View style={styles.grid}>
-            <Stat c={c} icon="📥" color={PX.accent} label="التثبيتات" value={stats?.installs} />
-            <Stat c={c} icon="👥" color={PX.cyan} label="المستخدمون" value={stats?.users} />
-            <Stat c={c} icon="✅" color={PX.ok} label="نشطون" value={stats?.subscribers} />
-            <Stat c={c} icon="⏳" color={PX.danger} label="منتهية" value={stats?.expired} />
-            <Stat c={c} icon="🎁" color={PX.gold} label="تجربة" value={stats?.trial} />
+            <Stat
+              c={c}
+              icon="📥"
+              color={PX.accent}
+              label="التثبيتات"
+              value={stats?.installs}
+            />
+            <Stat
+              c={c}
+              icon="👥"
+              color={PX.cyan}
+              label="المستخدمون"
+              value={stats?.users}
+            />
+            <Stat
+              c={c}
+              icon="✅"
+              color={PX.ok}
+              label="نشطون"
+              value={stats?.subscribers}
+            />
+            <Stat
+              c={c}
+              icon="⏳"
+              color={PX.danger}
+              label="منتهية"
+              value={stats?.expired}
+            />
+            <Stat
+              c={c}
+              icon="🎁"
+              color={PX.gold}
+              label="تجربة"
+              value={stats?.trial}
+            />
             <Stat
               c={c}
               icon="📅"
@@ -250,13 +343,31 @@ export function OwnerPanel({
               label="تثبيتات اليوم"
               value={stats?.today_installs}
             />
-            <Stat c={c} icon="🔎" color={PX.cyan} label="توافقات اليوم" value={stats?.compat_today} />
-            <Stat c={c} icon="🗂️" color={PX.gold} label="مخططات اليوم" value={stats?.schem_today} />
+            <Stat
+              c={c}
+              icon="🔎"
+              color={PX.cyan}
+              label="توافقات اليوم"
+              value={stats?.compat_today}
+            />
+            <Stat
+              c={c}
+              icon="🗂️"
+              color={PX.gold}
+              label="مخططات اليوم"
+              value={stats?.schem_today}
+            />
           </View>
 
           {settings ? (
-            <View style={[styles.card, {backgroundColor: c.surface, borderColor: c.surface2}]}>
-              <Text style={[styles.section, {color: c.text}]}>التحكم بالشاشتين</Text>
+            <View
+              style={[
+                styles.card,
+                {backgroundColor: c.surface, borderColor: c.surface2},
+              ]}>
+              <Text style={[styles.section, {color: c.text}]}>
+                التحكم بالشاشتين
+              </Text>
               <SwitchRow
                 c={c}
                 label="قفل شاشة التوافقات"
@@ -276,8 +387,8 @@ export function OwnerPanel({
                 onPress={() => toggle('freeAccess')}
               />
               <Text style={[styles.hint, {color: c.dim}]}>
-                الحد اليومي: توافقات {settings.compatPerDay} · مخططات {settings.schemPerDay} ·
-                تجربة {settings.trialDays} يوم
+                الحد اليومي: توافقات {settings.compatPerDay} · مخططات{' '}
+                {settings.schemPerDay} · تجربة {settings.trialDays} يوم
               </Text>
 
               <Text style={[styles.hint, {color: c.text, marginTop: 10}]}>
@@ -285,15 +396,21 @@ export function OwnerPanel({
               </Text>
               <View style={styles.row}>
                 <TextInput
+                  accessibilityLabel="رابط الدعم"
+                  accessibilityHint="رابط واتساب أو تلغرام يُفتح من زر التواصل"
                   value={supportInput}
                   onChangeText={setSupportInput}
                   placeholder="https://wa.me/... أو t.me/..."
                   placeholderTextColor={c.dim}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  style={[styles.input, {backgroundColor: c.surface2, color: c.text}]}
+                  style={[
+                    styles.input,
+                    {backgroundColor: c.surface2, color: c.text},
+                  ]}
                 />
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() =>
                     act(
                       () =>
@@ -325,23 +442,40 @@ export function OwnerPanel({
 
       {tab === 'الحسابات' ? (
         <>
-          <View style={[styles.card, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+          <View
+            style={[
+              styles.card,
+              {backgroundColor: c.surface, borderColor: c.surface2},
+            ]}>
             <Text style={[styles.section, {color: c.text}]}>بحث عن حساب</Text>
             <View style={styles.row}>
               <TextInput
+                accessibilityLabel="اسم المستخدم للبحث"
+                accessibilityHint="اكتب اسمًا ثم اضغط بحث"
                 value={query}
                 onChangeText={setQuery}
                 onSubmitEditing={lookup}
                 placeholder="اسم المستخدم"
                 placeholderTextColor={c.dim}
                 autoCapitalize="none"
-                style={[styles.input, {backgroundColor: c.surface2, color: c.text}]}
+                style={[
+                  styles.input,
+                  {backgroundColor: c.surface2, color: c.text},
+                ]}
               />
               <Pressable
+                accessibilityRole="button"
                 onPress={lookup}
                 disabled={busy}
-                style={[styles.smallBtn, {backgroundColor: PX.accent}]}>
-                <Text style={styles.btnText}>بحث</Text>
+                style={[
+                  styles.smallBtn,
+                  {backgroundColor: PX.accent, opacity: busy ? 0.6 : 1},
+                ]}>
+                {busy ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.btnText}>بحث</Text>
+                )}
               </Pressable>
             </View>
             {found ? (
@@ -354,27 +488,64 @@ export function OwnerPanel({
                 expanded
                 days={days}
                 setDays={setDays}
-                busy={busy}
+                busy={busyKey === found.did}
+                notice={notice?.key === found.did ? notice : undefined}
                 onGrant={n =>
-                  act(
-                    () => grantHandle(did, accessJwt, found.handle, n, ownerKey || undefined),
-                    `تم منح ${n} يوم`,
-                  )
+                  void actCard(found.did, async () => {
+                    if (n <= 0) {
+                      await revokeHandle(
+                        did,
+                        accessJwt,
+                        found.handle,
+                        ownerKey || undefined,
+                      )
+                      return 'تم تصفير الاشتراك (0 يوم)'
+                    }
+                    const r = await grantHandle(
+                      did,
+                      accessJwt,
+                      found.handle,
+                      n,
+                      ownerKey || undefined,
+                    )
+                    return `تم منح ${n} يوم — المتبقي ${r.days_left} يوم`
+                  })
                 }
                 onRevoke={() =>
-                  act(
-                    () => revokeHandle(did, accessJwt, found.handle, ownerKey || undefined),
-                    'تم إلغاء الاشتراك',
-                  )
+                  void actCard(found.did, async () => {
+                    await revokeHandle(
+                      did,
+                      accessJwt,
+                      found.handle,
+                      ownerKey || undefined,
+                    )
+                    return 'تم إلغاء الاشتراك'
+                  })
                 }
                 onBlockScreens={b =>
-                  act(
-                    () => blockScreens(did, accessJwt, found.did, b, ownerKey || undefined),
-                    b ? 'تم حظر الشاشتين' : 'تم فك حظر الشاشتين',
-                  )
+                  void actCard(found.did, async () => {
+                    await blockScreens(
+                      did,
+                      accessJwt,
+                      found.did,
+                      b,
+                      ownerKey || undefined,
+                    )
+                    return b ? 'تم حظر الشاشتين' : 'تم فك حظر الشاشتين'
+                  })
                 }
-                onBan={() => act(() => banUser(did, accessJwt, found.did, {hours: 24}), 'تم الحظر')}
-                onUnban={() => act(() => unbanUser(did, accessJwt, found.did), 'تم فك الحظر')}
+                onBan={() =>
+                  void actCard(found.did, async () => {
+                    await banUser(did, accessJwt, found.did, {hours: 24})
+                    return 'تم الحظر 24 ساعة'
+                  })
+                }
+                onUnban={() =>
+                  void actCard(found.did, async () => {
+                    await unbanUser(did, accessJwt, found.did)
+                    return 'تم فك الحظر'
+                  })
+                }
               />
             ) : null}
           </View>
@@ -396,46 +567,86 @@ export function OwnerPanel({
               onToggle={() => setSelected(selected === u.did ? null : u.did)}
               days={days}
               setDays={setDays}
-              busy={busy}
+              busy={busyKey === u.did}
+              notice={notice?.key === u.did ? notice : undefined}
               onGrant={n =>
-                act(
-                  () => grantHandle(did, accessJwt, u.handle, n, ownerKey || undefined),
-                  `تم منح ${n} يوم`,
-                )
+                void actCard(u.did, async () => {
+                  if (n <= 0) {
+                    await revokeHandle(
+                      did,
+                      accessJwt,
+                      u.handle,
+                      ownerKey || undefined,
+                    )
+                    return 'تم تصفير الاشتراك (0 يوم)'
+                  }
+                  const r = await grantHandle(
+                    did,
+                    accessJwt,
+                    u.handle,
+                    n,
+                    ownerKey || undefined,
+                  )
+                  return `تم منح ${n} يوم — المتبقي ${r.days_left} يوم`
+                })
               }
               onRevoke={() =>
-                act(
-                  () => revokeHandle(did, accessJwt, u.handle, ownerKey || undefined),
-                  'تم إلغاء الاشتراك',
-                )
+                void actCard(u.did, async () => {
+                  await revokeHandle(
+                    did,
+                    accessJwt,
+                    u.handle,
+                    ownerKey || undefined,
+                  )
+                  return 'تم إلغاء الاشتراك'
+                })
               }
               onBlockScreens={b =>
-                act(
-                  () => blockScreens(did, accessJwt, u.did, b, ownerKey || undefined),
-                  b ? 'تم حظر الشاشتين' : 'تم فك حظر الشاشتين',
-                )
+                void actCard(u.did, async () => {
+                  await blockScreens(
+                    did,
+                    accessJwt,
+                    u.did,
+                    b,
+                    ownerKey || undefined,
+                  )
+                  return b ? 'تم حظر الشاشتين' : 'تم فك حظر الشاشتين'
+                })
               }
-              onBan={() => act(() => banUser(did, accessJwt, u.did, {hours: 24}), 'تم الحظر')}
-              onUnban={() => act(() => unbanUser(did, accessJwt, u.did), 'تم فك الحظر')}
+              onBan={() =>
+                void actCard(u.did, async () => {
+                  await banUser(did, accessJwt, u.did, {hours: 24})
+                  return 'تم الحظر 24 ساعة'
+                })
+              }
+              onUnban={() =>
+                void actCard(u.did, async () => {
+                  await unbanUser(did, accessJwt, u.did)
+                  return 'تم فك الحظر'
+                })
+              }
             />
           ))}
         </>
       ) : null}
-
       {tab === 'الأحداث' ? (
         <>
           <Text style={[styles.section, {color: c.text}]}>آخر 10 أحداث</Text>
           {events.length ? (
             events.map(e => <EventRow key={e.id} c={c} e={e} />)
           ) : (
-            <Text style={[styles.hint, {color: c.dim}]}>لا توجد أحداث بعد.</Text>
+            <Text style={[styles.hint, {color: c.dim}]}>
+              لا توجد أحداث بعد.
+            </Text>
           )}
         </>
       ) : null}
 
       {tab === 'الهجمات' ? (
         <>
-          <Text style={[styles.section, {color: c.text}]}>الحسابات المحظورة</Text>
+          <Text style={[styles.section, {color: c.text}]}>
+            الحسابات المحظورة
+          </Text>
           {bans.length ? (
             bans.map((b, i) => (
               <View
@@ -445,14 +656,19 @@ export function OwnerPanel({
                   {backgroundColor: c.surface, borderColor: PX.danger + '55'},
                 ]}>
                 <View style={{flex: 1}}>
-                  <Text style={[styles.rowTitle, {color: c.text}]} numberOfLines={1}>
+                  <Text
+                    style={[styles.rowTitle, {color: c.text}]}
+                    numberOfLines={1}>
                     {b.target}
                   </Text>
                   <Text style={[styles.hint, {color: c.dim}]}>
-                    {b.reason} · {b.until ? `حتى ${formatDate(b.until)}` : 'دائم'}
+                    {b.reason} ·{' '}
+                    {b.until ? `حتى ${formatDate(b.until)}` : 'دائم'}
                   </Text>
                 </View>
-                <Text style={{color: PX.danger, fontWeight: '800'}}>{b.kind}</Text>
+                <Text style={{color: PX.danger, fontWeight: '800'}}>
+                  {b.kind}
+                </Text>
               </View>
             ))
           ) : (
@@ -463,7 +679,9 @@ export function OwnerPanel({
           {attackEvents.length ? (
             attackEvents.map(e => <EventRow key={e.id} c={c} e={e} danger />)
           ) : (
-            <Text style={[styles.hint, {color: c.dim}]}>لا توجد أحداث مشبوهة.</Text>
+            <Text style={[styles.hint, {color: c.dim}]}>
+              لا توجد أحداث مشبوهة.
+            </Text>
           )}
         </>
       ) : null}
@@ -483,17 +701,28 @@ function SwitchRow({
   onPress: () => void
 }) {
   return (
-    <Pressable onPress={onPress} style={styles.switchRow}>
-      <Text style={{color: c.text, fontSize: 14, fontWeight: '600'}}>{label}</Text>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.switchRow}>
+      <Text style={{color: c.text, fontSize: 14, fontWeight: '600'}}>
+        {label}
+      </Text>
       <View
         style={[
           styles.switch,
-          {backgroundColor: on ? PX.ok : c.surface2, borderColor: on ? PX.ok : c.surface2},
+          {
+            backgroundColor: on ? PX.ok : c.surface2,
+            borderColor: on ? PX.ok : c.surface2,
+          },
         ]}>
         <View
           style={[
             styles.knob,
-            {backgroundColor: '#fff', alignSelf: on ? 'flex-end' : 'flex-start'},
+            {
+              backgroundColor: '#fff',
+              alignSelf: on ? 'flex-end' : 'flex-start',
+            },
           ]}
         />
       </View>
@@ -512,6 +741,7 @@ function UserCard({
   days,
   setDays,
   busy,
+  notice,
   onGrant,
   onRevoke,
   onBlockScreens,
@@ -528,6 +758,7 @@ function UserCard({
   days: string
   setDays: (v: string) => void
   busy: boolean
+  notice?: {ok: boolean; text: string}
   onGrant: (n: number) => void
   onRevoke: () => void
   onBlockScreens: (b: boolean) => void
@@ -536,17 +767,31 @@ function UserCard({
 }) {
   const active = daysLeft > 0
   return (
-    <View style={[styles.card, {backgroundColor: c.surface, borderColor: c.surface2}]}>
-      <Pressable onPress={onToggle} style={styles.row}>
-        <View style={[styles.dot, {backgroundColor: active ? PX.ok : PX.danger}]} />
+    <View
+      style={[
+        styles.card,
+        {backgroundColor: c.surface, borderColor: c.surface2},
+      ]}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onToggle}
+        style={styles.row}>
+        <View
+          style={[styles.dot, {backgroundColor: active ? PX.ok : PX.danger}]}
+        />
         <View style={{flex: 1}}>
           <Text style={[styles.rowTitle, {color: c.text}]} numberOfLines={1}>
             @{handle || did.slice(0, 14)}
           </Text>
           <Text style={[styles.hint, {color: c.dim}]}>
-            {active ? `متبقي ${daysLeft} يوم · ينتهي ${formatDate(expires)}` : 'غير مشترك'}
+            {active
+              ? `متبقي ${daysLeft} يوم · ينتهي ${formatDate(expires)}`
+              : 'غير مشترك'}
           </Text>
         </View>
+        {busy ? (
+          <ActivityIndicator color={PX.accent} style={{marginEnd: 8}} />
+        ) : null}
         <Text style={{color: c.dim, fontSize: 18}}>{expanded ? '⌃' : '⌄'}</Text>
       </Pressable>
 
@@ -555,12 +800,16 @@ function UserCard({
           <View style={styles.chips}>
             {[7, 30, 90, 365].map(n => (
               <Pressable
+                accessibilityRole="button"
                 key={n}
                 disabled={busy}
                 onPress={() => onGrant(n)}
                 style={[
                   styles.chip,
-                  {backgroundColor: PX.accent + '22', borderColor: PX.accent + '55'},
+                  {
+                    backgroundColor: PX.accent + '22',
+                    borderColor: PX.accent + '55',
+                  },
                 ]}>
                 <Text style={[styles.chipText, {color: PX.accent}]}>
                   +{n === 365 ? 'سنة' : n === 30 ? 'شهر' : `${n} يوم`}
@@ -569,61 +818,118 @@ function UserCard({
             ))}
           </View>
 
+          <Text style={[styles.hint, {color: c.dim}]}>
+            اكتب عدد الأيام ثم «تعيين»، أو صفر لإلغاء الاشتراك.
+          </Text>
           <View style={styles.row}>
             <TextInput
+              accessibilityLabel="عدد أيام الاشتراك"
+              accessibilityHint="صفر يلغي الاشتراك"
               value={days}
               onChangeText={setDays}
               keyboardType="number-pad"
               placeholder="أيام مخصصة"
               placeholderTextColor={c.dim}
-              style={[styles.daysInput, {backgroundColor: c.surface2, color: c.text}]}
+              style={[
+                styles.daysInput,
+                {backgroundColor: c.surface2, color: c.text},
+              ]}
             />
             <Pressable
+              accessibilityRole="button"
               disabled={busy}
-              onPress={() => onGrant(Math.max(0, Math.floor(Number(days) || 0)))}
+              onPress={() =>
+                onGrant(Math.max(0, Math.floor(Number(days) || 0)))
+              }
               style={[styles.smallBtn, {backgroundColor: PX.accent}]}>
-              <Text style={styles.btnText}>منح</Text>
+              <Text style={styles.btnText}>تعيين</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               disabled={busy}
               onPress={onRevoke}
-              style={[styles.smallBtn, {borderWidth: 1.4, borderColor: PX.danger}]}>
+              style={[
+                styles.smallBtn,
+                {borderWidth: 1.4, borderColor: PX.danger},
+              ]}>
               <Text style={[styles.btnText, {color: PX.danger}]}>إلغاء</Text>
             </Pressable>
           </View>
 
           <View style={styles.chips}>
             <Pressable
+              accessibilityRole="button"
               disabled={busy}
               onPress={() => onBlockScreens(true)}
               style={[
                 styles.chip,
                 {backgroundColor: PX.gold + '22', borderColor: PX.gold + '55'},
               ]}>
-              <Text style={[styles.chipText, {color: PX.gold}]}>حظر الشاشتين</Text>
+              <Text style={[styles.chipText, {color: PX.gold}]}>
+                حظر الشاشتين
+              </Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               disabled={busy}
               onPress={() => onBlockScreens(false)}
-              style={[styles.chip, {backgroundColor: PX.ok + '22', borderColor: PX.ok + '55'}]}>
-              <Text style={[styles.chipText, {color: PX.ok}]}>فك حظر الشاشتين</Text>
+              style={[
+                styles.chip,
+                {backgroundColor: PX.ok + '22', borderColor: PX.ok + '55'},
+              ]}>
+              <Text style={[styles.chipText, {color: PX.ok}]}>
+                فك حظر الشاشتين
+              </Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               disabled={busy}
               onPress={onBan}
               style={[
                 styles.chip,
-                {backgroundColor: PX.danger + '22', borderColor: PX.danger + '55'},
+                {
+                  backgroundColor: PX.danger + '22',
+                  borderColor: PX.danger + '55',
+                },
               ]}>
-              <Text style={[styles.chipText, {color: PX.danger}]}>حظر 24 س</Text>
+              <Text style={[styles.chipText, {color: PX.danger}]}>
+                حظر 24 س
+              </Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               disabled={busy}
               onPress={onUnban}
-              style={[styles.chip, {backgroundColor: c.surface2, borderColor: c.surface2}]}>
+              style={[
+                styles.chip,
+                {backgroundColor: c.surface2, borderColor: c.surface2},
+              ]}>
               <Text style={[styles.chipText, {color: c.dim}]}>فك الحظر</Text>
             </Pressable>
           </View>
+
+          {busy ? (
+            <Text style={[styles.hint, {color: PX.accent}]}>جارٍ التنفيذ…</Text>
+          ) : null}
+          {!busy && notice ? (
+            <View
+              style={[
+                styles.notice,
+                {
+                  backgroundColor: (notice.ok ? PX.ok : PX.danger) + '1A',
+                  borderColor: (notice.ok ? PX.ok : PX.danger) + '55',
+                },
+              ]}>
+              <Text
+                style={[
+                  styles.noticeText,
+                  {color: notice.ok ? PX.ok : PX.danger},
+                ]}>
+                {notice.ok ? '✓ ' : '✕ '}
+                {notice.text}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -643,9 +949,14 @@ function EventRow({
     <View
       style={[
         styles.rowCard,
-        {backgroundColor: c.surface, borderColor: danger ? PX.danger + '55' : c.surface2},
+        {
+          backgroundColor: c.surface,
+          borderColor: danger ? PX.danger + '55' : c.surface2,
+        },
       ]}>
-      <View style={[styles.dot, {backgroundColor: danger ? PX.danger : PX.accent}]} />
+      <View
+        style={[styles.dot, {backgroundColor: danger ? PX.danger : PX.accent}]}
+      />
       <View style={{flex: 1}}>
         <Text style={[styles.rowTitle, {color: c.text}]} numberOfLines={1}>
           {KIND_LABEL[e.kind] || e.kind} · @{e.handle || e.did.slice(0, 12)}
@@ -670,9 +981,15 @@ function Stat({
   value?: number
 }) {
   return (
-    <View style={[styles.stat, {backgroundColor: c.surface, borderColor: c.surface2}]}>
+    <View
+      style={[
+        styles.stat,
+        {backgroundColor: c.surface, borderColor: c.surface2},
+      ]}>
       <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-        <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: color}} />
+        <View
+          style={{width: 8, height: 8, borderRadius: 4, backgroundColor: color}}
+        />
         <Text style={{fontSize: 16}}>{icon}</Text>
       </View>
       <Text style={[styles.statValue, {color: c.text}]}>{value ?? 0}</Text>
@@ -684,18 +1001,36 @@ function Stat({
 const styles = StyleSheet.create({
   content: {padding: 16, gap: 10, paddingBottom: 60},
   tabs: {flexDirection: 'row', gap: 8, marginBottom: 4},
-  tab: {flex: 1, borderRadius: PX.r.md, borderWidth: 1, paddingVertical: 10, alignItems: 'center'},
+  tab: {
+    flex: 1,
+    borderRadius: PX.r.md,
+    borderWidth: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
   tabText: {fontSize: 12.5, fontWeight: '800'},
   card: {borderRadius: PX.r.lg, borderWidth: 1, padding: 14, gap: 8},
   title: {fontSize: 16, fontWeight: '800'},
   hint: {fontSize: 12, lineHeight: 18},
   section: {fontSize: 14, fontWeight: '800', marginTop: 8},
   grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  stat: {width: '23.5%', borderRadius: PX.r.md, borderWidth: 1, padding: 10, gap: 2},
+  stat: {
+    width: '23.5%',
+    borderRadius: PX.r.md,
+    borderWidth: 1,
+    padding: 10,
+    gap: 2,
+  },
   statValue: {fontSize: 18, fontWeight: '900'},
   statLabel: {fontSize: 10.5},
   row: {flexDirection: 'row', gap: 10, alignItems: 'center'},
-  input: {flex: 1, borderRadius: PX.r.md, paddingHorizontal: 14, paddingVertical: 11, fontSize: 14},
+  input: {
+    flex: 1,
+    borderRadius: PX.r.md,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 14,
+  },
   daysInput: {
     flex: 1,
     borderRadius: PX.r.md,
@@ -738,6 +1073,18 @@ const styles = StyleSheet.create({
   rowTitle: {fontSize: 13.5, fontWeight: '700'},
   dot: {width: 9, height: 9, borderRadius: 5},
   chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  chip: {borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 7},
+  chip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  notice: {
+    borderRadius: 10,
+    borderWidth: 1.2,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  noticeText: {fontSize: 13, fontWeight: '800'},
   chipText: {fontSize: 12, fontWeight: '800'},
 })

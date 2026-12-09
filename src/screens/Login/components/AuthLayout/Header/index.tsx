@@ -8,7 +8,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {useLingui} from '@lingui/react/macro'
 
 import {HITSLOP_30} from '#/lib/constants'
-import {Logomark} from '#/view/icons/Logomark'
+import {BRAND_ORANGE, Logo as BrandLogo} from '#/view/icons/Logo'
 import {
   atoms as a,
   BreakpointWidthContext,
@@ -92,9 +92,15 @@ export function Content({children}: {children?: React.ReactNode}) {
 }
 
 export function Logo() {
-  const t = useTheme()
-
-  return <Logomark fill={t.palette.primary_500} style={[a.mx_auto]} />
+  // نفس أيقونة الشريط العلوي بالضبط: X برتقالي، لا شعار مختلف.
+  return (
+    <BrandLogo
+      allowVariants={false}
+      width={32}
+      fill={BRAND_ORANGE}
+      style={[a.mx_auto]}
+    />
+  )
 }
 
 export function BackButton({onPress, style, ...props}: Partial<ButtonProps>) {

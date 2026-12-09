@@ -648,3 +648,18 @@ Release pipeline (no EAS account needed):
 
 Never upload to Google Play without explicit approval. Never modify
 `/workspace/phonex-original`.
+
+## story-api contract facts (verified in `story-api/src/index.ts`)
+
+- `GET /v1/compat?q=&brand=&type=` — **caps results at 100 rows** (`rows.slice(0, 100)`)
+  and scores only model names server-side. Fetching an empty-`q` "pool" therefore
+  hides every record after row 100 → search looked broken. Always search on the
+  server with the typed query (≥2 chars) and merge with the cached pool.
+- Every `/v1/compat` call **consumes `compat_searches` daily quota** and is
+  rate-limited to 20/min per DID → debounce (350 ms) and cache by
+  `brand|type|query`.
+- `GET /v1/schematics` requires `q` (≥2) or `brand`; `limit` ≤ 1000 + `offset`.
+  Use `listAllSchematics` (paginates) so no brand is truncated.
+- Brand identity colour is `#FF7A18` (`BRAND_ORANGE` in `src/view/icons/Logo.tsx`),
+  matching the original Flutter app's `accent`. Default theme is dark
+  (`colorMode: 'dark'`, `darkTheme: 'dark'` in `state/persisted/schema.ts`).

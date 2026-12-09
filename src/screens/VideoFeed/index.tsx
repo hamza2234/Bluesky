@@ -691,6 +691,19 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
 
   const renderEndMessage = useCallback(() => <EndMessage />, [])
 
+  /*
+   * كل عنصر بشاشة كاملة بالضبط، فإبلاغ القائمة بالأبعاد يمنع قياسًا غير
+   * متزامن لكل عنصر أثناء التمرير ويجعل الانتقال بين المقاطع فوريًا.
+   */
+  const getItemLayout = useCallback(
+    (_data: ArrayLike<VideoItem> | null | undefined, index: number) => ({
+      length: height,
+      offset: height * index,
+      index,
+    }),
+    [height],
+  )
+
   return (
     <FeedFeedbackProvider value={feedFeedback}>
       <GestureDetector gesture={scrollGesture}>
@@ -704,6 +717,8 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
           maxToRenderPerBatch={3}
           windowSize={6}
           pagingEnabled={true}
+          getItemLayout={getItemLayout}
+          onEndReachedThreshold={2}
           ListFooterComponent={
             <ListFooter
               hasNextPage={hasNextPage && !isExhausted}

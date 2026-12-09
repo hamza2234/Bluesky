@@ -35,6 +35,7 @@ import {DataUnavailableScreen} from '#/ageAssurance/components/DataUnavailableSc
 import {NoAccessScreen} from '#/ageAssurance/components/NoAccessScreen'
 import {RedirectOverlay} from '#/ageAssurance/components/RedirectOverlay'
 import {PassiveAnalytics} from '#/analytics/PassiveAnalytics'
+import {SubscriptionCelebration} from '#/features/phonex/SubscriptionCelebration'
 import {VerifyEmailGate} from '#/features/phonex/VerifyEmailGate'
 import {FlatNavigator, RoutesContainer} from '#/Navigation'
 import {Composer} from './Composer'
@@ -71,6 +72,7 @@ function ShellInner() {
       <SigninDialog />
       <EmailDialog />
       <VerifyEmailGate />
+      <SubscriptionCelebration />
       <AgeAssuranceRedirectDialog />
       <LinkWarningDialog />
       <Lightbox />

@@ -87,7 +87,8 @@ export const initialState: SignupState = {
   serviceUrl: DEFAULT_SERVICE,
   serviceDescription: undefined,
   userDomain: '',
-  dateOfBirth: undefined,
+  // تاريخ افتراضي جاهز: يكفي أن يوافق المستخدم، ويمكنه تغييره بحرية.
+  dateOfBirth: new Date(2000, 0, 7),
   email: '',
   password: '',
   handle: '',

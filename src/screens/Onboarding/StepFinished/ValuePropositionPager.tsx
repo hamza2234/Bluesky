@@ -8,7 +8,7 @@ import {useLingui} from '@lingui/react'
 
 import {atoms as a, tokens, useTheme} from '#/alf'
 import {Text} from '#/components/Typography'
-import {PROP_1, PROP_2, PROP_3} from './images'
+import {PROP_2, PROP_3} from './images'
 import {
   Dot,
   useValuePropText,
@@ -37,7 +37,7 @@ export function ValuePropositionPager({
     ref.current?.setPage(step)
   }, [step])
 
-  const images = [PROP_1[t.name], PROP_2[t.name], PROP_3[t.name]]
+  const images = [PROP_2[t.name], PROP_3[t.name]]
 
   return (
     <View style={[a.h_full, {marginHorizontal: tokens.space.xl * -1}]}>
@@ -46,13 +46,13 @@ export function ValuePropositionPager({
         style={[a.flex_1]}
         initialPage={step}
         onPageSelected={(evt: PagerViewOnPageSelectedEvent) => {
-          const page = evt.nativeEvent.position as 0 | 1 | 2
+          const page = evt.nativeEvent.position as 0 | 1
           if (step !== page) {
             setActivePage(page)
             setStep(page)
           }
         }}>
-        {([0, 1, 2] as const).map(page => (
+        {([0, 1] as const).map(page => (
           <Page
             key={page}
             page={page}
@@ -70,7 +70,7 @@ function Page({
   image,
   avatarUri,
 }: {
-  page: 0 | 1 | 2
+  page: 0 | 1
   image: string
   avatarUri?: string
 }) {
@@ -94,7 +94,7 @@ function Page({
           accessibilityIgnoresInvertColors={false} // I guess we do need it to blend into the background
           useAppleWebpCodec
         />
-        {page === 1 && (
+        {page === 0 && (
           <Image
             source={avatarUri}
             style={[
@@ -117,7 +117,6 @@ function Page({
         <View style={[a.flex_row, a.gap_sm]}>
           <Dot active={page === 0} />
           <Dot active={page === 1} />
-          <Dot active={page === 2} />
         </View>
 
         <View style={[a.gap_sm]}>

@@ -5,7 +5,7 @@ import {useLingui} from '@lingui/react'
 
 import {atoms as a, useTheme} from '#/alf'
 import {Text} from '#/components/Typography'
-import {PROP_1, PROP_2, PROP_3} from './images'
+import {PROP_2, PROP_3} from './images'
 import {
   Dot,
   useValuePropText,
@@ -19,7 +19,7 @@ export function ValuePropositionPager({
   const t = useTheme()
   const {_} = useLingui()
 
-  const image = [PROP_1[t.name], PROP_2[t.name], PROP_3[t.name]][step]
+  const image = [PROP_2[t.name], PROP_3[t.name]][step]
 
   const {title, description, alt} = useValuePropText(step)
 
@@ -38,7 +38,7 @@ export function ValuePropositionPager({
           alt={alt}
           accessibilityIgnoresInvertColors={false} // I guess we do need it to blend into the background
         />
-        {step === 1 && (
+        {step === 0 && (
           <Image
             source={avatarUri}
             style={[
@@ -60,7 +60,6 @@ export function ValuePropositionPager({
         <View style={[a.flex_row, a.gap_sm]}>
           <Dot active={step === 0} />
           <Dot active={step === 1} />
-          <Dot active={step === 2} />
         </View>
 
         <View style={[a.gap_sm]}>
