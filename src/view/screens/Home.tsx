@@ -52,6 +52,7 @@ import * as Layout from '#/components/Layout'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE, IS_WEB} from '#/env'
 import {useDemoMode} from '#/storage/hooks/demo-mode'
+import {SupportFab} from '#/features/phonex/SupportFab'
 
 const PHONE_FEED_DESCRIPTOR = 'phonex|phone' as unknown as FeedDescriptor
 const DISCOVER_DESCRIPTOR = DISCOVER_FEED_URI as unknown as FeedDescriptor
@@ -127,6 +128,7 @@ export function HomeScreen(props: Props) {
             pinnedFeedInfos={pinnedFeedInfos}
           />
         </HomeHeaderModeProvider>
+        <SupportFab />
       </Layout.Screen>
     )
   } else {

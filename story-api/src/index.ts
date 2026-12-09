@@ -359,9 +359,15 @@ async function loadUserChecked(
     await logEvent(env, did, 'device-bind', installId)
     user = {...user, device_id: installId, device_at: Date.now()}
   } else if (user.device_id !== installId) {
-    // معرّف عشوائي قديم (يُفقد بإعادة التثبيت) يُستبدل بالمعرّف الوارد مرة
-    // واحدة؛ بعدها يصبح الربط صارمًا على معرّف الجهاز الثابت.
-    if (!user.device_id.startsWith('and-')) {
+    /*
+     * الربط يمنع مشاركة الاشتراك، لكنه كان يقفل المالك نفسه إلى الأبد عند
+     * تغيير التوقيع أو الجهاز أو إعادة تثبيت تمسح المعرّف. نسمح بنقل الربط
+     * تلقائيًا إذا مضى يوم كامل على آخر ربط؛ وما دون ذلك يبقى مرفوضًا.
+     */
+    const boundAt = Number(user.device_at || 0)
+    const canMigrate =
+      !user.device_id.startsWith('and-') || !boundAt || Date.now() - boundAt > DAY
+    if (canMigrate) {
       await env.STORY_DB.prepare('UPDATE story_users SET device_id=?, device_at=? WHERE did=?')
         .bind(installId, Date.now(), did)
         .run()
@@ -369,7 +375,9 @@ async function loadUserChecked(
       user = {...user, device_id: installId, device_at: Date.now()}
     } else {
       await logEvent(env, did, 'device-mismatch', installId)
-      throw new HttpError(403, 'الحساب مربوط بهاتف آخر', {device_bound: true})
+      throw new HttpError(403, 'الحساب مربوط بهاتف آخر — يمكن نقل الربط بعد 24 ساعة', {
+        device_bound: true,
+      })
     }
   }
   const expected = await signUser(env, user)
@@ -1113,7 +1121,7 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     const events =
       (
         await env.STORY_DB.prepare(
-          "SELECT e.id,e.did,e.kind,e.payload,e.created_at,u.handle FROM story_sub_events e LEFT JOIN story_users u ON u.did=e.did WHERE e.kind IN ('tamper','device-mismatch','device-reset','ban','unban','screens-block','screens-unblock') ORDER BY e.id DESC LIMIT ?",
+          "SELECT e.id,e.did,e.kind,e.payload,e.created_at,u.handle FROM story_sub_events e LEFT JOIN story_users u ON u.did=e.did WHERE e.kind IN ('tamper','quota-abuse','bad-signature','login-fail') ORDER BY e.id DESC LIMIT ?",
         )
           .bind(limit)
           .all()

@@ -21,6 +21,7 @@ import {
 } from '#/features/phonex/api'
 import {BrandLogo} from '#/features/phonex/BrandLogo'
 import {highlightParts, smartScore} from '#/features/phonex/search'
+import {SupportFab} from '#/features/phonex/SupportFab'
 import {PX, palette} from '#/features/phonex/theme'
 
 const TYPES = [
@@ -168,6 +169,7 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
     const meta = type ? typeMeta(type) : null
     return (
       <View style={[styles.root, {backgroundColor: c.bg}]}>
+        <SupportFab bottom={24} />
         <View style={styles.detailHeader}>
           <Pressable onPress={() => setSelected(null)}>
             <Text style={[styles.backText, {color: PX.accent}]}>‹ رجوع</Text>
@@ -255,6 +257,7 @@ export function CompatScreen({did, accessJwt}: {did: string; accessJwt: string})
 
   return (
     <View style={[styles.root, {backgroundColor: c.bg}]}>
+      <SupportFab bottom={24} />
       <View style={[styles.searchRow, {backgroundColor: c.surface, borderColor: c.surface2}]}>
         <TextInput
           value={filter}

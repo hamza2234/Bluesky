@@ -29,6 +29,8 @@ import {
 } from 'react-native-safe-area-context'
 import {scheduleOnRN} from 'react-native-worklets'
 import {Image} from 'expo-image'
+
+import {convertCdnPreset} from '#/lib/media/util'
 import {
   ScrollEdgeEffect,
   ScrollEdgeEffectProvider,
@@ -87,6 +89,13 @@ const ImageItemContent = ({
   dismissSwipePan,
   transforms,
 }: Props) => {
+  /*
+   * نطلب النسخة الأصلية (download) بدل feed_fullsize المقيّدة الحجم، وإلا
+   * ظهرت الصورة مبكسلة عند أقصى تقريب.
+   */
+  const originalUri = imageSrc.uri.includes('/img/')
+    ? convertCdnPreset(imageSrc.uri, 'download')
+    : imageSrc.uri
   const scrollViewRef = useAnimatedRef<Animated.ScrollView>()
   const scrollEdgeRef = useScrollEdgeEffectRef()
   const {top: topInset} = useSafeAreaInsets()
@@ -263,7 +272,7 @@ const ImageItemContent = ({
             <Animated.View style={[imageStyle, imageLayoutStyle]}>
               <Image
                 contentFit="contain"
-                source={{uri: imageSrc.uri}}
+                source={{uri: originalUri}}
                 placeholderContentFit="contain"
                 placeholder={{uri: imageSrc.thumbUri}}
                 style={{flex: 1, borderRadius}}
@@ -272,6 +281,9 @@ const ImageItemContent = ({
                 enableLiveTextInteraction={showControls && !scaled}
                 // zooming doesn't change the size expo-image downscales to
                 allowDownscaling={!scaled}
+                priority="high"
+                recyclingKey={originalUri}
+                transition={120}
                 accessibilityIgnoresInvertColors
                 onLoad={
                   hasLoaded

@@ -143,6 +143,7 @@ import * as bsky from '#/types/bsky'
 import {ReelsCommentsSheet} from './components/CommentsSheet'
 import {Scrubber, VIDEO_PLAYER_BOTTOM_INSET} from './components/Scrubber'
 import {postTimestamp} from '#/lib/strings/time'
+import {SupportFab} from '#/features/phonex/SupportFab'
 
 function createThreeVideoPlayers(
   sources?: [string, string, string],
@@ -227,6 +228,7 @@ export function VideoFeed({}: NativeStackScreenProps<
         noInsetTop
         style={{backgroundColor: 'black'}}>
         <KeepAwake />
+        <SupportFab bottom={92} side="left" />
         <View
           style={[
             a.absolute,

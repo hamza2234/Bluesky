@@ -22,6 +22,8 @@ import Animated, {
 import {scheduleOnRN} from 'react-native-worklets'
 import {Image} from 'expo-image'
 
+import {convertCdnPreset} from '#/lib/media/util'
+
 import {
   type Dimensions as ImageDimensions,
   type ImageSource,
@@ -73,6 +75,13 @@ const ImageItem = ({
   dismissSwipePan,
   transforms,
 }: Props) => {
+  /*
+   * نطلب النسخة الأصلية (download) بدل feed_fullsize المقيّدة الحجم، وإلا
+   * ظهرت الصورة مبكسلة عند أقصى تقريب.
+   */
+  const originalUri = imageSrc.uri.includes('/img/')
+    ? convertCdnPreset(imageSrc.uri, 'download')
+    : imageSrc.uri
   const [isScaled, setIsScaled] = useState(false)
   const committedTransform = useSharedValue(initialTransform)
   const panTranslation = useSharedValue({x: 0, y: 0})
@@ -409,7 +418,7 @@ const ImageItem = ({
             <Animated.View style={imageStyle}>
               <Image
                 contentFit="contain"
-                source={{uri: imageSrc.uri}}
+                source={{uri: originalUri}}
                 placeholderContentFit="contain"
                 placeholder={{uri: imageSrc.thumbUri}}
                 accessibilityLabel={imageSrc.alt}
@@ -426,6 +435,9 @@ const ImageItem = ({
                 accessibilityIgnoresInvertColors
                 // zooming doesn't change the size expo-image downscales to
                 allowDownscaling={!isScaled}
+                priority="high"
+                recyclingKey={originalUri}
+                transition={120}
                 // the zoomed load re-reads the file from disk instead of downloading again
                 cachePolicy="memory-disk"
               />
