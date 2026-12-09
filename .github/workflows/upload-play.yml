@@ -1,0 +1,163 @@
+name: Upload to Google Play
+
+# Managed Play upload for the PhoneX listing (com.xapphamza.phonex).
+# Manual only, and only after typing UPLOAD: a release that reaches users must
+# be the owner's decision. Defaults to the internal track and a draft release,
+# so nothing goes live until it is promoted in Play Console.
+#
+# Required secrets:
+#   KEYSTORE_BASE64            upload keystore (.jks) base64 encoded
+#   KEYSTORE_PROPERTIES        android/key.properties content
+#   PLAY_SA_JSON               Play service account JSON
+#   PLAY_EXPECTED_CERT_SHA256  SHA-256 of the upload certificate
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'اكتب UPLOAD للتأكيد'
+        required: true
+        default: ''
+      track:
+        description: 'مسار Play'
+        required: true
+        default: internal
+        type: choice
+        options: [internal, alpha, beta, production]
+      status:
+        description: 'حالة الإصدار'
+        required: true
+        default: draft
+        type: choice
+        options: [draft, completed]
+      upload:
+        description: 'ارفع إلى Play (false = بناء وفحص فقط)'
+        required: true
+        default: 'true'
+        type: choice
+        options: ['true', 'false']
+      notes:
+        description: 'ملاحظات الإصدار (عربي، اختياري)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upload-play
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    if: ${{ github.event.inputs.confirm == 'UPLOAD' }}
+    steps:
+      - name: رفض بلا تأكيد
+        if: ${{ github.event.inputs.confirm != 'UPLOAD' }}
+        run: |
+          echo "::error::لم تُكتب UPLOAD في حقل التأكيد — أُوقف الرفع."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10 --activate || npm i -g pnpm@10
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || pnpm install --no-frozen-lockfile
+
+      - name: Compile translations
+        run: pnpm intl:compile
+
+      - name: Restore signing materials
+        run: |
+          set -e
+          test -n "${{ secrets.KEYSTORE_BASE64 }}" || {
+            echo "::error::السرّ KEYSTORE_BASE64 غائب — لا يمكن توقيع الحزمة."; exit 1; }
+          test -n "${{ secrets.KEYSTORE_PROPERTIES }}" || {
+            echo "::error::السرّ KEYSTORE_PROPERTIES غائب."; exit 1; }
+          printf '%s' "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > /tmp/upload-key.jks
+          test -s /tmp/upload-key.jks
+          npx expo prebuild --platform android --no-install
+          cp /tmp/upload-key.jks android/app/x-release.jks
+          printf '%s\n' "${{ secrets.KEYSTORE_PROPERTIES }}" > android/key.properties
+          echo "storeFile=$(grep -E '^storeFile' android/key.properties | cut -d= -f2)"
+
+      - name: Show version
+        run: |
+          grep -nE "versionCode|applicationId" android/app/build.gradle | head -5
+
+      - name: Build signed AAB
+        working-directory: android
+        env:
+          GRADLE_OPTS: '-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false'
+          NODE_OPTIONS: '--max-old-space-size=4096'
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:bundleRelease --no-daemon -x lint -x test \
+            -PreactNativeArchitectures=arm64-v8a
+
+      # Play rejects a bundle signed with anything but the app's upload key, so
+      # the fingerprint is checked here instead of failing halfway through an
+      # upload and leaving a half-applied edit behind.
+      - name: Verify AAB is signed with the expected upload key
+        env:
+          EXPECTED: ${{ secrets.PLAY_EXPECTED_CERT_SHA256 }}
+        run: |
+          set -e
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          rm -rf /tmp/sig && mkdir -p /tmp/sig
+          unzip -o -q "$AAB" 'META-INF/*.RSA' -d /tmp/sig || true
+          RSA=$(ls /tmp/sig/META-INF/*.RSA 2>/dev/null | head -1)
+          test -n "$RSA" || { echo "::error::الحزمة غير موقّعة."; exit 1; }
+          FP=$(openssl pkcs7 -inform DER -in "$RSA" -print_certs \
+                | openssl x509 -noout -fingerprint -sha256 \
+                | cut -d= -f2 | tr -d ':' | tr 'a-f' 'A-F')
+          echo "بصمة توقيع الحزمة: $FP"
+          if [ -n "$EXPECTED" ]; then
+            WANT=$(echo "$EXPECTED" | tr -d ':' | tr 'a-f' 'A-F')
+            [ "$FP" = "$WANT" ] || {
+              echo "::error::بصمة الحزمة لا تطابق مفتاح الرفع المعتمد."; exit 1; }
+            echo "✅ البصمة تطابق المفتاح المعتمد."
+          else
+            echo "::warning::PLAY_EXPECTED_CERT_SHA256 غير مضبوط — تُخطّى المطابقة."
+          fi
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneX-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: Upload to Google Play
+        if: ${{ github.event.inputs.upload == 'true' }}
+        env:
+          X_PLAY_SA_JSON: ${{ secrets.PLAY_SA_JSON }}
+          NOTES: ${{ github.event.inputs.notes }}
+        run: |
+          set -e
+          test -n "$X_PLAY_SA_JSON" || {
+            echo "::error::السرّ PLAY_SA_JSON غائب — أضِف مفتاح حساب خدمة Play."; exit 1; }
+          SA=/tmp/play-sa.json
+          printf '%s' "$X_PLAY_SA_JSON" > "$SA"
+          python3 tools/play/play_upload.py \
+            --aab android/app/build/outputs/bundle/release/app-release.aab \
+            --track "${{ github.event.inputs.track }}" \
+            --status "${{ github.event.inputs.status }}" \
+            ${NOTES:+--notes "$NOTES"}
