@@ -4,6 +4,7 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
+import {chatErrorMessage} from '#/lib/chat-errors'
 import {useRequireEmailVerification} from '#/lib/hooks/useRequireEmailVerification'
 import {type NavigationProp} from '#/lib/routes/types'
 import {useGetConvoAvailabilityQuery} from '#/state/queries/messages/get-convo-availability'
@@ -31,11 +32,13 @@ export function MessageProfileButton({
       ax.metric('chat:open', {logContext: 'ProfileHeader'})
       navigation.navigate('MessagesConversation', {conversation: convo.id})
     },
-    onError: () => {
+    onError: error => {
       Toast.show(
-        _(
-          msg`لا يمكن بدء المحادثة. يجب المتابعة من الطرفين ورد المتابعة لغرض المراسلة.`,
-        ),
+        chatErrorMessage(error) ??
+          _(
+            msg`لا يمكن بدء المحادثة. يجب المتابعة من الطرفين ورد المتابعة لغرض المراسلة.`,
+          ),
+        {type: 'error'},
       )
     },
   })
@@ -44,8 +47,9 @@ export function MessageProfileButton({
     if (!convoAvailability?.canChat) {
       Toast.show(
         _(
-          msg`لا يمكن بدء المحادثة. يجب المتابعة من الطرفين ورد المتابعة لغرض المراسلة.`,
+          msg`لا يمكنك مراسلة هذا الشخص. يجب أن يتابعك أولًا لتتمكن من إرسال رسالة.`,
         ),
+        {type: 'error'},
       )
       return
     }

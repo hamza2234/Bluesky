@@ -9,8 +9,10 @@ import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
+import {useNavigation} from '@react-navigation/native'
 
 import {useHaptics} from '#/lib/haptics'
+import {type NavigationProp} from '#/lib/routes/types'
 import {useIsRTL} from '#/lib/rtl'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {logger} from '#/logger'
@@ -29,6 +31,7 @@ import {useDialogControl} from '#/components/Dialog'
 import {MessageProfileButton} from '#/components/dms/MessageProfileButton'
 import {ArrowShareRight_Stroke2_Corner2_Rounded as ArrowShareRight} from '#/components/icons/ArrowShareRight'
 import {PlusLarge_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
+import {SettingsGear2_Stroke2_Corner0_Rounded as SettingsGear} from '#/components/icons/Settings'
 import {
   KnownFollowers,
   shouldShowKnownFollowers,
@@ -241,6 +244,7 @@ export function HeaderStandardButtons({
   const ax = useAnalytics()
   const {hasSession, currentAccount} = useSession()
   const haptics = useHaptics()
+  const navigation = useNavigation<NavigationProp>()
   const requireAuth = useRequireAuth()
   const [queueFollow, queueUnfollow] = useProfileFollowMutationQueue(
     profile,
@@ -376,6 +380,19 @@ export function HeaderStandardButtons({
               <ButtonIcon icon={ArrowShareRight} />
             </Button>
           )}
+          <Button
+            testID="profileHeaderSettingsButton"
+            size="small"
+            color="secondary"
+            shape="round"
+            hitSlop={{top: 6, bottom: 6, left: 2, right: 2}}
+            onPress={() => {
+              haptics.tap()
+              navigation.navigate('Settings')
+            }}
+            label={_(msg`الإعدادات`)}>
+            <ButtonIcon icon={SettingsGear} />
+          </Button>
           <EditProfileDialog profile={profile} control={editProfileControl} />
           {IS_NATIVE && <InviteFriendsDialog control={inviteFriendsControl} />}
         </>

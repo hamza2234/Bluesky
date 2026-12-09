@@ -489,12 +489,12 @@ module.exports = function (_config) {
             },
             android: {
               backgroundColor: '#080A1C',
-              image: './assets/splash/android-splash-logo-white.png',
-              imageWidth: 102, // even division of 306px
+              image: './assets/icon-android-foreground.png',
+              imageWidth: 128,
               dark: {
-                backgroundColor: '#070B1F',
-                image: './assets/splash/android-splash-logo-white.png',
-                imageWidth: 102,
+                backgroundColor: '#080A1C',
+                image: './assets/icon-android-foreground.png',
+                imageWidth: 128,
               },
             },
           },

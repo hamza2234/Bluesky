@@ -16,6 +16,7 @@ import {
 } from '@react-navigation/native'
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
+import {chatErrorMessage} from '#/lib/chat-errors'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {useViewportZoomLock} from '#/lib/hooks/useViewportZoomLock'
 import {getMessagesNavigationAction} from '#/lib/routes/navigation'
@@ -126,6 +127,7 @@ function Inner({convoId}: {convoId: string}) {
   }
 
   if (convoState.status === ConvoStatus.Error) {
+    const known = chatErrorMessage(convoState.error.exception)
     return (
       <>
         <Layout.Center
@@ -134,7 +136,7 @@ function Inner({convoId}: {convoId: string}) {
         </Layout.Center>
         <Error
           title={l`Something went wrong`}
-          message={l`We couldn't load this conversation`}
+          message={known ?? l`We couldn't load this conversation`}
           onRetry={() => convoState.error.retry()}
         />
       </>
