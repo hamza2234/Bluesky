@@ -203,7 +203,8 @@ module.exports = function (_config) {
           monochromeImage: './assets/icon-android-monochrome.png',
           backgroundColor: '#080A1C',
         },
-        package: 'app.qissati.story',
+        package: 'com.xapphamza.phonex',
+        versionCode: 42,
         blockedPermissions: ['android.permission.ACCESS_FINE_LOCATION'],
         intentFilters: [
           {
@@ -303,6 +304,7 @@ module.exports = function (_config) {
         'expo-background-task',
         // edits expo-widgets' output, and mods run in reverse order
         './plugins/withTrendingWidget.js',
+        './plugins/withReleaseSigning.js',
         [
           'expo-widgets',
           {
