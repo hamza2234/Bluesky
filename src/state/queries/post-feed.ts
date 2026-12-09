@@ -24,6 +24,7 @@ import {ListFeedAPI} from '#/lib/api/feed/list'
 import {MergeFeedAPI} from '#/lib/api/feed/merge'
 import {PhoneFeedAPI} from '#/lib/api/feed/phone'
 import {PostListFeedAPI} from '#/lib/api/feed/posts'
+import {ReelsFeedAPI} from '#/lib/api/feed/reels'
 import {type FeedAPI, type ReasonFeedSource} from '#/lib/api/feed/types'
 import {aggregateUserInterests} from '#/lib/api/feed/utils'
 import {
@@ -487,6 +488,8 @@ function createApi({
     })
   } else if ((feedDesc as string) === 'phonex|phone') {
     return new PhoneFeedAPI({client})
+  } else if ((feedDesc as string) === 'phonex|reels') {
+    return new ReelsFeedAPI({client})
   } else if (feedDesc === 'demo') {
     return new DemoFeedAPI({client})
   } else {

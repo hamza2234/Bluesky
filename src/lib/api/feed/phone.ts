@@ -56,26 +56,28 @@ const EN_TAGS = [
 const ALL_TAGS = [...AR_TAGS, ...EN_TAGS]
 
 /**
- * عدد الوسوم التي تُقرأ في الصفحة الأولى: 4 × limit منشورًا في السحبة.
+ * خلاصة «Arabic Technology» العامة: محتوى تقني عربي منسّق، تضيف أخبارًا
+ * وجودة أعلى من نتائج الوسوم وحدها.
  */
+const TECH_FEED_URI =
+  'at://did:plc:rc2n2gqf7uf3vmklm4wzjhs5/app.bsky.feed.generator/aaajp7shq2phc'
+
+/** عدد الوسوم المقروءة في أول صفحة. */
 const FIRST_PAGE_TAGS = 4
 
-/**
- * موضع البدء مشترك بين كل النسخ: الاستعلام يعيد إنشاء PhoneFeedAPI في كل
- * تحديث، فلو كان العدّاد داخل النسخة لعاد كل سحب إلى نفس الوسوم نفسها.
- */
-let rotationCursor = 0
+/** لا تُعرض منشورات أقدم من هذا، إلا إذا كانت الصفحة ستصبح فارغة. */
+const MAX_AGE_MS = 45 * 24 * 60 * 60 * 1000
 
 type CursorEntry = {tag: string; cursor?: string}
-type Cursor = {entries: CursorEntry[]}
+type Cursor = {entries: CursorEntry[]; next: number}
 
-function encodeCursor(entries: CursorEntry[]): string {
-  return JSON.stringify({entries} satisfies Cursor)
+function encodeCursor(entries: CursorEntry[], next: number): string {
+  return JSON.stringify({entries, next} satisfies Cursor)
 }
 
 function decodeCursor(raw: string): Cursor | null {
   try {
-    const parsed = JSON.parse(raw) as {entries?: unknown}
+    const parsed = JSON.parse(raw) as {entries?: unknown; next?: unknown}
     if (!Array.isArray(parsed.entries)) return null
     const entries: CursorEntry[] = []
     for (const item of parsed.entries) {
@@ -87,17 +89,26 @@ function decodeCursor(raw: string): Cursor | null {
         cursor: typeof cursor === 'string' ? cursor : undefined,
       })
     }
-    return entries.length ? {entries} : null
+    if (!entries.length) return null
+    return {entries, next: typeof parsed.next === 'number' ? parsed.next : 0}
   } catch {
     return null
   }
 }
 
+function postTime(post: app.bsky.feed.defs.PostView): number {
+  const rec = post.record as {createdAt?: string} | undefined
+  const fromRecord = Date.parse(rec?.createdAt || '')
+  if (Number.isFinite(fromRecord)) return fromRecord
+  const indexed = Date.parse(post.indexedAt || '')
+  return Number.isFinite(indexed) ? indexed : 0
+}
+
 function withRealTime(
   post: app.bsky.feed.defs.PostView,
 ): app.bsky.feed.defs.PostView {
-  // searchPostsV2 sets indexedAt to the search-index time, which makes old
-  // posts look freshly published. The record's createdAt is the real time.
+  // searchPosts sets indexedAt to the search-index time, which makes old posts
+  // look freshly published. The record's createdAt is the real time.
   const rec = post.record as {createdAt?: string} | undefined
   if (rec?.createdAt) post.indexedAt = rec.createdAt as typeof post.indexedAt
   return post
@@ -115,9 +126,11 @@ function isArabic(post: app.bsky.feed.defs.PostView): boolean {
 }
 
 /**
- * تغذية «هواتف»: تجمع وسوم الصيانة والهواتف والسوفت وير، وتضع العربية قبل
- * الإنجليزية حين تكون لغة التطبيق عربية، وتضيف منشورات مستخدمي فون إكس من
- * خادمنا أولًا كي تظهر منشوراتهم الجديدة بسرعة.
+ * تغذية «هواتف»: منشورات مستخدمي فون إكس أولًا، ثم أحدث المنشورات من وسوم
+ * الصيانة والهواتف، مع العربية قبل غيرها.
+ *
+ * الترتيب ثابت (الأحدث أولًا داخل كل طبقة) بدل تبديل الوسوم عند كل سحب، كي
+ * لا يتبدّل ترتيب الخلاصة بين التحديثات، ويظهر كل منشور جديد في مكانه الصحيح.
  */
 export class PhoneFeedAPI implements FeedAPI {
   client: Client
@@ -131,6 +144,7 @@ export class PhoneFeedAPI implements FeedAPI {
     tag: string,
     limit: number,
     cursor?: string,
+    until?: string,
     signal?: AbortSignal,
   ) {
     return this.client.call(
@@ -140,6 +154,7 @@ export class PhoneFeedAPI implements FeedAPI {
         limit,
         sort: 'latest',
         ...(cursor ? {cursor} : {}),
+        ...(until ? {until} : {}),
       },
       {signal},
     )
@@ -147,12 +162,14 @@ export class PhoneFeedAPI implements FeedAPI {
 
   /**
    * منشورات مستخدمي التطبيق من خادم Story. تُقرأ من جديد مع كل سحب للتحديث
-   * حتى تظهر منشوراتهم الجديدة، وتُخزَّن داخل الصفحات اللاحقة فقط.
+   * حتى تظهر منشوراتهم الجديدة في المقدمة.
    */
-  private async loadCommunity(signal?: AbortSignal, fresh = false) {
-    const url = `${BASE}/v1/community/feed${fresh ? '?fresh=1' : ''}`
+  private async loadCommunity(signal?: AbortSignal) {
     try {
-      const res = await fetch(url, {signal, cache: 'no-store'})
+      const res = await fetch(`${BASE}/v1/community/feed?fresh=1`, {
+        signal,
+        cache: 'no-store',
+      })
       if (!res.ok) return []
       const data = (await res.json()) as {
         posts?: app.bsky.feed.defs.PostView[]
@@ -163,23 +180,22 @@ export class PhoneFeedAPI implements FeedAPI {
     }
   }
 
-  /** كل سحب للتحديث يبدأ من مجموعة وسوم أخرى، فتأتي منشورات مختلفة. */
-  private startChain(): CursorEntry[] {
-    rotationCursor = (rotationCursor + FIRST_PAGE_TAGS) % ALL_TAGS.length
-    this.seen.clear()
-    const entries: CursorEntry[] = []
-    for (let i = 0; i < FIRST_PAGE_TAGS; i++) {
-      entries.push({tag: ALL_TAGS[(rotationCursor + i) % ALL_TAGS.length]})
+  /** منشورات خلاصة التقنية العربية العامة. */
+  private async loadTechFeed(signal?: AbortSignal) {
+    try {
+      const res = await this.client.call(
+        app.bsky.feed.getFeed,
+        {feed: TECH_FEED_URI, limit: 30},
+        {signal},
+      )
+      return res.feed.map(item => item.post)
+    } catch {
+      return []
     }
-    return entries
   }
 
-  private rank(feed: app.bsky.feed.defs.FeedViewPost[]) {
-    if (getAppLanguageAsContentLanguage() !== 'ar') return feed
-    // الفرز مستقر: العربية أولًا مع بقاء ترتيب الحداثة داخل كل مجموعة.
-    return [...feed].sort(
-      (a, b) => Number(isArabic(b.post)) - Number(isArabic(a.post)),
-    )
+  private startEntries(): CursorEntry[] {
+    return ALL_TAGS.slice(0, FIRST_PAGE_TAGS).map(tag => ({tag}))
   }
 
   async peekLatest(): Promise<app.bsky.feed.defs.FeedViewPost> {
@@ -199,24 +215,48 @@ export class PhoneFeedAPI implements FeedAPI {
     signal?: AbortSignal
   }): Promise<FeedAPIResponse> {
     const decoded = cursor ? decodeCursor(cursor) : null
-    let entries: CursorEntry[] = decoded?.entries ?? this.startChain()
+    const entries = decoded?.entries ?? this.startEntries()
+    let next = decoded?.next ?? FIRST_PAGE_TAGS
+    const cutoff = Date.now() - MAX_AGE_MS
 
-    const collected: app.bsky.feed.defs.FeedViewPost[] = []
-    const push = (post: app.bsky.feed.defs.PostView) => {
+    const community: app.bsky.feed.defs.FeedViewPost[] = []
+    const fromTags: app.bsky.feed.defs.FeedViewPost[] = []
+    const push = (post: app.bsky.feed.defs.PostView, isCommunity: boolean) => {
       if (this.seen.has(post.uri) || isReply(post)) return
       this.seen.add(post.uri)
-      collected.push({post: withRealTime(post)})
+      const item = {post: withRealTime(post)}
+      if (isCommunity) community.push(item)
+      else fromTags.push(item)
     }
 
+    const curated: app.bsky.feed.defs.FeedViewPost[] = []
     if (!cursor) {
-      const community = await this.loadCommunity(signal, true)
-      for (const post of community) push(post)
+      // مستخدم واحد ينشر عدة منشورات متتالية يزحم مقدمة الخلاصة، فنحدّ كل
+      // حساب بمنشورين في طبقة مستخدمي التطبيق.
+      const perAuthor = new Map<string, number>()
+      for (const post of await this.loadCommunity(signal)) {
+        const n = perAuthor.get(post.author.did) ?? 0
+        if (n >= 2) continue
+        perAuthor.set(post.author.did, n + 1)
+        push(post, true)
+      }
+      for (const post of await this.loadTechFeed(signal)) {
+        if (this.seen.has(post.uri) || isReply(post)) continue
+        this.seen.add(post.uri)
+        curated.push({post: withRealTime(post)})
+      }
     }
 
     // نقرأ الوسوم بالتوازي: صفحة واحدة تحمل محتوى عدة وسوم بدل وسم واحد.
     const runTag = async (entry: CursorEntry) => {
       try {
-        const res = await this.search(entry.tag, limit, entry.cursor, signal)
+        const res = await this.search(
+          entry.tag,
+          limit,
+          entry.cursor ?? undefined,
+          undefined,
+          signal,
+        )
         return {tag: entry.tag, posts: res.posts, cursor: res.cursor}
       } catch (err) {
         if (signal?.aborted) throw err
@@ -224,23 +264,68 @@ export class PhoneFeedAPI implements FeedAPI {
       }
     }
 
-    let results = await Promise.all(entries.map(runTag))
-    for (const r of results) for (const post of r.posts) push(post)
-
-    // دفعة فارغة تمامًا: ننتقل لمجموعة الوسوم التالية بدل إنهاء الخلاصة.
-    if (collected.length === 0) {
-      entries = this.startChain()
-      results = await Promise.all(entries.map(runTag))
-      for (const r of results) for (const post of r.posts) push(post)
+    const results = await Promise.all(entries.map(runTag))
+    for (const r of results) {
+      for (const post of r.posts) push(post, false)
     }
 
-    const nextEntries = results
-      .filter(r => !!r.cursor)
-      .map(r => ({tag: r.tag, cursor: r.cursor}))
+    /*
+     * وسم انتهى: نستبدله بالوسم التالي غير المستخدم بدل إنهاء الخلاصة، فيبقى
+     * التمرير يعطي محتوى جديدًا حتى تنتهي كل الوسوم.
+     */
+    const nextEntries: CursorEntry[] = []
+    for (const r of results) {
+      // وسم لا يحمل أي منشور حديث: لا نكمل قراءته (قد يعود إلى 2022) وننتقل
+      // إلى الوسم التالي بدلًا منه.
+      const hasRecent = r.posts.some(post => postTime(post) >= cutoff)
+      if (r.cursor && hasRecent) {
+        nextEntries.push({tag: r.tag, cursor: r.cursor})
+      } else if (next < ALL_TAGS.length) {
+        nextEntries.push({tag: ALL_TAGS[next]})
+        next += 1
+      }
+    }
+
+    const newestFirst = (
+      a: app.bsky.feed.defs.FeedViewPost,
+      b: app.bsky.feed.defs.FeedViewPost,
+    ) => postTime(b.post) - postTime(a.post)
+
+    const tagPosts = fromTags
+      .filter(item => postTime(item.post) >= cutoff)
+      .sort(newestFirst)
+
+    let feed: app.bsky.feed.defs.FeedViewPost[]
+    if (getAppLanguageAsContentLanguage() === 'ar') {
+      // مستخدمو التطبيق أولًا، ثم العربية، ثم بقية اللغات؛ الأحدث أولًا داخل كل طبقة.
+      const arabic = tagPosts.filter(item => isArabic(item.post))
+      const others = tagPosts.filter(item => !isArabic(item.post))
+      feed = [
+        ...community.sort(newestFirst),
+        ...curated.sort(newestFirst),
+        ...arabic,
+        ...others,
+      ]
+    } else {
+      feed = [
+        ...community.sort(newestFirst),
+        ...curated.sort(newestFirst),
+        ...tagPosts,
+      ]
+    }
+
+    if (!feed.length && cursor) {
+      // صفحة فارغة تمامًا: نطلب الصفحة التالية بدل إظهار رسالة النهاية.
+      return this.fetch({
+        cursor: encodeCursor(nextEntries, next),
+        limit,
+        signal,
+      })
+    }
 
     return {
-      feed: this.rank(collected),
-      cursor: nextEntries.length ? encodeCursor(nextEntries) : undefined,
+      feed,
+      cursor: nextEntries.length ? encodeCursor(nextEntries, next) : undefined,
     }
   }
 }

@@ -45,7 +45,6 @@ import {
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
 import {getCurrentState, useOnAppStateChange} from '#/lib/appState'
-import {DISCOVER_FEED_URI} from '#/lib/constants'
 import {useHaptics} from '#/lib/haptics'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
@@ -311,19 +310,17 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
       case 'author':
         return `author|${params.did}|${params.filter}` as const
       case 'phonex':
-        return (reelsTab === 'discover'
-          ? `feedgen|${DISCOVER_FEED_URI}`
-          : 'phonex|phone') as unknown as FeedDescriptor
+        /*
+         * الريلز مقطع فيديو فقط. الخلاصة العامة تخلط منشورات نصية وأجنبية،
+         * فكانت الريلز تنتهي بعد مقاطع قليلة؛ الخلاصة المخصصة تعيد المقاطع
+         * العربية وحدها وتستمر بلا نهاية.
+         */
+        return 'phonex|reels' as unknown as FeedDescriptor
       default:
         throw new Error(`Invalid video feed params ${JSON.stringify(params)}`)
     }
   }, [params, reelsTab])
-  const feedUri =
-    params.type === 'feedgen'
-      ? params.uri
-      : params.type === 'phonex' && reelsTab === 'discover'
-        ? DISCOVER_FEED_URI
-        : undefined
+  const feedUri = params.type === 'feedgen' ? params.uri : undefined
   const {data: feedInfo} = useFeedInfo(feedUri)
   const feedFeedback = useFeedFeedback(
     feedInfo ?? undefined,
