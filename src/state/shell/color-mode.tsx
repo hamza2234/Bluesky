@@ -12,15 +12,21 @@ type SetContext = {
 }
 
 const stateContext = createContext<StateContext>({
-  colorMode: 'system',
+  colorMode: 'dark',
   darkTheme: 'dark',
 })
 stateContext.displayName = 'ColorModeStateContext'
 const setContext = createContext<SetContext>({} as SetContext)
 setContext.displayName = 'ColorModeSetContext'
 
+/** الثيم الداكن هو الافتراضي في Story، حتى لمن اختار «النظام» سابقًا. */
+function initialColorMode(): persisted.Schema['colorMode'] {
+  const stored = persisted.get('colorMode')
+  return stored === 'system' ? 'dark' : stored
+}
+
 export function Provider({children}: React.PropsWithChildren<{}>) {
-  const [colorMode, setColorMode] = useState(() => persisted.get('colorMode'))
+  const [colorMode, setColorMode] = useState(initialColorMode)
   const [darkTheme, setDarkTheme] = useState(() => persisted.get('darkTheme'))
 
   const stateContextValue = useMemo(

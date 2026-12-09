@@ -22,6 +22,7 @@ import {Text} from '#/components/Typography'
 import {place, site, social} from '#/lexicons'
 import {type ActivityCardRow} from '../rows'
 import {ActivitySentence} from './ActivitySentence'
+import {postTimestamp} from '#/lib/strings/time'
 
 export function ActivityHeader({row}: {row: ActivityCardRow}) {
   const t = useTheme()
@@ -61,7 +62,7 @@ export function ActivityHeader({row}: {row: ActivityCardRow}) {
             }
           />
         </Text>
-        <TimeElapsed timestamp={row.indexedAt} timeToString={formatTimeAgo}>
+        <TimeElapsed timestamp={postTimestamp(row)} timeToString={formatTimeAgo}>
           {({timeElapsed}) => (
             <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
               {app ? (

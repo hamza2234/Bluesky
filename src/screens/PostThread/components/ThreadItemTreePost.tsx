@@ -49,6 +49,7 @@ import * as Skele from '#/components/Skeleton'
 import {SubtleHover} from '#/components/SubtleHover'
 import {Text} from '#/components/Typography'
 import {type app} from '#/lexicons'
+import {postTimestamp} from '#/lib/strings/time'
 
 /**
  * Mimic the space in PostMeta
@@ -334,7 +335,7 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
       post={postShadow}
       record={record}
       richText={richText}
-      timestamp={post.indexedAt}
+      timestamp={postTimestamp(post)}
       logContext="PostThreadItem"
       threadgateRecord={threadgateRecord}
       forceGoogleTranslate={false}
@@ -358,7 +359,7 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
               <PostMeta
                 author={post.author}
                 moderation={moderation}
-                timestamp={post.indexedAt}
+                timestamp={postTimestamp(post)}
                 postHref={postHref}
                 avatarSize={TREE_AVI_WIDTH}
                 action={menu}

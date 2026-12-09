@@ -34,6 +34,7 @@ import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
+import {postTimestamp} from '#/lib/strings/time'
 
 /**
  * The embed staged in the message composer. A message can carry at most one
@@ -238,7 +239,7 @@ function MessageInputPostEmbed({
               showAvatar
               author={post.author}
               moderation={moderation}
-              timestamp={post.indexedAt}
+              timestamp={postTimestamp(post)}
               postHref={itemHref}
               linkDisabled
             />

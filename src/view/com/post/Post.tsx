@@ -40,6 +40,7 @@ import {
   useUiStyle,
 } from '#/storage/hooks/ui-preferences'
 import * as bsky from '#/types/bsky'
+import {postTimestamp} from '#/lib/strings/time'
 
 export function Post({
   post,
@@ -153,7 +154,7 @@ function PostInner({
       post={post}
       record={record}
       richText={richText}
-      timestamp={post.indexedAt}
+      timestamp={postTimestamp(post)}
       logContext="Post"
       forceGoogleTranslate={false}
     />
@@ -163,7 +164,7 @@ function PostInner({
     <PostMeta
       author={post.author}
       moderation={moderation}
-      timestamp={post.indexedAt}
+      timestamp={postTimestamp(post)}
       postHref={itemHref}
       action={menu}
     />
@@ -298,7 +299,7 @@ function PostInner({
             <PostMeta
               author={post.author}
               moderation={moderation}
-              timestamp={post.indexedAt}
+              timestamp={postTimestamp(post)}
               postHref={itemHref}
               showAvatar={!performance}
               avatarSize={42}

@@ -34,6 +34,7 @@ import {
 } from './PostControlButton'
 import {RepostButton} from './RepostButton'
 import {ShareMenuButton} from './ShareMenu'
+import {postTimestamp} from '#/lib/strings/time'
 
 let PostControls = ({
   big,
@@ -273,7 +274,7 @@ let PostControls = ({
         big={big}
         record={record}
         richText={richText}
-        timestamp={post.indexedAt}
+        timestamp={postTimestamp(post)}
         threadgateRecord={threadgateRecord}
         postNumbering={postNumbering}
         onShare={onShare}

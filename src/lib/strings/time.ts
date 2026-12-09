@@ -69,3 +69,18 @@ export function simpleAreDatesEqual(a: Date, b: Date): boolean {
     a.getDate() === b.getDate()
   )
 }
+
+/**
+ * وقت المنشور الحقيقي: `record.createdAt` وليس `indexedAt`، لأن الفهرسة
+ * (البحث والخلاصات) تُعيد كتابة `indexedAt` فيبدو المنشور القديم جديدًا.
+ */
+export function postTimestamp(post: {
+  indexedAt: string
+  record?: {createdAt?: unknown} | null
+}): string {
+  const createdAt = post.record?.createdAt
+  if (typeof createdAt === 'string' && !Number.isNaN(Date.parse(createdAt))) {
+    return createdAt
+  }
+  return post.indexedAt
+}

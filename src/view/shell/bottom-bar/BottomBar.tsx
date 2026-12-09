@@ -204,12 +204,12 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             />
             <Btn
               testID="bottomBarPhoneXBtn"
-              label="فون إكس"
+              label="التوافقات"
               icon={PhoneIcon}
               active={isAtPhoneX}
               onPress={onPressPhoneX}
               accessibilityRole="tab"
-              accessibilityLabel="فون إكس"
+              accessibilityLabel="التوافقات"
               accessibilityHint=""
             />
             <Btn

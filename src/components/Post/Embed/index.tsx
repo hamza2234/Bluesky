@@ -61,6 +61,7 @@ import {type CommonProps, type EmbedProps, PostEmbedViewContext} from './types'
 import {VideoEmbed} from './VideoEmbed'
 
 export {PostEmbedViewContext} from './types'
+import {postTimestamp} from '#/lib/strings/time'
 
 export function Embed({embed: rawEmbed, ...rest}: EmbedProps) {
   const embed = parseEmbed(rawEmbed)
@@ -405,7 +406,7 @@ export function QuoteEmbed({
         moderation={moderation}
         showAvatar
         postHref={itemHref}
-        timestamp={quote.indexedAt}
+        timestamp={postTimestamp(quote)}
         linkDisabled
       />
       {moderation ? (

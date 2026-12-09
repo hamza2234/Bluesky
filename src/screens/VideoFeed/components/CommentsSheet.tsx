@@ -18,6 +18,7 @@ import * as Dialog from '#/components/Dialog'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
 import {type app} from '#/lexicons'
+import {postTimestamp} from '#/lib/strings/time'
 
 type ThreadPost = Extract<ThreadItem, {type: 'threadPost'}>
 
@@ -178,7 +179,7 @@ function CommentRow({
         <PostMeta
           author={post.author}
           moderation={moderation}
-          timestamp={post.indexedAt}
+          timestamp={postTimestamp(post)}
           postHref={href}
           linkDisabled
         />

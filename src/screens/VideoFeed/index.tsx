@@ -142,6 +142,7 @@ import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {ReelsCommentsSheet} from './components/CommentsSheet'
 import {Scrubber, VIDEO_PLAYER_BOTTOM_INSET} from './components/Scrubber'
+import {postTimestamp} from '#/lib/strings/time'
 
 function createThreeVideoPlayers(
   sources?: [string, string, string],
@@ -1288,7 +1289,7 @@ function ReelsActions({
           post={post}
           record={record}
           richText={richText}
-          timestamp={post.indexedAt}
+          timestamp={postTimestamp(post)}
           onShare={onShare}
           logContext="ImmersiveVideo"
           icon={ShareIcon}
@@ -1449,7 +1450,8 @@ function Overlay({
                       emoji
                       numberOfLines={1}>
                       {sanitizeDisplayName(
-                        post.author.displayName || post.author.handle,
+                        post.author.displayName ||
+                          sanitizeDisplayHandle(post.author.handle),
                       )}
                     </Text>
                     <Text

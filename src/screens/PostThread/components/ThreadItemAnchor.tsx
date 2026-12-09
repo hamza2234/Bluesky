@@ -64,6 +64,7 @@ import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {useActorStatus} from '#/features/liveNow'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
+import {postTimestamp} from '#/lib/strings/time'
 
 export function ThreadItemAnchor({
   item,
@@ -289,7 +290,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
       post={postShadow}
       record={record}
       richText={richText}
-      timestamp={post.indexedAt}
+      timestamp={postTimestamp(post)}
       logContext="PostThreadItem"
       threadgateRecord={threadgateRecord}
       forceGoogleTranslate={false}

@@ -53,6 +53,7 @@ import {SubtleHover} from '#/components/SubtleHover'
 import {Text} from '#/components/Typography'
 import {useActorStatus} from '#/features/liveNow'
 import {type app} from '#/lexicons'
+import {postTimestamp} from '#/lib/strings/time'
 
 export type ThreadItemPostProps = {
   item: Extract<ThreadItem, {type: 'threadPost'}>
@@ -269,7 +270,7 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
       post={postShadow}
       record={record}
       richText={richText}
-      timestamp={post.indexedAt}
+      timestamp={postTimestamp(post)}
       logContext="PostThreadItem"
       threadgateRecord={threadgateRecord}
       forceGoogleTranslate={false}
@@ -321,7 +322,7 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
               <PostMeta
                 author={post.author}
                 moderation={moderation}
-                timestamp={post.indexedAt}
+                timestamp={postTimestamp(post)}
                 postHref={postHref}
                 action={menu}
                 style={[
