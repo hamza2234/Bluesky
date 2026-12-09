@@ -374,6 +374,17 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
   const [currentSources, setCurrentSources] = useState<
     [CurrentSource, CurrentSource, CurrentSource]
   >([null, null, null])
+  /*
+   * Mirrors `currentSources` synchronously. Swiping fast fires several
+   * viewability callbacks before React re-renders; reading the state there
+   * left a player mapped to the wrong video, so the item never became active
+   * and stayed on a black frame.
+   */
+  const sourcesRef = useRef<[CurrentSource, CurrentSource, CurrentSource]>([
+    null,
+    null,
+    null,
+  ])
 
   const [players, setPlayers] = useState<
     [VideoPlayer, VideoPlayer, VideoPlayer] | null
@@ -400,7 +411,7 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
     ({item, index}) => {
       const {post, video} = item
       const player = players?.[index % 3]
-      const currentSource = currentSources[index % 3]
+      const currentSource = sourcesRef.current[index % 3]
 
       return (
         <VideoItem
@@ -458,9 +469,9 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
           ? nextEmbed.playlist
           : null
 
-      const prevPlayerCurrentSource = currentSources[(index + 2) % 3]
-      const currPlayerCurrentSource = currentSources[index % 3]
-      const nextPlayerCurrentSource = currentSources[(index + 1) % 3]
+      const prevPlayerCurrentSource = sourcesRef.current[(index + 2) % 3]
+      const currPlayerCurrentSource = sourcesRef.current[index % 3]
+      const nextPlayerCurrentSource = sourcesRef.current[(index + 1) % 3]
 
       if (!players) {
         const args = ['', '', ''] satisfies [string, string, string]
@@ -509,7 +520,7 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
       }
 
       const updatedSources: [CurrentSource, CurrentSource, CurrentSource] = [
-        ...currentSources,
+        ...sourcesRef.current,
       ]
       if (prevVideo && prevVideo !== prevPlayerCurrentSource?.source) {
         updatedSources[(index + 2) % 3] = {
@@ -528,13 +539,14 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
       }
 
       const sourcesChanged = [0, 1, 2].some(
-        i => updatedSources[i]?.source !== currentSources[i]?.source,
+        i => updatedSources[i]?.source !== sourcesRef.current[i]?.source,
       )
       if (sourcesChanged) {
+        sourcesRef.current = updatedSources
         setCurrentSources(updatedSources)
       }
     },
-    [videos, currentSources, players],
+    [videos, players],
   )
 
   const updateVideoStateInitially = useNonReactiveCallback(() => {
