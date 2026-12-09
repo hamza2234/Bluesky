@@ -1085,7 +1085,11 @@ export const ComposePost = ({
     }
 
     const {type: emptyType, filteredThread: rawThread} = getFilteredThread()
-    const filteredThread = ensurePhoneHashtag(rawThread)
+    /*
+     * Only new posts carry the phone hashtag: on a reply it pushes the reply
+     * into the public phone feed, where it reads as a standalone post.
+     */
+    const filteredThread = replyTo ? rawThread : ensurePhoneHashtag(rawThread)
 
     if (emptyType === 'non-trailing' && !skipEmptyConfirmedRef.current) {
       emptyPostsPromptControl.open()
