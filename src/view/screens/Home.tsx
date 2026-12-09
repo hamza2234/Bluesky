@@ -52,7 +52,10 @@ import * as Layout from '#/components/Layout'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE, IS_WEB} from '#/env'
 import {useDemoMode} from '#/storage/hooks/demo-mode'
+import {HomePhoneXPage} from '#/screens/PhoneX/HomePhoneXPage'
 
+const COMPAT_FEED_DESCRIPTOR = 'phonex|compat' as unknown as FeedDescriptor
+const SCHEM_FEED_DESCRIPTOR = 'phonex|schem' as unknown as FeedDescriptor
 const PHONE_FEED_DESCRIPTOR = 'phonex|phone' as unknown as FeedDescriptor
 
 const PHONE_FEED_INFO: FeedSourceInfo = {
@@ -142,7 +145,12 @@ function HomeScreenReady({
   const {i18n} = useLingui()
   const ax = useAnalytics()
   const allFeeds = useMemo(
-    () => [PHONE_FEED_DESCRIPTOR, ...pinnedFeedInfos.map(f => f.feedDescriptor)],
+    () => [
+      COMPAT_FEED_DESCRIPTOR,
+      ...pinnedFeedInfos.map(f => f.feedDescriptor),
+      PHONE_FEED_DESCRIPTOR,
+      SCHEM_FEED_DESCRIPTOR,
+    ],
     [pinnedFeedInfos],
   )
   const maybeRawSelectedFeed: FeedDescriptor = useSelectedFeed() ?? allFeeds[0]
@@ -151,15 +159,21 @@ function HomeScreenReady({
   const selectedIndex = Math.max(0, maybeFoundIndex)
   const maybeSelectedFeed: FeedDescriptor | undefined = allFeeds[selectedIndex]
   const selectedFeedInfo =
-    selectedIndex > 0 ? pinnedFeedInfos[selectedIndex - 1] : undefined
+    selectedIndex > 0 && selectedIndex <= pinnedFeedInfos.length
+      ? pinnedFeedInfos[selectedIndex - 1]
+      : undefined
   const requestNotificationsPermission = useRequestNotificationsPermission()
 
   useSetTitle(
     selectedIndex === 0
-      ? 'هواتف'
-      : selectedFeedInfo
-        ? getLocalizedFeedName(selectedFeedInfo, i18n)
-        : undefined,
+      ? 'التوافقات'
+      : selectedIndex === pinnedFeedInfos.length + 1
+        ? 'هواتف'
+        : selectedIndex === pinnedFeedInfos.length + 2
+          ? 'المخططات'
+          : selectedFeedInfo
+            ? getLocalizedFeedName(selectedFeedInfo, i18n)
+            : undefined,
   )
   useOTAUpdates()
 
@@ -272,14 +286,20 @@ function HomeScreenReady({
           {...props}
           testID="homeScreenFeedTabs"
           onPressSelected={onPressSelected}
-          feeds={[
-            {displayName: 'هواتف', uri: PHONE_FEED_DESCRIPTOR},
-            ...pinnedFeedInfos,
-          ]}
+          feeds={
+            hasSession
+              ? [
+                  {displayName: 'التوافقات', uri: COMPAT_FEED_DESCRIPTOR},
+                  ...pinnedFeedInfos,
+                  {displayName: 'هواتف', uri: PHONE_FEED_DESCRIPTOR},
+                  {displayName: 'المخططات', uri: SCHEM_FEED_DESCRIPTOR},
+                ]
+              : [{displayName: 'اكتشف', uri: DISCOVER_FEED_URI}]
+          }
         />
       )
     },
-    [onPressSelected, pinnedFeedInfos, demoMode],
+    [onPressSelected, pinnedFeedInfos, demoMode, hasSession],
   )
 
   const renderFollowingEmptyState = useCallback(() => {
@@ -338,15 +358,7 @@ function HomeScreenReady({
       onPageSelected={onPageSelected}
       onPageScrollStateChanged={onPageScrollStateChanged}
       renderTabBar={renderTabBar}>
-      <FeedPage
-        key="phoneFeedPage"
-        testID="phoneFeedPage"
-        isPageFocused={maybeSelectedFeed === PHONE_FEED_DESCRIPTOR}
-        isPageAdjacent={Math.abs(selectedIndex - 0) === 1}
-        feed={PHONE_FEED_DESCRIPTOR}
-        renderEmptyState={renderCustomFeedEmptyState}
-        feedInfo={PHONE_FEED_INFO}
-      />
+      <HomePhoneXPage key="compatPage" tab="compat" />
       {pinnedFeedInfos.map((feedInfo, index) => {
         const feed = feedInfo.feedDescriptor
         const pageIndex = index + 1
@@ -379,6 +391,18 @@ function HomeScreenReady({
           />
         )
       })}
+      <FeedPage
+        key="phoneFeedPage"
+        testID="phoneFeedPage"
+        isPageFocused={maybeSelectedFeed === PHONE_FEED_DESCRIPTOR}
+        isPageAdjacent={
+          Math.abs(selectedIndex - (pinnedFeedInfos.length + 1)) === 1
+        }
+        feed={PHONE_FEED_DESCRIPTOR}
+        renderEmptyState={renderCustomFeedEmptyState}
+        feedInfo={PHONE_FEED_INFO}
+      />
+      <HomePhoneXPage key="schemPage" tab="schem" />
     </Pager>
   ) : (
     <Pager
