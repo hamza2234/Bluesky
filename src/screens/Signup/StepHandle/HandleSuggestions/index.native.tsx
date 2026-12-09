@@ -38,7 +38,7 @@ export function HandleSuggestions({
       {suggestions.map((suggestion, index) => (
         <Button
           label={l({
-            message: `Select ${suggestion.handle}`,
+            message: `Select ${shortHandle(suggestion.handle)}`,
             comment: `Accessibility label for a username suggestion in the account creation flow`,
           })}
           key={suggestion.handle}

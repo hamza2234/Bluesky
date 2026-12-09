@@ -70,7 +70,7 @@ function SuggestionRow({
     <SiftItem
       {...props}
       aria-label={l({
-        message: `Select ${item.handle}`,
+        message: `Select ${shortHandle(item.handle)}`,
         comment: `Accessibility label for a username suggestion in the account creation flow`,
       })}
       style={s => [

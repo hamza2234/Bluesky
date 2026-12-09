@@ -82,6 +82,11 @@ export function VerifyEmailGate() {
   }, [pending, currentAccount?.emailConfirmed])
 
   useEffect(() => {
+    // كل حساب يبدأ من جديد: رسالة التأكيد تُطلب مرة واحدة لكل حساب.
+    sentOnce.current = false
+  }, [currentAccount?.did])
+
+  useEffect(() => {
     if (!visible || sentOnce.current || !currentAccount?.email) return
     sentOnce.current = true
     pdsClient.call(com.atproto.server.requestEmailConfirmation).catch(() => {})
