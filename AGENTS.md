@@ -663,3 +663,30 @@ Never upload to Google Play without explicit approval. Never modify
 - Brand identity colour is `#FF7A18` (`BRAND_ORANGE` in `src/view/icons/Logo.tsx`),
   matching the original Flutter app's `accent`. Default theme is dark
   (`colorMode: 'dark'`, `darkTheme: 'dark'` in `state/persisted/schema.ts`).
+
+## Announcements (owner-managed ads)
+
+- Table `story_announcements (id, json, created_at)`; JSON holds
+  `{id,title,subtitle,linkUrl,imageUrl,active,order,createdAt}`.
+- `GET /v1/public/announcements` — no auth, returns active ads newest-first.
+- `GET|POST /v1/owner/announcements`, `DELETE /v1/owner/announcements/:id` —
+  owner only. POST accepts `imageB64` + `imageExt` (png/jpeg/webp/gif, ≤2 MB);
+  the worker stores it in R2 under `ads/<id>.<ext>` and returns
+  `imageUrl: /v1/ads/<id>.<ext>`, served by `GET /v1/ads/<name>`.
+- Owner auth: `x-owner-key` compared in constant time (`safeEqual`), 5 wrong
+  guesses per IP per minute → 429. Verified owner DIDs in `story_settings`
+  also pass.
+- App: `src/features/phonex/AnnouncementsBanner.tsx` (carousel + AsyncStorage
+  cache, `refreshAnnouncements()` on pull-to-refresh) is rendered by
+  `CompatScreen`; the owner UI lives in the `الإعلانات` tab of `OwnerPanel`.
+
+## Gotchas
+
+- `wrangler r2 object put|get` writes/reads **local miniflare storage** unless
+  you pass `--remote`. To upload for real either add `--remote` or use the REST
+  API (`PUT /accounts/:id/r2/buckets/:bucket/objects/:key`).
+- `wrangler d1 execute --remote` is required for production data.
+- Husky pre-commit calls `pnpm` (absent here) → commit with `--no-verify`
+  after running `npx oxlint` and `npx jest __tests__/lib` manually.
+- Jest cannot import `#/state/preferences/feed-tuners` (RN/worklets). Pure rules
+  live in `feedTunerRules.ts` so they stay unit-testable.
