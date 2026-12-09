@@ -28,7 +28,7 @@ const RELEASE_CONFIG = `$1        release {
 
 // Google Play only accepts updates signed with the app's existing upload key,
 // so a missing key.properties must fall back to debug rather than fail.
-const RELEASE_SIGNING = `            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug`
+const RELEASE_SIGNING = `signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug`
 
 module.exports = function withReleaseSigning(config) {
   return withAppBuildGradle(config, cfg => {
@@ -51,11 +51,11 @@ module.exports = function withReleaseSigning(config) {
     contents = contents.replace(SIGNING_ANCHOR, RELEASE_CONFIG)
 
     const releaseSigningPattern =
-      /(signingConfig signingConfigs\.debug)(\s*\n\s*def enableShrinkResources)/
+      /(\n\s*)(signingConfig signingConfigs\.debug)(\s*\n\s*def enableShrinkResources)/
     if (!releaseSigningPattern.test(contents)) {
       throw new Error('withReleaseSigning: release signingConfig not found')
     }
-    contents = contents.replace(releaseSigningPattern, `${RELEASE_SIGNING}$2`)
+    contents = contents.replace(releaseSigningPattern, `$1${RELEASE_SIGNING}$3`)
 
     cfg.modResults.contents = contents
     return cfg
