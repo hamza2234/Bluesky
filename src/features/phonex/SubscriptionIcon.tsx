@@ -1,5 +1,6 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {
+  Linking,
   Modal,
   Pressable,
   StyleSheet,
@@ -7,15 +8,14 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
-
 import {useNavigation} from '@react-navigation/native'
 
-import {useTheme, atoms as a} from '#/alf'
 import {type NavigationProp} from '#/lib/routes/types'
+import {atoms as a, useTheme} from '#/alf'
 import {Button} from '#/components/Button'
 import {Clock_Stroke2_Corner0_Rounded as Clock} from '#/components/icons/Clock'
-
-import {PX, palette} from './theme'
+import {getPublicSettings} from './api'
+import {palette, PX} from './theme'
 import {usePhoneXSession} from './usePhoneX'
 
 function formatDate(ms: number): string {
@@ -28,6 +28,24 @@ function planLabel(plan?: string | null): string {
   if (plan === 'trial') return 'تجريبي'
   if (plan === 'manual') return 'يدوي'
   return plan || '—'
+}
+
+/** رابط الدعم الذي يضعه المالك في لوحة التحكم، ولا يُفتح إلا إذا كان https. */
+function useSupportLink(enabled: boolean): string {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    if (!enabled) return
+    let alive = true
+    getPublicSettings()
+      .then(s => {
+        if (alive && /^https:\/\//i.test(s.supportUrl)) setUrl(s.supportUrl)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [enabled])
+  return url
 }
 
 /**
@@ -59,10 +77,7 @@ export function SubscriptionIcon({size = 24}: {size?: number}) {
           ) : null}
         </View>
       </Button>
-      <SubscriptionDetailsModal
-        visible={open}
-        onClose={() => setOpen(false)}
-      />
+      <SubscriptionDetailsModal visible={open} onClose={() => setOpen(false)} />
     </>
   )
 }
@@ -80,6 +95,7 @@ export function SubscriptionDetailsModal({
   const navigation = useNavigation<NavigationProp>()
   const active = !!subscription?.active
   const color = active ? PX.ok : PX.danger
+  const supportUrl = useSupportLink(visible)
 
   return (
     <Modal
@@ -87,9 +103,15 @@ export function SubscriptionDetailsModal({
       transparent
       animationType="fade"
       onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable
+        style={styles.backdrop}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="إغلاق تفاصيل الاشتراك"
+        accessibilityHint="يغلق نافذة تفاصيل الاشتراك">
         <Pressable
           onPress={() => {}}
+          accessibilityRole="none"
           style={[
             styles.card,
             {
@@ -134,12 +156,33 @@ export function SubscriptionDetailsModal({
             </Text>
           ) : null}
 
+          {supportUrl ? (
+            <Pressable
+              onPress={() => {
+                void Linking.openURL(supportUrl).catch(() => {})
+              }}
+              accessibilityRole="link"
+              accessibilityLabel="تواصل مع الدعم"
+              accessibilityHint="يفتح صفحة الدعم في المتصفح"
+              style={[
+                styles.close,
+                {borderColor: PX.ok, backgroundColor: PX.ok + '1A'},
+              ]}>
+              <Text style={[styles.closeText, {color: PX.ok}]}>
+                تواصل مع الدعم
+              </Text>
+            </Pressable>
+          ) : null}
+
           {isOwner ? (
             <Pressable
               onPress={() => {
                 onClose()
                 navigation.navigate('PhoneXOwner')
               }}
+              accessibilityRole="button"
+              accessibilityLabel="لوحة المالك"
+              accessibilityHint="يفتح لوحة تحكم المالك"
               style={[
                 styles.close,
                 {borderColor: PX.accent, backgroundColor: PX.accent + '1A'},
@@ -152,7 +195,10 @@ export function SubscriptionDetailsModal({
 
           <Pressable
             onPress={onClose}
-            style={[styles.close, {borderColor: c.surface2}]}>
+            style={[styles.close, {borderColor: c.surface2}]}
+            accessibilityRole="button"
+            accessibilityLabel="إغلاق"
+            accessibilityHint="يغلق نافذة تفاصيل الاشتراك">
             <Text style={[styles.closeText, {color: c.text}]}>إغلاق</Text>
           </Pressable>
         </Pressable>
