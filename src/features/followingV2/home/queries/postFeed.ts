@@ -160,29 +160,34 @@ export interface FeedPage {
  */
 const MIN_POSTS = 30
 
+/**
+ * searchPostsV2 يضع وقت الفهرسة في indexedAt، فيبدو المنشور القديم كأنه جديد.
+ * الواجهة تعتمد على indexedAt، لذا نعيد إليه وقت النشر الحقيقي.
+ */
+function withRealTime(
+  post: app.bsky.feed.defs.PostView,
+): app.bsky.feed.defs.PostView {
+  const rec = post.record as {createdAt?: string} | undefined
+  if (rec?.createdAt) post.indexedAt = rec.createdAt as typeof post.indexedAt
+  return post
+}
+
 const PHONE_PRIMARY_TAG = 'هاتف'
 const PHONE_EXTRA_TAGS = [
   'هواتف',
-  'موبايل',
-  'مبايل',
   'جوال',
   'جوالات',
-  'صيانة_الهواتف',
-  'صيانة_موبايل',
-  'صيانة_مبايل',
-  'صيانة_الجوال',
-  'اصلاح_الهواتف',
-  'إصلاح_الهواتف',
-  'اصلاح_موبايل',
-  'تصليح_هواتف',
-  'تصليح_موبايل',
-  'شاشات_هواتف',
-  'بطاريات_هواتف',
-  'قطع_غيار_هواتف',
-  'برمجة_هواتف',
-  'phonerepair',
-  'mobile_repair',
-  'phone_repair',
+  'موبايل',
+  'ايفون',
+  'سامسونج',
+  'شاومي',
+  'ريلمي',
+  'هواوي',
+  'صيانة هواتف',
+  'شاشة هاتف',
+  'بطارية هاتف',
+  'قطع غيار',
+  'برمجة هواتف',
 ]
 
 export function usePostFeedQuery(
@@ -464,9 +469,11 @@ export function usePostFeedFetcher(feedDesc: FeedDescriptor) {
     const settled = await Promise.allSettled(
       tags.map(tag =>
         client.call(app.bsky.feed.searchPostsV2, {
-          query: `#${tag}`,
+          query: tag,
           limit,
-          sort: 'top',
+          sort: 'recent',
+          languages: ['ar'],
+          queryLanguage: 'ar',
           ...(cursor ? {cursor} : {}),
         }),
       ),
@@ -478,9 +485,14 @@ export function usePostFeedFetcher(feedDesc: FeedDescriptor) {
       for (const p of s.value.posts) {
         if (seen.has(p.uri)) continue
         seen.add(p.uri)
-        feed.push({post: p})
+        feed.push({post: withRealTime(p)})
       }
     }
+    feed.sort(
+      (a, b) =>
+        new Date(b.post.indexedAt).getTime() -
+        new Date(a.post.indexedAt).getTime(),
+    )
     const primary = settled[0]
     return {
       cursor: primary?.status === 'fulfilled' ? primary.value.cursor : undefined,

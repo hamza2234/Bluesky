@@ -39,11 +39,14 @@ export function useSearchPostsV2Query({
   sort,
   enabled,
   filters,
+  languages,
 }: {
   query: string
   sort?: 'top' | 'latest'
   enabled?: boolean
   filters?: SearchFilters
+  /** يقيّد النتائج باللغات المطلوبة، مثل ['ar']. */
+  languages?: string[]
 }) {
   const client = useAppviewClient()
   const moderationOpts = useModerationOpts()
@@ -89,6 +92,8 @@ export function useSearchPostsV2Query({
       const finalQuery = appendFromMe(q, filters?.from === 'me')
       return await client.call(app.bsky.feed.searchPostsV2, {
         ...builtFilters,
+        ...(languages ? {languages} : {}),
+        ...(languages?.includes('ar') ? {queryLanguage: 'ar'} : {}),
         query: finalQuery,
         limit: 25,
         cursor: pageParam,

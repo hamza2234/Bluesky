@@ -23,14 +23,14 @@ const PHONE_TAGS = [
  */
 export function ExplorePhonePosts() {
   const t = useTheme()
-  const q1 = useSearchPostsV2Query({query: `#${PHONE_TAGS[0]}`, sort: 'latest'})
-  const q2 = useSearchPostsV2Query({query: `#${PHONE_TAGS[1]}`, sort: 'latest'})
-  const q3 = useSearchPostsV2Query({query: `#${PHONE_TAGS[2]}`, sort: 'latest'})
-  const q4 = useSearchPostsV2Query({query: `#${PHONE_TAGS[3]}`, sort: 'latest'})
-  const q5 = useSearchPostsV2Query({query: `#${PHONE_TAGS[4]}`, sort: 'latest'})
-  const q6 = useSearchPostsV2Query({query: `#${PHONE_TAGS[5]}`, sort: 'latest'})
-  const q7 = useSearchPostsV2Query({query: `#${PHONE_TAGS[6]}`, sort: 'latest'})
-  const q8 = useSearchPostsV2Query({query: `#${PHONE_TAGS[7]}`, sort: 'latest'})
+  const q1 = useSearchPostsV2Query({query: `#${PHONE_TAGS[0]}`, sort: 'latest', languages: ['ar']})
+  const q2 = useSearchPostsV2Query({query: `#${PHONE_TAGS[1]}`, sort: 'latest', languages: ['ar']})
+  const q3 = useSearchPostsV2Query({query: `#${PHONE_TAGS[2]}`, sort: 'latest', languages: ['ar']})
+  const q4 = useSearchPostsV2Query({query: `#${PHONE_TAGS[3]}`, sort: 'latest', languages: ['ar']})
+  const q5 = useSearchPostsV2Query({query: `#${PHONE_TAGS[4]}`, sort: 'latest', languages: ['ar']})
+  const q6 = useSearchPostsV2Query({query: `#${PHONE_TAGS[5]}`, sort: 'latest', languages: ['ar']})
+  const q7 = useSearchPostsV2Query({query: `#${PHONE_TAGS[6]}`, sort: 'latest', languages: ['ar']})
+  const q8 = useSearchPostsV2Query({query: `#${PHONE_TAGS[7]}`, sort: 'latest', languages: ['ar']})
 
   const posts = useMemo(() => {
     const seen = new Set<string>()
@@ -41,6 +41,10 @@ export function ExplorePhonePosts() {
         seen.add(p.uri)
         return true
       })
+    for (const p of all) {
+      const rec = p.record as {createdAt?: string} | undefined
+      if (rec?.createdAt) p.indexedAt = rec.createdAt as typeof p.indexedAt
+    }
     all.sort((a, b) => (b.indexedAt || '').localeCompare(a.indexedAt || ''))
     return all.slice(0, 6)
   }, [
