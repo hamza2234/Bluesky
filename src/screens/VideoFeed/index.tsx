@@ -153,15 +153,24 @@ function createThreeVideoPlayers(
     default: 0.2,
   })
   const p1 = createVideoPlayer(sources?.[0] ?? '')
-  p1.loop = true
-  p1.timeUpdateEventInterval = eventInterval
   const p2 = createVideoPlayer(sources?.[1] ?? '')
-  p2.loop = true
-  p2.timeUpdateEventInterval = eventInterval
   const p3 = createVideoPlayer(sources?.[2] ?? '')
-  p3.loop = true
-  p3.timeUpdateEventInterval = eventInterval
-  ;[p1, p2, p3].forEach(p => allPlayers.add(p))
+  ;[p1, p2, p3].forEach(p => {
+    p.loop = true
+    p.timeUpdateEventInterval = eventInterval
+    /*
+     * Keep a few seconds buffered ahead so the next reel starts on the first
+     * frame, and start before the default two-second buffer is full.
+     */
+    try {
+      p.bufferOptions = {
+        preferredForwardBufferDuration: 6,
+        minBufferForPlayback: 0.8,
+        waitsToMinimizeStalling: false,
+      }
+    } catch {}
+    allPlayers.add(p)
+  })
   return [p1, p2, p3]
 }
 
@@ -770,7 +779,6 @@ function VideoItemInner({
   const {bottom} = useSafeAreaInsets()
   const [isReady, setIsReady] = useState(!IS_ANDROID)
   const [failed, setFailed] = useState(false)
-  const retriedRef = useRef(false)
   const reportDialogMetadata =
     ReportDialogMetadataContext.useReportDialogMetadataContext()
   const ax = useAnalytics()
@@ -813,7 +821,6 @@ function VideoItemInner({
 
   // كل فيديو جديد يبدأ مخفيًا حتى أول إطار، مع مهلة أمان تمنع بقاء الشاشة سوداء.
   useEffect(() => {
-    retriedRef.current = false
     setFailed(false)
     if (!IS_ANDROID) return
     setIsReady(false)
@@ -863,23 +870,10 @@ function VideoItemInner({
     if (evt.status === 'error') {
       durationTracker.flush('error')
       /*
-       * A pooled player can fail on a stale source after fast swipes. Retry the
-       * item's own source once, then fall back to the thumbnail instead of
-       * leaving the reader on a black frame.
+       * Keep the thumbnail in place rather than a black frame; the pooled
+       * player is replaced with the right source on the next swipe.
        */
-      if (!retriedRef.current) {
-        retriedRef.current = true
-        setTimeout(() => {
-          try {
-            player.replace(embed.playlist)
-            if (active) player.play()
-          } catch {
-            setFailed(true)
-          }
-        }, 400)
-      } else {
-        setFailed(true)
-      }
+      setFailed(true)
     }
     if (evt.status === 'readyToPlay') {
       setFailed(false)
