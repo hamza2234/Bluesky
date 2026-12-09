@@ -870,11 +870,24 @@ function VideoItemInner({
 
   useOnAppStateChange(state => {
     durationTracker.setForeground(state === 'active')
+    if (state !== 'active') {
+      try {
+        player.pause()
+      } catch {}
+    }
   })
 
   useEffect(() => {
     durationTracker.setActive(active)
   }, [active, durationTracker])
+
+  // الصوت كان يستمر بعد تجاوز الفيديو: أوقف المشغّل فور خروجه من التفعيل.
+  useEffect(() => {
+    if (active) return
+    try {
+      player.pause()
+    } catch {}
+  }, [active, player])
 
   useEffect(() => {
     return () => durationTracker.flush('unmounted')
@@ -1336,8 +1349,11 @@ function Overlay({
 
   const commentsControl = Dialog.useDialogControl()
   const onOpenComments = useCallback(() => {
+    try {
+      player?.pause()
+    } catch {}
     commentsControl.open()
-  }, [commentsControl])
+  }, [commentsControl, player])
 
   const onPressReply = useCallback(() => {
     openComposer({

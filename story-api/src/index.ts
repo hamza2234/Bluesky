@@ -293,9 +293,9 @@ async function loadUserChecked(
     await logEvent(env, did, 'device-bind', installId)
     user = {...user, device_id: installId, device_at: Date.now()}
   } else if (user.device_id !== installId) {
-    // الترقية من المعرّف العشوائي القديم الذي كان يُفقد بإعادة التثبيت إلى
-    // معرّف الجهاز الثابت: يُقبل مرة واحدة ثم يعود الربط صارمًا.
-    if (!user.device_id.startsWith('and-') && installId.startsWith('and-')) {
+    // معرّف عشوائي قديم (يُفقد بإعادة التثبيت) يُستبدل بالمعرّف الوارد مرة
+    // واحدة؛ بعدها يصبح الربط صارمًا على معرّف الجهاز الثابت.
+    if (!user.device_id.startsWith('and-')) {
       await env.STORY_DB.prepare('UPDATE story_users SET device_id=?, device_at=? WHERE did=?')
         .bind(installId, Date.now(), did)
         .run()

@@ -69,7 +69,7 @@ export class PhoneFeedAPI implements FeedAPI {
   private tags: string[] = [PRIMARY_TAG, ...EXTRA_TAGS]
   private tagIndex = 0
   /** Bumped on every top-page fetch so refresh lands on other tags. */
-  private rotation = 0
+  private rotation = -1
 
   constructor({client}: {client: Client}) {
     this.client = client
@@ -87,7 +87,6 @@ export class PhoneFeedAPI implements FeedAPI {
         q: tag,
         limit,
         sort: 'latest',
-        lang: 'ar',
         ...(cursor ? {cursor} : {}),
       },
       {signal},
@@ -96,15 +95,14 @@ export class PhoneFeedAPI implements FeedAPI {
 
   private startChain() {
     /*
-     * One tag holds a few pages at most, so a chain that only follows the
-     * primary tag ends after a couple of pages and a refresh returns the same
-     * posts. Each top-page fetch starts the chain on a different window of
-     * tags, so the tab keeps going deeper and refresh brings other posts.
+     * كل سحب للتحديث يبدأ من وسم مختلف. التمرير على الوسم نفسه كان يعيد نفس
+     * المنشورات فيبدو أن التحديث لا يعمل. الدورة الأولى تبقى على الوسم
+     * الأساسي كي تكون الشاشة الأولى هي الأكثر صلة بالموضوع.
      */
+    const all = [PRIMARY_TAG, ...EXTRA_TAGS]
     this.rotation += 1
-    const offset = this.rotation % EXTRA_TAGS.length
-    const rotated = [...EXTRA_TAGS.slice(offset), ...EXTRA_TAGS.slice(0, offset)]
-    this.tags = [PRIMARY_TAG, ...rotated]
+    const offset = this.rotation % all.length
+    this.tags = [...all.slice(offset), ...all.slice(0, offset)]
     this.tagIndex = 0
   }
 

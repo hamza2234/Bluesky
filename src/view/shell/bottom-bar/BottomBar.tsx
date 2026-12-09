@@ -21,6 +21,24 @@ import {useSession} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {useShellLayout} from '#/state/shell/shell-layout'
 import {useCloseAllActiveElements} from '#/state/util'
+import {DotGrid2x3_Stroke2_Corner0_Rounded as SchematicsIcon} from '#/components/icons/DotGrid'
+import {
+  HomeOpen_Filled_Corner0_Rounded as HomeFilled,
+  HomeOpen_Stoke2_Corner0_Rounded as Home,
+} from '#/components/icons/HomeOpen'
+import {
+  MagnifyingGlass_Filled_Stroke2_Corner0_Rounded as MagnifyingGlassFilled,
+  MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlass,
+} from '#/components/icons/MagnifyingGlass'
+import {
+  Person_Filled_Corner2_Rounded as PersonFilled,
+  Person_Stroke2_Corner0_Rounded as Person,
+} from '#/components/icons/Person'
+import {Phone_Stroke2_Corner0_Rounded as PhoneIcon} from '#/components/icons/Phone'
+import {
+  Play_Filled_Corner2_Rounded as ReelsFilled,
+  Play_Stroke2_Corner2_Rounded as Reels,
+} from '#/components/icons/Play'
 import {Logo} from '#/view/icons/Logo'
 import {Logotype} from '#/view/icons/Logotype'
 import {atoms as a, useTheme} from '#/alf'
@@ -156,6 +174,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarHomeBtn"
               label="الرئيسية"
+              icon={Home} activeIcon={HomeFilled}
               active={isAtHome}
               hasNew={hasHomeBadge}
               onPress={onPressHome}
@@ -166,6 +185,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarSearchBtn"
               label="اكتشف"
+              icon={MagnifyingGlass} activeIcon={MagnifyingGlassFilled}
               active={isAtSearch}
               onPress={onPressSearch}
               accessibilityRole="search"
@@ -175,6 +195,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarReelsBtn"
               label="ريلز"
+              icon={Reels} activeIcon={ReelsFilled}
               active={isAtReels}
               onPress={onPressReels}
               accessibilityRole="tab"
@@ -184,6 +205,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarPhoneXBtn"
               label="فون إكس"
+              icon={PhoneIcon}
               active={isAtPhoneX}
               onPress={onPressPhoneX}
               accessibilityRole="tab"
@@ -193,6 +215,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarSchematicsBtn"
               label="المخططات"
+              icon={SchematicsIcon}
               active={isAtSchematics}
               onPress={onPressSchematics}
               accessibilityRole="tab"
@@ -202,6 +225,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarProfileBtn"
               label="حسابي"
+              icon={Person} activeIcon={PersonFilled}
               active={isAtMyProfile}
               onPress={onPressProfile}
               onLongPress={onLongPressProfile}
@@ -269,6 +293,8 @@ interface BtnProps extends Pick<
 > {
   testID?: string
   label: string
+  icon?: React.ComponentType<{fill?: string; width?: number; height?: number}>
+  activeIcon?: React.ComponentType<{fill?: string; width?: number; height?: number}>
   active?: boolean
   hasNew?: boolean
   onPress?: (event: GestureResponderEvent) => void
@@ -278,6 +304,8 @@ interface BtnProps extends Pick<
 function Btn({
   testID,
   label,
+  icon: Icon,
+  activeIcon: ActiveIcon,
   active,
   hasNew,
   onPress,
@@ -300,6 +328,20 @@ function Btn({
       targetScale={0.9}
       accessibilityLargeContentTitle={accessibilityLabel}
       accessibilityShowsLargeContentViewer>
+      {Icon ? (
+        <View style={styles.tabIcon}>
+          {(() => {
+            const Glyph = active && ActiveIcon ? ActiveIcon : Icon
+            return (
+              <Glyph
+                fill={active ? t.palette.primary_500 : t.atoms.text.color}
+                width={22}
+                height={22}
+              />
+            )
+          })()}
+        </View>
+      ) : null}
       <Text
         numberOfLines={1}
         style={[

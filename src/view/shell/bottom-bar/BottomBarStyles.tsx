@@ -17,8 +17,14 @@ export const styles = StyleSheet.create({
   ctrl: {
     flex: 1,
     justifyContent: 'center',
-    paddingTop: 14,
-    paddingBottom: 10,
+    alignItems: 'center',
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+  tabIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 3,
   },
   tabLabel: {
     fontSize: 11.5,
