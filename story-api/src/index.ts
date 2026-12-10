@@ -94,6 +94,7 @@ const CORS: Record<string, string> = {
   'access-control-allow-methods': 'GET,POST,OPTIONS',
   'cache-control': 'no-store',
   'x-content-type-options': 'nosniff',
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
 }
 
 function json(data: unknown, status = 200): Response {
@@ -509,6 +510,30 @@ async function guardHourly(env: Env, did: string, ip: string, kind: 'files' | 'c
   }
 }
 
+// ربط الجهاز بالحساب. الجدول يُنشأ عند أول استخدام كي تعمل الحماية قبل الهجرة.
+let devicesReady: Promise<void> | null = null
+
+async function ensureDevicesTable(env: Env): Promise<void> {
+  if (!devicesReady) {
+    devicesReady = env.STORY_DB.prepare(
+      `CREATE TABLE IF NOT EXISTS story_devices (
+         install_id TEXT PRIMARY KEY,
+         did TEXT NOT NULL,
+         first_at INTEGER NOT NULL,
+         last_at INTEGER NOT NULL
+       )`,
+    )
+      .run()
+      .then(() => undefined)
+      .catch(() => {
+        devicesReady = null
+      })
+  }
+  return devicesReady
+}
+
+const DEVICE_MOVE_LIMIT = 3
+
 async function loadUserChecked(
   env: Env,
   did: string,
@@ -518,8 +543,22 @@ async function loadUserChecked(
 ): Promise<UserRow> {
   await assertNotBanned(env, 'did', did)
   if (!installId) throw new HttpError(403, 'حدّث التطبيق لتفعيل حماية الجهاز')
+  await ensureDevicesTable(env)
+
+  /*
+   * الجهاز قد يخدم أكثر من حساب (تسجيل دخول بحساب ثانٍ على نفس الهاتف)، لكن
+   * التجربة تُمنح مرة واحدة لكل جهاز — وإلا صار إنشاء حساب جديد كل ثلاثة أيام
+   * وسيلة لفتح كل المحتوى مجانًا.
+   */
+  const knownDevice = await env.STORY_DB.prepare(
+    'SELECT did FROM story_devices WHERE install_id=?',
+  )
+    .bind(installId)
+    .first<{did: string}>()
+
   let user = await userRow(env, did)
-  if (!user) user = await ensureUser(env, did, handle, trialDays)
+  if (!user) user = await ensureUser(env, did, handle, knownDevice ? 0 : trialDays)
+
   if (!user.device_id) {
     await env.STORY_DB.prepare('UPDATE story_users SET device_id=?, device_at=? WHERE did=?')
       .bind(installId, Date.now(), did)
@@ -528,26 +567,43 @@ async function loadUserChecked(
     user = {...user, device_id: installId, device_at: Date.now()}
   } else if (user.device_id !== installId) {
     /*
-     * الربط يمنع مشاركة الاشتراك، لكنه كان يقفل المالك نفسه إلى الأبد عند
-     * تغيير التوقيع أو الجهاز أو إعادة تثبيت تمسح المعرّف. نسمح بنقل الربط
-     * تلقائيًا إذا مضى يوم كامل على آخر ربط؛ وما دون ذلك يبقى مرفوضًا.
+     * الربط يمنع مشاركة الاشتراك. النقل مسموح بعد 24 ساعة لتفادي قفل الحساب
+     * عند تغيير الهاتف أو إعادة التثبيت، ومهلة الانتظار تُطبَّق على كل
+     * المعرّفات بلا استثناء بحسب بادئتها.
      */
     const boundAt = Number(user.device_at || 0)
-    const canMigrate =
-      !user.device_id.startsWith('and-') || !boundAt || Date.now() - boundAt > DAY
-    if (canMigrate) {
-      await env.STORY_DB.prepare('UPDATE story_users SET device_id=?, device_at=? WHERE did=?')
-        .bind(installId, Date.now(), did)
-        .run()
-      await logEvent(env, did, 'device-migrate', JSON.stringify({from: user.device_id, to: installId}))
-      user = {...user, device_id: installId, device_at: Date.now()}
-    } else {
+    const waited = boundAt ? Date.now() - boundAt : Number.POSITIVE_INFINITY
+    if (waited < DAY) {
       await logEvent(env, did, 'device-mismatch', installId)
       throw new HttpError(403, 'الحساب مربوط بهاتف آخر — يمكن نقل الربط بعد 24 ساعة', {
         device_bound: true,
       })
     }
+    const moves = await env.STORY_DB.prepare(
+      "SELECT COUNT(*) AS n FROM story_sub_events WHERE did=? AND kind='device-migrate' AND created_at > ?",
+    )
+      .bind(did, Date.now() - 30 * DAY)
+      .first<{n: number}>()
+    if (Number(moves?.n || 0) >= DEVICE_MOVE_LIMIT) {
+      await logEvent(env, did, 'device-move-abuse', installId)
+      await banTarget(env, 'did', did, 7 * DAY, 'نقل الربط بين أجهزة أكثر من 3 مرات في 30 يوماً')
+      throw new HttpError(403, 'تم إيقاف الحساب لتكرار نقل الجهاز بين الهواتف')
+    }
+    await env.STORY_DB.prepare('UPDATE story_users SET device_id=?, device_at=? WHERE did=?')
+      .bind(installId, Date.now(), did)
+      .run()
+    await logEvent(env, did, 'device-migrate', JSON.stringify({from: user.device_id, to: installId}))
+    user = {...user, device_id: installId, device_at: Date.now()}
   }
+
+  const now = Date.now()
+  await env.STORY_DB.prepare(
+    'INSERT INTO story_devices (install_id,did,first_at,last_at) VALUES (?,?,?,?) ' +
+      'ON CONFLICT(install_id) DO UPDATE SET last_at=excluded.last_at',
+  )
+    .bind(installId, did, now, now)
+    .run()
+
   const expected = await signUser(env, user)
   if (user.sig && user.sig !== expected) {
     await logEvent(env, did, 'tamper', JSON.stringify({plan: user.plan, expires_at: user.expires_at}))
@@ -653,13 +709,22 @@ async function requireActive(req: Request, env: Env) {
   return {did, handle: v.handle, user, settings, info}
 }
 
+// سقف أمان يُطبَّق حين يترك المالك الحصة صفراً («غير محدودة»): يكفي الاستخدام
+// البشري ويمنع تفريغ قاعدة التوافقات أو أرشيف المخططات في جلسة واحدة.
+const HARD_COMPAT_DAY = 600
+const HARD_SCHEM_DAY = 200
+
 async function consumeQuota(
   env: Env,
   did: string,
   field: 'compat_searches' | 'schem_opens',
   limit: number,
+  hardCap = 0,
+  exempt = false,
 ) {
-  if (limit <= 0) return
+  if (exempt) return
+  const cap = limit > 0 ? limit : hardCap
+  if (cap <= 0) return
   const day = new Date().toISOString().slice(0, 10)
   await env.STORY_DB.prepare('INSERT OR IGNORE INTO story_quota (did,day) VALUES (?,?)')
     .bind(did, day)
@@ -667,9 +732,9 @@ async function consumeQuota(
   const res = await env.STORY_DB.prepare(
     `UPDATE story_quota SET ${field} = ${field} + 1 WHERE did=? AND day=? AND ${field} + 1 <= ?`,
   )
-    .bind(did, day, limit)
+    .bind(did, day, cap)
     .run()
-  if (!res.meta.changes) throw new HttpError(429, 'نفدت الحصة اليومية', {limit})
+  if (!res.meta.changes) throw new HttpError(429, 'نفدت الحصة اليومية', {limit: cap})
 }
 
 const normalize = (s: string) =>
@@ -1098,7 +1163,14 @@ async function handle(req: Request, env: Env): Promise<Response> {
     await rateLimit(env, `filetok:${did}`, 30, 60)
     await rateLimit(env, `iptok:${ip}`, 20, 60)
     await guardHourly(env, did, ip, 'files')
-    await consumeQuota(env, did, 'schem_opens', settings.schemPerDay)
+    await consumeQuota(
+      env,
+      did,
+      'schem_opens',
+      settings.schemPerDay,
+      HARD_SCHEM_DAY,
+      settings.ownerDids.includes(did),
+    )
     const token = crypto.randomUUID().replace(/-/g, '')
     const exp = Date.now() + 60_000
     const uah = await hmacHex(env, 'ua:' + (req.headers.get('user-agent') || '').slice(0, 160))
@@ -1144,7 +1216,14 @@ async function handle(req: Request, env: Env): Promise<Response> {
     await rateLimit(env, `compat:${did}`, 20, 60)
     await rateLimit(env, `ipc:${ip}`, 40, 60)
     await guardHourly(env, did, ip, 'compat')
-    await consumeQuota(env, did, 'compat_searches', settings.compatPerDay)
+    await consumeQuota(
+      env,
+      did,
+      'compat_searches',
+      settings.compatPerDay,
+      HARD_COMPAT_DAY,
+      settings.ownerDids.includes(did),
+    )
 
     const q = (url.searchParams.get('q') || '').trim()
     const brand = (url.searchParams.get('brand') || '').trim()
@@ -1340,7 +1419,14 @@ async function handle(req: Request, env: Env): Promise<Response> {
     await rateLimit(env, `file:${did}`, 30, 60)
     await rateLimit(env, `ipfile:${ip}`, 40, 60)
     await guardHourly(env, did, ip, 'files')
-    await consumeQuota(env, did, 'schem_opens', settings.schemPerDay)
+    await consumeQuota(
+      env,
+      did,
+      'schem_opens',
+      settings.schemPerDay,
+      HARD_SCHEM_DAY,
+      settings.ownerDids.includes(did),
+    )
     const obj = await env.STORY_SCHEMATICS.get(r2Key(key))
     if (!obj) throw new HttpError(404, 'الملف غير موجود')
     await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts,ip) VALUES (?,?,?,?)')
@@ -1469,6 +1555,7 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     await env.STORY_DB.prepare('UPDATE story_users SET device_id=NULL, device_at=NULL WHERE did=?')
       .bind(did)
       .run()
+    await env.STORY_DB.prepare('DELETE FROM story_devices WHERE did=?').bind(did).run()
     await logEvent(env, did, 'device-reset', '{}')
     return json({ok: true, did, device_reset: true})
   }

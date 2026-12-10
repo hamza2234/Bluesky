@@ -72,3 +72,13 @@ CREATE TABLE IF NOT EXISTS story_compat_edits (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS story_compat_edits_brand ON story_compat_edits(brand_file);
+
+-- 2026-12: ربط الجهاز بالحساب. install_id واحد قد يخدم أكثر من حساب، لكن
+-- التجربة تُمنح مرة واحدة لكل جهاز، والنقل بين الأجهزة محدود.
+CREATE TABLE IF NOT EXISTS story_devices (
+  install_id TEXT PRIMARY KEY,
+  did        TEXT NOT NULL,
+  first_at   INTEGER NOT NULL,
+  last_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS story_devices_did ON story_devices(did);

@@ -80,11 +80,17 @@ export function setInstallId(id: string) {
  * «الحساب مربوط بهاتف آخر» عند كل حذف وتنزيل. معرّف التخزين المحلي احتياطي
  * على المنصّات التي لا توفّر معرّف جهاز (iOS/الويب).
  */
+/**
+ * معرّف ثابت للجهاز. أندرويد يعطي Android ID، وiOS يعطي IDFV — كلاهما يبقى
+ * بعد إعادة التثبيت، فلا يقفل الخادمُ المستخدمَ خارج حسابه بلا داعٍ.
+ */
 async function stableDeviceId(): Promise<string> {
   try {
-    const {getAndroidId} = await import('expo-application')
-    const androidId = getAndroidId()
+    const app = await import('expo-application')
+    const androidId = app.getAndroidId?.()
     if (androidId) return `and-${androidId}`
+    const idfv = await app.getIosIdForVendorAsync?.()
+    if (idfv) return `ios-${idfv}`
   } catch {}
   return ''
 }
@@ -98,9 +104,11 @@ export async function loadInstallId(): Promise<string> {
         await import('@react-native-async-storage/async-storage')
       ).default
       const stored = await AsyncStorage.getItem(INSTALL_KEY)
+      // المخزَّن أولًا: تغيير طريقة توليد المعرّف لا يجوز أن يقفل المستخدم
+      // الحالي خارج حسابه بحجة «هاتف آخر».
       const id =
-        (await stableDeviceId()) ||
         stored ||
+        (await stableDeviceId()) ||
         `${Date.now()}-${Math.random().toString(36).slice(2)}`
       if (id !== stored) await AsyncStorage.setItem(INSTALL_KEY, id)
       cachedInstallId = id
