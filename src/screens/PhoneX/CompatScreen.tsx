@@ -414,11 +414,43 @@ export function CompatScreen({
                 {item.name || item.label}
               </Text>
               {item.members && item.members.length > 0 ? (
-                <Text
-                  style={[styles.brandMembers, {color: c.dim}]}
-                  numberOfLines={1}>
-                  {item.members.join(' · ')}
-                </Text>
+                <View style={styles.memberChips}>
+                  {item.members.slice(0, 2).map(m => (
+                    <View
+                      key={m}
+                      style={[
+                        styles.memberChip,
+                        {
+                          backgroundColor:
+                            scheme === 'light'
+                              ? '#fff'
+                              : 'rgba(255,255,255,0.06)',
+                          borderColor: c.dim + '2A',
+                        },
+                      ]}>
+                      <BrandLogo name={m} size={12} />
+                      <Text
+                        style={[styles.memberChipText, {color: c.dim}]}
+                        numberOfLines={1}>
+                        {m}
+                      </Text>
+                    </View>
+                  ))}
+                  {item.members.length > 2 ? (
+                    <View
+                      style={[
+                        styles.memberChip,
+                        {
+                          backgroundColor: PX.cyan + '18',
+                          borderColor: PX.cyan + '55',
+                        },
+                      ]}>
+                      <Text style={[styles.memberChipText, {color: PX.cyan}]}>
+                        {`+${item.members.length - 2}`}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
               ) : null}
             </Pressable>
           )}
@@ -540,7 +572,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   brandName: {fontSize: 12.5, fontWeight: '800', marginTop: 8},
-  brandMembers: {fontSize: 9.5, fontWeight: '600', marginTop: 3},
+  memberChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+  },
+  memberChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    maxWidth: '100%',
+  },
+  memberChipText: {fontSize: 8.5, fontWeight: '800'},
   center: {
     flex: 1,
     alignItems: 'center',
