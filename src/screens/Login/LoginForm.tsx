@@ -11,10 +11,7 @@ import {checkAndFormatResetCode} from '#/lib/strings/password'
 import {isBlueskyHostedUrl, toNiceHostingUrl} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
 import {useSetHasCheckedForStarterPack} from '#/state/preferences/used-starter-packs'
-import {
-  type HostingProviderState,
-  useHostingProvider,
-} from '#/state/queries/pds-detection'
+import {useHostingProvider} from '#/state/queries/pds-detection'
 import {useSession, useSessionApi} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {atoms as a, native, useBreakpoints, useTheme} from '#/alf'
@@ -25,7 +22,6 @@ import {TokenField} from '#/components/dialogs/EmailDialog/components/TokenField
 import {PasswordField} from '#/components/forms/PasswordField'
 import * as TextField from '#/components/forms/TextField'
 import {At_Stroke2_Corner0_Rounded as AtIcon} from '#/components/icons/At'
-import {TinyChevronBottom_Stroke2_Corner0_Rounded as TinyChevronIcon} from '#/components/icons/Chevron'
 import {Envelope_Stroke2_Corner0_Rounded as EmailIcon} from '#/components/icons/Envelope'
 import {createStaticClick, InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
@@ -493,13 +489,6 @@ export const LoginForm = ({
                 <Trans>Back</Trans>
               </ButtonText>
             </Button>
-
-            <View style={[a.flex_shrink, a.justify_center, a.ml_auto]}>
-              <HostingProviderIndicator
-                state={hostingProvider.state}
-                onPress={() => serverInputControl.open()}
-              />
-            </View>
           </>
         )}
         {!serviceDescription && error ? (
@@ -554,50 +543,6 @@ export const LoginForm = ({
           </Trans>
         </Text>
       )}
-
-      {!gtMobile && (
-        <HostingProviderIndicator
-          state={hostingProvider.state}
-          onPress={() => serverInputControl.open()}
-        />
-      )}
     </FormContainer>
-  )
-}
-
-function HostingProviderIndicator({
-  state,
-  onPress,
-}: {
-  state: HostingProviderState
-  onPress: () => void
-}) {
-  const t = useTheme()
-  const {t: l} = useLingui()
-  const {gtMobile} = useBreakpoints()
-
-  return (
-    <Button
-      testID="selectServiceButton"
-      label={l`Change hosting provider`}
-      accessibilityHint={l`Opens a dialog to change the hosting provider you sign in to`}
-      style={[!gtMobile && [a.mt_auto, a.mb_sm, a.self_center]]}
-      size="small"
-      color="secondary"
-      variant="ghost"
-      onPress={onPress}>
-      <ButtonText
-        style={[t.atoms.text_contrast_medium, a.font_normal]}
-        numberOfLines={1}>
-        {state.status === 'detected' || state.status === 'overridden' ? (
-          <Trans>Hosting provider: {toNiceHostingUrl(state.pdsUrl)}</Trans>
-        ) : state.status === 'email' ? (
-          <Trans>Hosting provider: PhoneX</Trans>
-        ) : (
-          <Trans>Hosting provider</Trans>
-        )}
-      </ButtonText>
-      <TinyChevronIcon width={8} style={[t.atoms.text_contrast_medium]} />
-    </Button>
   )
 }
