@@ -55,8 +55,12 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      # نفس مفتاح التوقيع المستخدم في النسخ المثبّتة سابقًا (SHA-256
+      # FA:C6:17:45…)، فتثبيت التحديث فوق التطبيق القائم يعمل بلا إزالة.
       - name: Restore signing keystore
-        run: cp keystore/phonex-debug.keystore android/app/debug.keystore
+        run: |
+          cp keystore/phonex-apk.keystore android/app/debug.keystore
+          keytool -list -keystore android/app/debug.keystore -storepass android | head -3
 
       - name: Tune Gradle
         working-directory: android
