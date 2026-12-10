@@ -9,12 +9,14 @@ CREATE TABLE IF NOT EXISTS story_users (
 CREATE INDEX IF NOT EXISTS story_users_exp ON story_users(expires_at);
 
 CREATE TABLE IF NOT EXISTS story_compat (
-  id       INTEGER PRIMARY KEY AUTOINCREMENT,
-  title    TEXT NOT NULL,
-  subtitle TEXT NOT NULL DEFAULT '',
-  keywords TEXT NOT NULL DEFAULT ''
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  brand          TEXT NOT NULL DEFAULT '',
+  brand_file     TEXT NOT NULL DEFAULT '',
+  component_type TEXT NOT NULL DEFAULT '',
+  models         TEXT NOT NULL DEFAULT '[]',   -- JSON: قائمة الموديلات
+  sub            TEXT NOT NULL DEFAULT ''
 );
-CREATE INDEX IF NOT EXISTS story_compat_title ON story_compat(title);
+CREATE INDEX IF NOT EXISTS story_compat_brand ON story_compat(brand_file);
 
 -- 2026-12: طبقات الحماية
 ALTER TABLE story_users ADD COLUMN sig TEXT;                 -- HMAC للاشتراك
@@ -57,3 +59,16 @@ CREATE TABLE IF NOT EXISTS story_announcements (
   json       TEXT NOT NULL,
   created_at INTEGER NOT NULL DEFAULT 0
 );
+
+-- 2026-12: تعديلات المالك على التوافقات — طبقة فوق story_compat.
+-- المصدر الأساسي لا يُمسّ: الحذف علامة، والتعديل دمج، والإضافة صفّ جديد.
+CREATE TABLE IF NOT EXISTS story_compat_edits (
+  id         TEXT PRIMARY KEY,              -- ce_<docKey>_<kind>
+  doc_key    TEXT NOT NULL,                 -- id الصفّ الأصلي أو new_* أو type_*
+  brand_file TEXT NOT NULL,
+  kind       TEXT NOT NULL,                 -- new | patch | cat
+  data       TEXT NOT NULL DEFAULT '{}',
+  deleted    INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS story_compat_edits_brand ON story_compat_edits(brand_file);

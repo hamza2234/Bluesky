@@ -17,13 +17,29 @@ import {
   type CompatResult,
   hydrateBrands,
   listBrands,
+  ownerCompatAdd,
+  ownerCompatDelete,
+  ownerCompatList,
+  ownerCompatPatch,
+  type OwnerCompatRecord,
   peekBrands,
   searchCompat,
 } from '#/features/phonex/api'
 import {BrandLogo} from '#/features/phonex/BrandLogo'
+import {
+  mergeModels,
+  modelLines,
+  removeModel,
+  splitModelLines,
+} from '#/features/phonex/compat-edit'
 import {highlightParts, smartScore} from '#/features/phonex/search'
 import {SupportFab} from '#/features/phonex/SupportFab'
 import {palette, PX} from '#/features/phonex/theme'
+import {
+  CompatConfirmModal,
+  CompatRowModal,
+  CompatTextModal,
+} from './CompatEditor'
 
 const TYPES = [
   {key: 'SCREEN', label: 'شاشات', emoji: '📱', color: '#4D8DFF'},
@@ -51,9 +67,11 @@ function typeMeta(type: string) {
 export function CompatScreen({
   did,
   accessJwt,
+  isOwner = false,
 }: {
   did: string
   accessJwt: string
+  isOwner?: boolean
 }) {
   const scheme = useTheme().name
   const c = palette(scheme)
@@ -113,6 +131,7 @@ export function CompatScreen({
     setType(null)
     setQuery('')
     setPool([])
+    setOwnerRecords([])
     setNote(null)
   }
 
@@ -232,6 +251,228 @@ export function CompatScreen({
     return scored.map(x => x[1])
   }, [pool, remote, query, type])
 
+  /*
+   * وضع المالك: نفس الشاشة ونفس البحث، لكن السجلات تأتي من مسار المالك
+   * فتشمل ما أضافه أو عدّله، وتظهر فوقها أدوات الإضافة والتعديل.
+   */
+  const brandFile = selected?.file?.replace(/\.json$/i, '') ?? ''
+  const [ownerRecords, setOwnerRecords] = useState<OwnerCompatRecord[]>([])
+  const [ownerTypes, setOwnerTypes] = useState<string[]>([])
+  const [ownerTick, setOwnerTick] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [rowDraft, setRowDraft] = useState<{
+    mode: 'add' | 'edit'
+    id?: string
+    models: string[]
+    sub: string
+    type: string
+  } | null>(null)
+  const [textDraft, setTextDraft] = useState<CompatResult | null>(null)
+  const [confirmDraft, setConfirmDraft] = useState<{
+    title: string
+    body: string
+    label: string
+    run: () => Promise<void>
+  } | null>(null)
+
+  const say = useCallback((m: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    setToast(m)
+    toastTimer.current = setTimeout(() => setToast(null), 2200)
+  }, [])
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current)
+    },
+    [],
+  )
+
+  const reloadOwner = useCallback(async () => {
+    if (!isOwner || !brandFile || !type) return
+    try {
+      const r = await ownerCompatList(did, accessJwt, brandFile, {type})
+      setOwnerRecords(r.records)
+      if (r.types.length) setOwnerTypes(r.types)
+      setNote(null)
+    } catch (e: unknown) {
+      setNote(e instanceof Error ? e.message : 'تعذّر تحميل سجلات المالك')
+    }
+  }, [isOwner, brandFile, type, did, accessJwt])
+
+  useEffect(() => {
+    void reloadOwner()
+  }, [reloadOwner, ownerTick])
+
+  const shown = useMemo(() => {
+    if (!isOwner) return results
+    const q = query.trim()
+    if (!q) return ownerRecords
+    const scored: Array<[number, CompatResult]> = []
+    for (const r of ownerRecords) {
+      let best = 99
+      for (const m of r.models) {
+        const sc = smartScore(m, q)
+        if (sc < best) best = sc
+        if (best === 0) break
+      }
+      if (r.sub) best = Math.min(best, smartScore(r.sub, q))
+      best = Math.min(best, smartScore(r.brand, q))
+      if (best < 99) scored.push([best, r])
+    }
+    scored.sort((a, b) => a[0] - b[0])
+    return scored.map(x => x[1])
+  }, [isOwner, results, ownerRecords, query])
+
+  const applyPatched = useCallback(
+    (rec: OwnerCompatRecord) => {
+      setOwnerRecords(prev => {
+        const sameType = String(rec.type || '').toUpperCase() === type
+        if (!sameType) return prev.filter(r => r.id !== rec.id)
+        return prev.some(r => r.id === rec.id)
+          ? prev.map(r => (r.id === rec.id ? {...r, ...rec} : r))
+          : [rec, ...prev]
+      })
+    },
+    [type],
+  )
+
+  const afterWrite = useCallback(() => {
+    // نُبطل ذاكرة البحث العادي كي يرى المستخدم التغيير في أول بحث تالٍ.
+    poolRef.current.clear()
+    remoteRef.current.clear()
+    setRemote([])
+    setRemoteTotal(0)
+  }, [])
+
+  const saveRowDraft = async (v: {
+    models: string[]
+    sub: string
+    type: string
+  }) => {
+    if (!rowDraft) return
+    setSaving(true)
+    setNote(null)
+    try {
+      if (rowDraft.mode === 'add') {
+        await ownerCompatAdd(did, accessJwt, brandFile, [
+          {
+            compatibleModels: v.models,
+            componentType: v.type,
+            subCategory: v.sub,
+          },
+        ])
+        afterWrite()
+        setOwnerTick(t => t + 1)
+        say('تم')
+      } else if (rowDraft.id) {
+        const rec = await ownerCompatPatch(
+          did,
+          accessJwt,
+          brandFile,
+          rowDraft.id,
+          {
+            compatibleModels: v.models,
+            componentType: v.type,
+            subCategory: {name: v.sub},
+          },
+        )
+        applyPatched(rec)
+        afterWrite()
+        say('تم حفظ التعديل')
+      }
+      setRowDraft(null)
+    } catch (e: unknown) {
+      setNote(e instanceof Error ? e.message : 'تعذر الحفظ')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const addTextTo = async (text: string) => {
+    const row = textDraft
+    if (!row) return
+    setSaving(true)
+    setNote(null)
+    try {
+      const list = mergeModels(row.models, splitModelLines(text))
+      const rec = await ownerCompatPatch(did, accessJwt, brandFile, row.id, {
+        compatibleModels: list,
+      })
+      applyPatched(rec)
+      afterWrite()
+      say('تمت إضافة النصّ')
+      setTextDraft(null)
+    } catch (e: unknown) {
+      setNote(e instanceof Error ? e.message : 'تعذر الحفظ')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const askRemoveModel = (row: CompatResult, model: string) => {
+    const left = removeModel(row.models, model)
+    const last = left.length === 0
+    setConfirmDraft({
+      title: `حذف «${model}» من الصفّ؟`,
+      body: last
+        ? 'هذا آخر نصّ في الصفّ، فيُحذف الصفّ كاملاً لأنه لن يبقى فيه ما يُبحث.'
+        : 'يُحذف هذا النصّ وحده ويبقى بقية الصفّ كما هو.',
+      label: last ? 'حذف الصفّ' : 'حذف',
+      run: async () => {
+        if (last) {
+          await ownerCompatDelete(did, accessJwt, brandFile, row.id)
+          setOwnerRecords(prev => prev.filter(r => r.id !== row.id))
+          afterWrite()
+          say('تم حذف الصفّ')
+        } else {
+          const rec = await ownerCompatPatch(
+            did,
+            accessJwt,
+            brandFile,
+            row.id,
+            {
+              compatibleModels: left,
+            },
+          )
+          applyPatched(rec)
+          afterWrite()
+          say('تم حذف النصّ')
+        }
+      },
+    })
+  }
+
+  const askDeleteRow = (row: CompatResult) => {
+    setConfirmDraft({
+      title: 'حذف الصفّ؟',
+      body: 'يُخفى من نتائج البحث. البيانات الأصلية لا تُمسّ ويمكن التراجع عنه.',
+      label: 'حذف',
+      run: async () => {
+        await ownerCompatDelete(did, accessJwt, brandFile, row.id)
+        setOwnerRecords(prev => prev.filter(r => r.id !== row.id))
+        afterWrite()
+        say('تم حذف الصفّ')
+      },
+    })
+  }
+
+  const runConfirm = async () => {
+    if (!confirmDraft) return
+    setSaving(true)
+    setNote(null)
+    try {
+      await confirmDraft.run()
+      setConfirmDraft(null)
+    } catch (e: unknown) {
+      setNote(e instanceof Error ? e.message : 'تعذر الحفظ')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   if (selected) {
     const meta = type ? typeMeta(type) : null
     return (
@@ -299,6 +540,22 @@ export function CompatScreen({
           />
         </View>
 
+        {isOwner && type ? (
+          <View style={styles.ownerBar}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                setRowDraft({mode: 'add', models: [], sub: '', type})
+              }
+              style={[styles.ownerAdd, {borderColor: PX.accent}]}>
+              <Text style={styles.ownerAddText}>＋ إضافة صفّ</Text>
+            </Pressable>
+            <Text style={[styles.ownerHint, {color: c.dim}]}>
+              تعديل مباشر داخل الصفوف
+            </Text>
+          </View>
+        ) : null}
+
         {!type ? (
           <Center
             color={c.dim}
@@ -308,35 +565,100 @@ export function CompatScreen({
           <View style={styles.center}>
             <ActivityIndicator color={PX.accent} />
           </View>
-        ) : results.length === 0 ? (
+        ) : shown.length === 0 ? (
           <Center
             color={c.dim}
             text={
-              query.trim().length < 2
-                ? `اكتب حرفين على الأقل للبحث داخل ${meta?.label}`
-                : `لا توجد توافقات مطابقة في ${meta?.label}`
+              isOwner
+                ? query.trim()
+                  ? `لا توجد توافقات مطابقة في ${meta?.label}`
+                  : `لا توجد صفوف في ${meta?.label} — أضف صفًّا من الأعلى`
+                : query.trim().length < 2
+                  ? `اكتب حرفين على الأقل للبحث داخل ${meta?.label}`
+                  : `لا توجد توافقات مطابقة في ${meta?.label}`
             }
           />
         ) : (
           <FlatList
-            data={results}
+            data={shown}
             keyExtractor={r => r.id}
             contentContainerStyle={styles.list}
             ListHeaderComponent={
               <Text style={[styles.count, {color: c.dim}]}>
-                {remoteTotal > results.length
-                  ? `عرض ${results.length} من ${remoteTotal} نتيجة في ${meta?.label}`
-                  : `${results.length} نتيجة في ${meta?.label}`}
+                {isOwner
+                  ? `${shown.length} صفّ في ${meta?.label}`
+                  : remoteTotal > shown.length
+                    ? `عرض ${shown.length} من ${remoteTotal} نتيجة في ${meta?.label}`
+                    : `${shown.length} نتيجة في ${meta?.label}`}
               </Text>
             }
             renderItem={({item}) => (
-              <ResultCard item={item} c={c} query={query} />
+              <ResultCard
+                item={item}
+                c={c}
+                query={query}
+                owner={
+                  isOwner
+                    ? {
+                        saving,
+                        onAddText: () => setTextDraft(item),
+                        onEdit: () =>
+                          setRowDraft({
+                            mode: 'edit',
+                            id: item.id,
+                            models: item.models,
+                            sub: item.sub || '',
+                            type: item.type,
+                          }),
+                        onDelete: () => askDeleteRow(item),
+                        onRemoveModel: m => askRemoveModel(item, m),
+                      }
+                    : undefined
+                }
+              />
             )}
           />
         )}
         {note ? (
           <Text style={[styles.note, {color: PX.danger}]}>{note}</Text>
         ) : null}
+        {toast ? (
+          <View style={styles.toastWrap} pointerEvents="none">
+            <View style={[styles.toast, {backgroundColor: PX.ok}]}>
+              <Text style={styles.toastText}>{toast}</Text>
+            </View>
+          </View>
+        ) : null}
+
+        <CompatRowModal
+          visible={!!rowDraft}
+          title={
+            rowDraft?.mode === 'edit' ? 'تعديل صفّ توافق' : 'إضافة صفّ توافق'
+          }
+          initialModels={modelLines(rowDraft?.models || [])}
+          initialSub={rowDraft?.sub || ''}
+          initialType={rowDraft?.type || type || 'SCREEN'}
+          types={ownerTypes.length ? ownerTypes : TYPES.map(t => t.key)}
+          saving={saving}
+          onCancel={() => setRowDraft(null)}
+          onSave={v => void saveRowDraft(v)}
+        />
+        <CompatTextModal
+          visible={!!textDraft}
+          title="إضافة نصّ إلى الصفّ"
+          saving={saving}
+          onCancel={() => setTextDraft(null)}
+          onSave={t => void addTextTo(t)}
+        />
+        <CompatConfirmModal
+          visible={!!confirmDraft}
+          title={confirmDraft?.title || ''}
+          body={confirmDraft?.body || ''}
+          confirmLabel={confirmDraft?.label}
+          saving={saving}
+          onCancel={() => setConfirmDraft(null)}
+          onConfirm={() => void runConfirm()}
+        />
       </View>
     )
   }
@@ -460,14 +782,24 @@ export function CompatScreen({
   )
 }
 
+interface OwnerActions {
+  saving: boolean
+  onAddText: () => void
+  onEdit: () => void
+  onDelete: () => void
+  onRemoveModel: (model: string) => void
+}
+
 function ResultCard({
   item,
   c,
   query,
+  owner,
 }: {
   item: CompatResult
   c: ReturnType<typeof palette>
   query: string
+  owner?: OwnerActions
 }) {
   const meta = typeMeta(item.type)
   return (
@@ -506,9 +838,48 @@ function ResultCard({
               query={query}
               style={[styles.chipText, {color: meta.color}]}
             />
+            {owner ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`حذف ${m} من الصفّ`}
+                accessibilityHint="يُحذف هذا النصّ وحده من الصفّ"
+                disabled={owner.saving}
+                onPress={() => owner.onRemoveModel(m)}
+                style={styles.chipX}>
+                <Text style={[styles.chipXText, {color: meta.color}]}>×</Text>
+              </Pressable>
+            ) : null}
           </View>
         ))}
       </View>
+      {owner ? (
+        <View style={styles.ownerRow}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={owner.saving}
+            onPress={owner.onAddText}
+            style={styles.ownerBtn}>
+            <Text style={[styles.ownerBtnText, {color: meta.color}]}>
+              ＋ إضافة نصّ
+            </Text>
+          </Pressable>
+          <View style={{flex: 1}} />
+          <Pressable
+            accessibilityRole="button"
+            disabled={owner.saving}
+            onPress={owner.onEdit}
+            style={styles.ownerBtn}>
+            <Text style={[styles.ownerBtnText, {color: PX.cyan}]}>تعديل</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={owner.saving}
+            onPress={owner.onDelete}
+            style={styles.ownerBtn}>
+            <Text style={[styles.ownerBtnText, {color: PX.danger}]}>حذف</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -624,6 +995,44 @@ const styles = StyleSheet.create({
   },
   typeLabel: {fontSize: 11.5, fontWeight: '800'},
   list: {padding: 14, gap: 10, paddingBottom: 30},
+  ownerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 8,
+  },
+  ownerAdd: {
+    borderWidth: 1.2,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  ownerAddText: {color: PX.accent, fontSize: 12.5, fontWeight: '800'},
+  ownerHint: {fontSize: 11},
+  ownerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 10,
+  },
+  ownerBtn: {paddingHorizontal: 8, paddingVertical: 4},
+  ownerBtnText: {fontSize: 12, fontWeight: '800'},
+  chipX: {paddingHorizontal: 4, paddingVertical: 1},
+  chipXText: {fontSize: 13, fontWeight: '900'},
+  toastWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 24,
+    alignItems: 'center',
+  },
+  toast: {
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  toastText: {color: '#04121A', fontSize: 12.5, fontWeight: '900'},
   count: {fontSize: 12.5, marginBottom: 4},
   resultCard: {
     borderRadius: PX.r.md,

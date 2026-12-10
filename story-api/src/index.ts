@@ -690,6 +690,241 @@ function scoreKey(key: string, q: string) {
   return 99
 }
 
+
+// ── تعديلات المالك على التوافقات ──
+//
+// الطبقة فوق `story_compat`: المصدر الأساسي لا يُمسّ. الحذف علامة، والتعديل
+// دمج على أي تعديل سابق، والإضافة صفّ مستقل. كل حقل يُفلتَر باسمه وقيمته.
+
+const COMPAT_TYPES = ['SCREEN', 'BATTERY', 'GLASS', 'INCASSABLE']
+const COMPAT_MAX_MODELS = 60
+const COMPAT_MAX_MODEL_LEN = 80
+const COMPAT_MAX_SUB_LEN = 60
+const COMPAT_MAX_NOTE_LEN = 200
+
+function splitModelLines(v: unknown): string[] {
+  return String(v ?? '')
+    .split(/[\n\r]+/)
+    .map(s => s.trim())
+    .filter(Boolean)
+}
+
+function normalizeModel(s: string): string {
+  return String(s).toLowerCase().replace(/[\s\-_]+/g, '')
+}
+
+function sanitizeModels(list: string[]): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const raw of list) {
+    const m = String(raw).replace(/\s+/g, ' ').trim().slice(0, COMPAT_MAX_MODEL_LEN)
+    if (!m) continue
+    const k = normalizeModel(m)
+    if (!k || seen.has(k)) continue
+    seen.add(k)
+    out.push(m)
+    if (out.length >= COMPAT_MAX_MODELS) break
+  }
+  return out
+}
+
+// الجدول يُنشأ عند أول استخدام حتى تعمل الميزة قبل تنفيذ الهجرة يدوياً.
+let compatEditsReady: Promise<void> | null = null
+
+async function ensureCompatEdits(env: Env): Promise<void> {
+  if (!compatEditsReady) {
+    compatEditsReady = env.STORY_DB.prepare(
+      `CREATE TABLE IF NOT EXISTS story_compat_edits (
+         id TEXT PRIMARY KEY,
+         doc_key TEXT NOT NULL,
+         brand_file TEXT NOT NULL,
+         kind TEXT NOT NULL,
+         data TEXT NOT NULL DEFAULT '{}',
+         deleted INTEGER NOT NULL DEFAULT 0,
+         updated_at TEXT NOT NULL
+       )`,
+    )
+      .run()
+      .then(() => undefined)
+      .catch(() => {
+        compatEditsReady = null
+      })
+  }
+  return compatEditsReady
+}
+
+interface CompatEditRow {
+  data: Record<string, unknown>
+  kind: string
+  deleted: boolean
+}
+
+function parseEditData(raw: string): Record<string, unknown> {
+  try {
+    const d = JSON.parse(raw)
+    return d && typeof d === 'object' ? (d as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+async function compatEditsFor(
+  env: Env,
+  brandFile: string,
+): Promise<Map<string, CompatEditRow>> {
+  await ensureCompatEdits(env)
+  const {results} = await env.STORY_DB.prepare(
+    'SELECT doc_key,data,kind,deleted FROM story_compat_edits WHERE brand_file=?',
+  )
+    .bind(brandFile)
+    .all<{doc_key: string; data: string; kind: string; deleted: number}>()
+  const map = new Map<string, CompatEditRow>()
+  for (const r of results || []) {
+    map.set(r.doc_key, {
+      data: parseEditData(r.data),
+      kind: r.kind,
+      deleted: !!r.deleted,
+    })
+  }
+  return map
+}
+
+async function compatEditsAll(
+  env: Env,
+): Promise<Map<string, Map<string, CompatEditRow>>> {
+  await ensureCompatEdits(env)
+  const {results} = await env.STORY_DB.prepare(
+    'SELECT brand_file,doc_key,data,kind,deleted FROM story_compat_edits',
+  ).all<{
+    brand_file: string
+    doc_key: string
+    data: string
+    kind: string
+    deleted: number
+  }>()
+  const out = new Map<string, Map<string, CompatEditRow>>()
+  for (const r of results || []) {
+    let m = out.get(r.brand_file)
+    if (!m) {
+      m = new Map()
+      out.set(r.brand_file, m)
+    }
+    m.set(r.doc_key, {
+      data: parseEditData(r.data),
+      kind: r.kind,
+      deleted: !!r.deleted,
+    })
+  }
+  return out
+}
+
+async function compatTypes(env: Env): Promise<string[]> {
+  const {results} = await env.STORY_DB.prepare(
+    "SELECT doc_key FROM story_compat_edits WHERE kind='cat' AND deleted=0",
+  ).all<{doc_key: string}>()
+  const extra = (results || []).map(r => r.doc_key.replace(/^type_/, ''))
+  return [...new Set<string>([...COMPAT_TYPES, ...extra])]
+}
+
+async function assertCompatType(env: Env, v: unknown): Promise<string> {
+  const t = String(v || '').trim().toUpperCase().slice(0, 24)
+  if (!t) throw new HttpError(400, 'نوع القطعة مطلوب')
+  if (!(await compatTypes(env)).includes(t)) {
+    throw new HttpError(400, 'نوع قطعة غير معروف')
+  }
+  return t
+}
+
+interface CompatRow {
+  id: string | number
+  brand: string
+  brand_file: string
+  component_type: string
+  models: string
+  sub: string
+}
+
+function parseModels(raw: string): string[] {
+  try {
+    const v = JSON.parse(raw || '[]')
+    return Array.isArray(v) ? v.filter(m => typeof m === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function visibleModels(models: string[]): string[] {
+  return models.filter(m => m.length > 1 && !m.startsWith('model:'))
+}
+
+/** يدمج صفوف المصدر مع طبقة المالك لنفس الشركة، ويضيف صفوفه الجديدة. */
+function mergeCompatRows(
+  base: CompatRow[],
+  edits: Map<string, CompatEditRow>,
+  brandFile?: string,
+): CompatRow[] {
+  const rows: CompatRow[] = []
+  for (const r of base) {
+    const e = edits.get(String(r.id))
+    if (!e) {
+      rows.push(r)
+      continue
+    }
+    if (e.deleted) continue
+    rows.push({
+      ...r,
+      component_type: String(e.data.componentType ?? r.component_type),
+      models: JSON.stringify(
+        Array.isArray(e.data.compatibleModels)
+          ? (e.data.compatibleModels as string[])
+          : parseModels(r.models),
+      ),
+      sub: String(
+        (e.data.subCategory as {name?: string} | undefined)?.name ?? r.sub,
+      ),
+    })
+  }
+  for (const [docKey, e] of edits) {
+    if (e.kind !== 'new' || e.deleted) continue
+    rows.push({
+      id: docKey,
+      brand: brandFile || '',
+      brand_file: brandFile || '',
+      component_type: String(e.data.componentType ?? ''),
+      models: JSON.stringify(
+        Array.isArray(e.data.compatibleModels)
+          ? (e.data.compatibleModels as string[])
+          : [],
+      ),
+      sub: String(
+        (e.data.subCategory as {name?: string} | undefined)?.name ?? '',
+      ),
+    })
+  }
+  return rows
+}
+
+function scoreCompatRows(rows: CompatRow[], q: string): CompatRow[] {
+  const nq = normalize(q)
+  const sq = squash(q)
+  const scored: Array<[number, CompatRow]> = []
+  for (const r of rows) {
+    let best = 99
+    for (const m of parseModels(r.models)) {
+      const s1 = scoreKey(normalize(m), nq)
+      if (s1 < best) best = s1
+      if (sq) {
+        const s2 = scoreKey(squash(m), sq)
+        if (s2 < best) best = s2
+      }
+      if (best === 0) break
+    }
+    if (best < 99) scored.push([best, r])
+  }
+  scored.sort((a, b) => a[0] - b[0])
+  return scored.map(x => x[1])
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     try {
@@ -915,69 +1150,49 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const brand = (url.searchParams.get('brand') || '').trim()
     const type = (url.searchParams.get('type') || '').trim().toUpperCase()
 
-    let sql = 'SELECT id,brand,brand_file,component_type,models,sub FROM story_compat WHERE 1=1'
-    const binds: string[] = []
-    if (brand) {
-      sql += ' AND (brand_file=? OR brand=?)'
-      binds.push(brand, brand)
-    }
-    if (type) {
-      sql += ' AND upper(component_type)=?'
-      binds.push(type)
-    }
-    const {results} = await env.STORY_DB.prepare(sql).bind(...binds).all<{
-      id: string
-      brand: string
-      brand_file: string
-      component_type: string
-      models: string
-      sub: string
-    }>()
+    const {results} = await env.STORY_DB.prepare(
+      'SELECT id,brand,brand_file,component_type,models,sub FROM story_compat WHERE 1=1' +
+        (brand ? ' AND (brand_file=? OR brand=?)' : ''),
+    )
+      .bind(...(brand ? [brand, brand] : []))
+      .all<CompatRow>()
 
-    let rows = results || []
-    if (q) {
-      const nq = normalize(q)
-      const sq = squash(q)
-      const scored: Array<[number, (typeof rows)[number]]> = []
-      for (const r of rows) {
-        let best = 99
-        let models: string[] = []
-        try {
-          models = JSON.parse(r.models || '[]') as string[]
-        } catch {
-          models = []
-        }
-        for (const m of models) {
-          const s1 = scoreKey(normalize(m), nq)
-          if (s1 < best) best = s1
-          if (sq) {
-            const s2 = scoreKey(squash(m), sq)
-            if (s2 < best) best = s2
-          }
-          if (best === 0) break
-        }
-        if (best < 99) scored.push([best, r])
+    // طبقة المالك تُطبَّق قبل فلترة النوع والبحث: المالك قد يغيّر النوع أو
+    // النصوص، والبحث يجب أن يرى المحتوى المعدَّل لا الأصل.
+    const editsAll = await compatEditsAll(env)
+    const rows: CompatRow[] = []
+    for (const r of results || []) {
+      // تعديلات المالك مفتاحها ما أرسله العميل (اسم الملف بلا امتداد)، وقد
+      // يختلف عن brand_file في الصفّ الأصلي؛ نجرّب الاثنين.
+      const e =
+        editsAll.get(r.brand_file)?.get(String(r.id)) ??
+        (brand ? editsAll.get(brand)?.get(String(r.id)) : undefined)
+      if (!e) {
+        rows.push(r)
+      } else if (!e.deleted) {
+        rows.push(
+          mergeCompatRows([r], new Map([[String(r.id), e]]), r.brand_file)[0],
+        )
       }
-      scored.sort((a, b) => a[0] - b[0])
-      rows = scored.map(x => x[1])
+    }
+    for (const [brandFile, edits] of editsAll) {
+      if (brand && brandFile !== brand) continue
+      rows.push(...mergeCompatRows([], edits, brandFile))
     }
 
-    const out = rows.slice(0, 100).map(r => {
-      let models: string[] = []
-      try {
-        models = JSON.parse(r.models || '[]') as string[]
-      } catch {
-        models = []
-      }
-      return {
-        id: r.id,
-        brand: r.brand,
-        type: r.component_type,
-        sub: r.sub || '',
-        models: models.filter(m => m.length > 1 && !m.startsWith('model:')).slice(0, 12),
-      }
-    })
-    return json({ok: true, total: rows.length, query: q, results: out})
+    let filtered = type
+      ? rows.filter(r => String(r.component_type || '').toUpperCase() === type)
+      : rows
+    if (q) filtered = scoreCompatRows(filtered, q)
+
+    const out = filtered.slice(0, 100).map(r => ({
+      id: String(r.id),
+      brand: r.brand,
+      type: r.component_type,
+      sub: r.sub || '',
+      models: visibleModels(parseModels(r.models)).slice(0, 12),
+    }))
+    return json({ok: true, total: filtered.length, query: q, results: out})
   }
 
   if (path === '/v1/schem-brands') {
@@ -1501,6 +1716,236 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
   if (adDelete && req.method === 'DELETE') {
     await deleteAnnouncement(env, adDelete[1])
     return json({ok: true})
+  }
+
+
+  if (path === '/v1/owner/compat/list') {
+    const brand = (url.searchParams.get('brand') || '').trim().slice(0, 80)
+    if (!brand) throw new HttpError(400, 'brand مطلوب')
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 48)
+    const type = (url.searchParams.get('type') || '').trim().toUpperCase().slice(0, 24)
+    const {results} = await env.STORY_DB.prepare(
+      'SELECT id,brand,brand_file,component_type,models,sub FROM story_compat WHERE brand_file=? OR brand=?',
+    )
+      .bind(brand, brand)
+      .all<CompatRow>()
+    const edits = await compatEditsFor(env, brand)
+    let rows = mergeCompatRows(results || [], edits, brand)
+    if (type) {
+      rows = rows.filter(r => String(r.component_type || '').toUpperCase() === type)
+    }
+    if (q) rows = scoreCompatRows(rows, q)
+    const records = rows.slice(0, 500).map(r => {
+      const e = edits.get(String(r.id))
+      return {
+        id: String(r.id),
+        brand: r.brand,
+        type: r.component_type,
+        sub: r.sub || '',
+        models: visibleModels(parseModels(r.models)),
+        edited: e?.kind === 'patch' && !e.deleted,
+        created: e?.kind === 'new' && !e.deleted,
+      }
+    })
+    return json({ok: true, brand, total: rows.length, records, types: await compatTypes(env)})
+  }
+
+  if (path === '/v1/owner/compat/edit' && req.method === 'POST') {
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+    const op = String(body.op || '').trim()
+    const brand = String(body.brand || '').trim().slice(0, 80)
+    if (!brand) throw new HttpError(400, 'brand مطلوب')
+    const ownerDid = authHeaders(req).did || 'owner'
+    const now = new Date().toISOString()
+
+    await ensureCompatEdits(env)
+
+    const put = async (
+      docKey: string,
+      kind: string,
+      data: Record<string, unknown>,
+      deleted: boolean,
+    ) => {
+      await env.STORY_DB.prepare(
+        `INSERT INTO story_compat_edits (id,doc_key,brand_file,kind,data,deleted,updated_at)
+         VALUES (?1,?2,?3,?4,?5,?6,?7)
+         ON CONFLICT(id) DO UPDATE SET
+           data=?5, deleted=?6, updated_at=?7, brand_file=?3, kind=?4`,
+      )
+        .bind(
+          `ce_${docKey}_${kind}`,
+          docKey,
+          brand,
+          kind,
+          JSON.stringify(data),
+          deleted ? 1 : 0,
+          now,
+        )
+        .run()
+    }
+
+    if (op === 'add') {
+      const rows = Array.isArray(body.rows) ? body.rows : []
+      if (!rows.length) throw new HttpError(400, 'rows مطلوبة')
+      if (rows.length > 50) throw new HttpError(400, 'الحد 50 صفاً في المرة')
+      const made: string[] = []
+      for (const raw of rows) {
+        const r = (raw || {}) as Record<string, unknown>
+        const models = sanitizeModels(
+          Array.isArray(r.compatibleModels)
+            ? (r.compatibleModels as string[])
+            : splitModelLines(r.compatibleModels),
+        )
+        if (!models.length) throw new HttpError(400, 'لا موديلات في أحد الصفوف')
+        const kind = await assertCompatType(env, r.componentType)
+        const sub = String(r.subCategory || '').trim().slice(0, COMPAT_MAX_SUB_LEN)
+        const id = `new_${Math.random().toString(36).slice(2, 10)}${Date.now()
+          .toString(36)
+          .slice(-4)}`
+        await put(
+          id,
+          'new',
+          {
+            compatibleModels: models,
+            componentType: kind,
+            subCategory: {name: sub || kind},
+            note: String(r.note || '').trim().slice(0, COMPAT_MAX_NOTE_LEN),
+          },
+          false,
+        )
+        made.push(id)
+      }
+      await logEvent(env, ownerDid, 'owner-compat-add', `brand=${brand} n=${made.length}`)
+      return json({ok: true, ids: made})
+    }
+
+    if (op === 'patch') {
+      const id = String(body.id || '').trim()
+      const fields = body.fields
+      if (!id || !fields || typeof fields !== 'object' || Array.isArray(fields)) {
+        throw new HttpError(400, 'id و fields مطلوبان')
+      }
+      const prev = await env.STORY_DB.prepare(
+        'SELECT data,kind FROM story_compat_edits WHERE doc_key=? AND brand_file=?',
+      )
+        .bind(id, brand)
+        .first<{data: string; kind: string}>()
+      const original =
+        prev?.kind === 'new'
+          ? null
+          : await env.STORY_DB.prepare(
+              'SELECT id,brand,brand_file,component_type,models,sub FROM story_compat WHERE id=? AND (brand_file=? OR brand=?)',
+            )
+              .bind(id, brand, brand)
+              .first<CompatRow>()
+      if (!original && prev?.kind !== 'new') {
+        throw new HttpError(404, 'صف التوافق غير موجود في هذه الشركة')
+      }
+      // كل حقل يُفلتَر باسمه: لا يُقبل مفتاح لم نختره ولا قيمة بلا حدّ.
+      const safe: Record<string, unknown> = {}
+      for (const key of Object.keys(fields as Record<string, unknown>)) {
+        const v = (fields as Record<string, unknown>)[key]
+        if (key === 'compatibleModels') {
+          const list = sanitizeModels(
+            Array.isArray(v) ? (v as string[]) : splitModelLines(v),
+          )
+          if (!list.length) throw new HttpError(400, 'لا موديلات صالحة في الصفّ')
+          safe.compatibleModels = list
+        } else if (key === 'componentType') {
+          safe.componentType = await assertCompatType(env, v)
+        } else if (key === 'subCategory') {
+          safe.subCategory = {
+            name: String((v as {name?: string})?.name ?? '')
+              .trim()
+              .slice(0, COMPAT_MAX_SUB_LEN),
+          }
+        } else if (key === 'note') {
+          safe.note = String(v ?? '').trim().slice(0, COMPAT_MAX_NOTE_LEN)
+        }
+      }
+      const merged = { ...(prev ? parseEditData(prev.data) : {}), ...safe }
+      // صفّ أنشأه المالك يبقى `new` كي يُحذف فعلياً بدل علامة على مصدر لا وجود له.
+      const kind = prev?.kind === 'new' ? 'new' : 'patch'
+      await put(id, kind, merged, false)
+      await logEvent(env, ownerDid, 'owner-compat-patch', `id=${id} brand=${brand}`)
+      const base: CompatRow = original || {
+        id,
+        brand,
+        brand_file: brand,
+        component_type: '',
+        models: '[]',
+        sub: '',
+      }
+      const record = mergeCompatRows(
+        [base],
+        new Map([[id, {data: merged, kind, deleted: false}]]),
+        brand,
+      )[0]
+      return json({
+        ok: true,
+        id,
+        kind,
+        record: {
+          id: String(record.id),
+          brand: record.brand,
+          type: record.component_type,
+          sub: record.sub || '',
+          models: visibleModels(parseModels(record.models)),
+        },
+      })
+    }
+
+    if (op === 'delete') {
+      const id = String(body.id || '').trim()
+      if (!id) throw new HttpError(400, 'id مطلوب')
+      const prev = await env.STORY_DB.prepare(
+        'SELECT data,kind FROM story_compat_edits WHERE doc_key=? AND brand_file=?',
+      )
+        .bind(id, brand)
+        .first<{data: string; kind: string}>()
+      if (prev?.kind === 'new') {
+        await env.STORY_DB.prepare(
+          'DELETE FROM story_compat_edits WHERE doc_key=? AND brand_file=?',
+        )
+          .bind(id, brand)
+          .run()
+      } else {
+        const original = await env.STORY_DB.prepare(
+          'SELECT id FROM story_compat WHERE id=? AND (brand_file=? OR brand=?)',
+        )
+          .bind(id, brand, brand)
+          .first()
+        if (!original) throw new HttpError(404, 'صف التوافق غير موجود في هذه الشركة')
+        // الحذف لا يمسح الطبقة: يُعلَّم فوق محتواها ليبقى قابلاً للاسترجاع.
+        await put(id, 'patch', prev ? parseEditData(prev.data) : {}, true)
+      }
+      await logEvent(env, ownerDid, 'owner-compat-delete', `id=${id} brand=${brand}`)
+      return json({ok: true, id})
+    }
+
+    if (op === 'restore') {
+      const id = String(body.id || '').trim()
+      if (!id) throw new HttpError(400, 'id مطلوب')
+      const prev = await env.STORY_DB.prepare(
+        'SELECT data,kind FROM story_compat_edits WHERE doc_key=? AND brand_file=?',
+      )
+        .bind(id, brand)
+        .first<{data: string; kind: string}>()
+      if (!prev) throw new HttpError(404, 'لا تعديل لهذا الصف')
+      await put(id, prev.kind, parseEditData(prev.data), false)
+      await logEvent(env, ownerDid, 'owner-compat-restore', `id=${id} brand=${brand}`)
+      return json({ok: true, id})
+    }
+
+    if (op === 'addType') {
+      const name = String(body.name || '').trim().toUpperCase().slice(0, 24)
+      if (!name) throw new HttpError(400, 'اسم النوع مطلوب')
+      await put(`type_${name}`, 'cat', {name}, false)
+      await logEvent(env, ownerDid, 'owner-compat-addtype', `type=${name} brand=${brand}`)
+      return json({ok: true, name})
+    }
+
+    throw new HttpError(400, 'عملية غير معروفة')
   }
 
   if (path === '/v1/public/settings') {

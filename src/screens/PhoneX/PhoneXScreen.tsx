@@ -1,4 +1,3 @@
-import {useTheme} from '#/alf'
 import {useEffect, useState} from 'react'
 import {
   ActivityIndicator,
@@ -9,12 +8,13 @@ import {
 } from 'react-native'
 import Animated, {useAnimatedStyle} from 'react-native-reanimated'
 import {useRoute} from '@react-navigation/native'
-import {useShellLayout} from '#/state/shell/shell-layout'
-import {PX, palette} from '#/features/phonex/theme'
-import {SubscriptionIcon} from '#/features/phonex/SubscriptionIcon'
-import {usePhoneX} from '#/features/phonex/usePhoneX'
-import {phoneXText} from '#/features/phonex/i18n'
 
+import {useShellLayout} from '#/state/shell/shell-layout'
+import {useTheme} from '#/alf'
+import {phoneXText} from '#/features/phonex/i18n'
+import {SubscriptionIcon} from '#/features/phonex/SubscriptionIcon'
+import {palette, PX} from '#/features/phonex/theme'
+import {usePhoneX} from '#/features/phonex/usePhoneX'
 import {CompatScreen} from './CompatScreen'
 import {SchematicsScreen} from './SchematicsScreen'
 
@@ -57,6 +57,10 @@ export function PhoneXScreen() {
           return (
             <Pressable
               key={t}
+              accessibilityRole="button"
+              accessibilityLabel={t === 'compat' ? T.compat : T.schem}
+              accessibilityHint="يبدّل بين التوافقات والمخططات"
+              accessibilityState={{selected: isActive}}
               onPress={() => setTab(t)}
               style={[styles.segBtn, isActive && {backgroundColor: PX.accent}]}>
               <Text
@@ -77,8 +81,17 @@ export function PhoneXTabContent({tab}: {tab: Tab}) {
   const c = palette(useTheme().name)
   const T = phoneXText()
   const {footerHeight} = useShellLayout()
-  const {did, accessJwt, handle, hasSession, subscription, loading, error, refresh} =
-    usePhoneX()
+  const {
+    did,
+    accessJwt,
+    handle,
+    hasSession,
+    subscription,
+    loading,
+    error,
+    refresh,
+    isOwner,
+  } = usePhoneX()
   const bodyStyle = useAnimatedStyle(() => ({
     paddingBottom: footerHeight.get(),
   }))
@@ -95,6 +108,7 @@ export function PhoneXTabContent({tab}: {tab: Tab}) {
         <View style={styles.center}>
           <Text style={[styles.stateText, {color: PX.danger}]}>{error}</Text>
           <Pressable
+            accessibilityRole="button"
             onPress={() => refresh()}
             style={({pressed}) => [
               styles.retry,
@@ -134,7 +148,7 @@ export function PhoneXTabContent({tab}: {tab: Tab}) {
       ) : (
         <Animated.View style={[styles.body, bodyStyle]}>
           {tab === 'compat' ? (
-            <CompatScreen did={did} accessJwt={accessJwt} />
+            <CompatScreen did={did} accessJwt={accessJwt} isOwner={isOwner} />
           ) : (
             <SchematicsScreen did={did} accessJwt={accessJwt} handle={handle} />
           )}
@@ -182,7 +196,12 @@ const styles = StyleSheet.create({
   },
   segText: {fontSize: 13.5, fontWeight: '800'},
   body: {flex: 1},
-  center: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24},
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
   stateText: {fontSize: 14, textAlign: 'center'},
   retry: {
     marginTop: 14,

@@ -585,6 +585,140 @@ export async function saveOwnerSettings(
   return d.settings
 }
 
+export interface OwnerCompatRecord {
+  id: string
+  brand: string
+  type: string
+  sub?: string
+  models: string[]
+  edited?: boolean
+  created?: boolean
+}
+
+export interface OwnerCompatFields {
+  compatibleModels?: string[]
+  componentType?: string
+  subCategory?: {name: string}
+  note?: string
+}
+
+export async function ownerCompatList(
+  did: string,
+  accessJwt: string,
+  brand: string,
+  opts: {q?: string; type?: string; ownerKey?: string} = {},
+): Promise<{total: number; records: OwnerCompatRecord[]; types: string[]}> {
+  const params = new URLSearchParams({brand})
+  if (opts.q) params.set('q', opts.q)
+  if (opts.type) params.set('type', opts.type)
+  const d = await req<{
+    total?: number
+    records?: OwnerCompatRecord[]
+    types?: string[]
+  }>(`/v1/owner/compat/list?${params.toString()}`, {
+    headers: ownerHeaders(did, accessJwt, opts.ownerKey),
+  })
+  return {
+    total: d.total || 0,
+    records: d.records || [],
+    types: d.types || [],
+  }
+}
+
+async function ownerCompatEdit(
+  did: string,
+  accessJwt: string,
+  body: Record<string, unknown>,
+  ownerKey?: string,
+): Promise<Record<string, unknown>> {
+  return req<Record<string, unknown>>('/v1/owner/compat/edit', {
+    method: 'POST',
+    headers: {
+      ...ownerHeaders(did, accessJwt, ownerKey),
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  })
+}
+
+export async function ownerCompatAdd(
+  did: string,
+  accessJwt: string,
+  brand: string,
+  rows: Array<{
+    compatibleModels: string[]
+    componentType: string
+    subCategory?: string
+    note?: string
+  }>,
+  ownerKey?: string,
+): Promise<{ids: string[]}> {
+  const d = await ownerCompatEdit(
+    did,
+    accessJwt,
+    {op: 'add', brand, rows},
+    ownerKey,
+  )
+  return {ids: Array.isArray(d.ids) ? (d.ids as string[]) : []}
+}
+
+export async function ownerCompatPatch(
+  did: string,
+  accessJwt: string,
+  brand: string,
+  id: string,
+  fields: OwnerCompatFields,
+  ownerKey?: string,
+): Promise<OwnerCompatRecord> {
+  const d = await ownerCompatEdit(
+    did,
+    accessJwt,
+    {op: 'patch', brand, id, fields},
+    ownerKey,
+  )
+  const rec = d.record
+  if (!rec || typeof rec !== 'object' || (rec as OwnerCompatRecord).id !== id) {
+    throw new ApiError('الخادم لم يؤكد حفظ التعديل', 409)
+  }
+  return rec as OwnerCompatRecord
+}
+
+export async function ownerCompatDelete(
+  did: string,
+  accessJwt: string,
+  brand: string,
+  id: string,
+  ownerKey?: string,
+): Promise<void> {
+  await ownerCompatEdit(did, accessJwt, {op: 'delete', brand, id}, ownerKey)
+}
+
+export async function ownerCompatRestore(
+  did: string,
+  accessJwt: string,
+  brand: string,
+  id: string,
+  ownerKey?: string,
+): Promise<void> {
+  await ownerCompatEdit(did, accessJwt, {op: 'restore', brand, id}, ownerKey)
+}
+
+export async function ownerCompatAddType(
+  did: string,
+  accessJwt: string,
+  brand: string,
+  name: string,
+  ownerKey?: string,
+): Promise<string> {
+  const d = await ownerCompatEdit(
+    did,
+    accessJwt,
+    {op: 'addType', brand, name},
+    ownerKey,
+  )
+  return typeof d.name === 'string' && d.name ? d.name : name
+}
+
 export async function getPublicSettings(): Promise<{
   supportUrl: string
   trialDays: number
