@@ -62,22 +62,57 @@ const ALL_TAGS = [...AR_TAGS, ...EN_TAGS]
 const TECH_FEED_URI =
   'at://did:plc:rc2n2gqf7uf3vmklm4wzjhs5/app.bsky.feed.generator/aaajp7shq2phc'
 
-/** عدد الوسوم المقروءة في أول صفحة. */
-const FIRST_PAGE_TAGS = 4
+/**
+ * الوسوم الأساسية تُقرأ في كل تحديث، فتظهر أحدث منشورات الهواتف دائمًا مهما
+ * دارت بقية الوسوم.
+ */
+const CORE_TAGS = ['هواتف', 'صيانة', 'جوال']
+
+/** عدد الوسوم الدوّارة في كل تحديث. */
+const ROTATING_PER_REFRESH = 4
+
+/** عدد المنشورات المقروءة من كل وسم. */
+const TAG_LIMIT = 30
 
 /** لا تُعرض منشورات أقدم من هذا، إلا إذا كانت الصفحة ستصبح فارغة. */
-const MAX_AGE_MS = 45 * 24 * 60 * 60 * 1000
+const MAX_AGE_MS = 120 * 24 * 60 * 60 * 1000
+
+/** حدّ منشورات الحساب الواحد داخل طبقة الوسوم، كي لا يحتكر حساب الخلاصة. */
+const MAX_PER_AUTHOR = 3
+
+/** حدّ منشورات الحساب الواحد داخل طبقة مستخدمي التطبيق. */
+const MAX_COMMUNITY_PER_AUTHOR = 3
+
+/** منشورات صاحب الجهاز نفسه لها حدّ أعلى، فتظهر منشوراته كلها في المقدمة. */
+const MAX_OWN_PER_AUTHOR = 6
+
+/**
+ * عمق النافذة الدوّارة: كل تحديث يقرأ شريحة زمنية أقدم بمقدار خطوة، فتأتي
+ * منشورات لم تُعرض في التحديث السابق. الوسوم الأساسية تبقى على الأحدث دائمًا.
+ */
+const DEPTH_STEP_MS = 24 * 60 * 60 * 1000
+const DEPTH_STEPS = 10
+
+/**
+ * عدّاد التحديث: كل سحب يبدأ من وسم دوّار مختلف، فتتغيّر المنشورات فعليًا
+ * حتى لو لم ينشر أحد شيئًا جديدًا.
+ */
+let refreshTurn = 0
 
 type CursorEntry = {tag: string; cursor?: string}
-type Cursor = {entries: CursorEntry[]; next: number}
+type Cursor = {
+  entries: CursorEntry[]
+  next: number
+  turn: number
+}
 
-function encodeCursor(entries: CursorEntry[], next: number): string {
-  return JSON.stringify({entries, next} satisfies Cursor)
+function encodeCursor(state: Cursor): string {
+  return JSON.stringify(state)
 }
 
 function decodeCursor(raw: string): Cursor | null {
   try {
-    const parsed = JSON.parse(raw) as {entries?: unknown; next?: unknown}
+    const parsed = JSON.parse(raw) as Partial<Cursor>
     if (!Array.isArray(parsed.entries)) return null
     const entries: CursorEntry[] = []
     for (const item of parsed.entries) {
@@ -90,7 +125,11 @@ function decodeCursor(raw: string): Cursor | null {
       })
     }
     if (!entries.length) return null
-    return {entries, next: typeof parsed.next === 'number' ? parsed.next : 0}
+    return {
+      entries,
+      next: typeof parsed.next === 'number' ? parsed.next : 0,
+      turn: typeof parsed.turn === 'number' ? parsed.turn : 0,
+    }
   } catch {
     return null
   }
@@ -125,27 +164,38 @@ function isArabic(post: app.bsky.feed.defs.PostView): boolean {
   return !!rec?.langs?.some(l => l === 'ar' || l.startsWith('ar-'))
 }
 
+/** نافذة الوسوم الدوّارة لهذا التحديث. */
+function rotatingTags(turn: number): string[] {
+  const pool = ALL_TAGS.filter(tag => !CORE_TAGS.includes(tag))
+  const start = (turn * ROTATING_PER_REFRESH) % pool.length
+  const out: string[] = []
+  for (let i = 0; i < ROTATING_PER_REFRESH; i++) {
+    out.push(pool[(start + i) % pool.length])
+  }
+  return out
+}
+
 /**
  * تغذية «هواتف»: منشورات مستخدمي فون إكس أولًا، ثم أحدث المنشورات من وسوم
  * الصيانة والهواتف، مع العربية قبل غيرها.
  *
- * الترتيب ثابت (الأحدث أولًا داخل كل طبقة) بدل تبديل الوسوم عند كل سحب، كي
- * لا يتبدّل ترتيب الخلاصة بين التحديثات، ويظهر كل منشور جديد في مكانه الصحيح.
+ * كل سحب للتحديث يقرأ الوسوم الأساسية (أحدث المنشورات دائمًا) + نافذة وسوم
+ * دوّارة، فيتغيّر المحتوى المرئي بين التحديثات ويبقى الترتيب زمنيًا.
  */
 export class PhoneFeedAPI implements FeedAPI {
   client: Client
+  viewerDid?: string
   private seen = new Set<string>()
 
-  constructor({client}: {client: Client}) {
+  constructor({client, viewerDid}: {client: Client; viewerDid?: string}) {
     this.client = client
+    this.viewerDid = viewerDid
   }
 
   private search(
     tag: string,
     limit: number,
-    cursor?: string,
-    until?: string,
-    signal?: AbortSignal,
+    opts: {cursor?: string; until?: string; signal?: AbortSignal} = {},
   ) {
     return this.client.call(
       app.bsky.feed.searchPosts,
@@ -153,10 +203,10 @@ export class PhoneFeedAPI implements FeedAPI {
         q: tag,
         limit,
         sort: 'latest',
-        ...(cursor ? {cursor} : {}),
-        ...(until ? {until} : {}),
+        ...(opts.cursor ? {cursor: opts.cursor} : {}),
+        ...(opts.until ? {until: opts.until} : {}),
       },
-      {signal},
+      {signal: opts.signal},
     )
   }
 
@@ -166,7 +216,10 @@ export class PhoneFeedAPI implements FeedAPI {
    */
   private async loadCommunity(signal?: AbortSignal) {
     try {
-      const res = await fetch(`${BASE}/v1/community/feed?fresh=1`, {
+      const q = this.viewerDid
+        ? `?fresh=1&did=${encodeURIComponent(this.viewerDid)}`
+        : '?fresh=1'
+      const res = await fetch(`${BASE}/v1/community/feed${q}`, {
         signal,
         cache: 'no-store',
       })
@@ -175,6 +228,28 @@ export class PhoneFeedAPI implements FeedAPI {
         posts?: app.bsky.feed.defs.PostView[]
       }
       return Array.isArray(data.posts) ? data.posts : []
+    } catch {
+      return []
+    }
+  }
+
+  /**
+   * منشورات صاحب الجهاز نفسه: تظهر أولًا فورًا بعد النشر، حتى قبل أن
+   * يسجّلها خادم Story في قاعدة مستخدميه.
+   */
+  private async loadOwnPosts(signal?: AbortSignal) {
+    if (!this.viewerDid) return []
+    try {
+      const res = await this.client.call(
+        app.bsky.feed.getAuthorFeed,
+        {
+          actor: this.viewerDid,
+          limit: 20,
+          filter: 'posts_no_replies',
+        } as never,
+        {signal},
+      )
+      return (res.feed ?? []).map(item => item.post)
     } catch {
       return []
     }
@@ -194,10 +269,6 @@ export class PhoneFeedAPI implements FeedAPI {
     }
   }
 
-  private startEntries(): CursorEntry[] {
-    return ALL_TAGS.slice(0, FIRST_PAGE_TAGS).map(tag => ({tag}))
-  }
-
   async peekLatest(): Promise<app.bsky.feed.defs.FeedViewPost> {
     const data = await this.search(AR_TAGS[0], 1)
     const post = data.posts.find(p => !isReply(p))
@@ -215,8 +286,13 @@ export class PhoneFeedAPI implements FeedAPI {
     signal?: AbortSignal
   }): Promise<FeedAPIResponse> {
     const decoded = cursor ? decodeCursor(cursor) : null
-    const entries = decoded?.entries ?? this.startEntries()
-    let next = decoded?.next ?? FIRST_PAGE_TAGS
+    // سحب للتحديث: نبدأ بقائمة نظيفة كي لا يُسقط `seen` المحتوى الجديد.
+    if (!decoded) this.seen.clear()
+    const turn = decoded?.turn ?? refreshTurn++
+    const entries: CursorEntry[] =
+      decoded?.entries ??
+      [...CORE_TAGS, ...rotatingTags(turn)].map(tag => ({tag}))
+    let next = decoded?.next ?? entries.length
     const cutoff = Date.now() - MAX_AGE_MS
 
     const community: app.bsky.feed.defs.FeedViewPost[] = []
@@ -230,13 +306,19 @@ export class PhoneFeedAPI implements FeedAPI {
     }
 
     const curated: app.bsky.feed.defs.FeedViewPost[] = []
-    if (!cursor) {
-      // مستخدم واحد ينشر عدة منشورات متتالية يزحم مقدمة الخلاصة، فنحدّ كل
-      // حساب بمنشورين في طبقة مستخدمي التطبيق.
+    if (!decoded) {
       const perAuthor = new Map<string, number>()
-      for (const post of await this.loadCommunity(signal)) {
+      const communityPosts = [
+        ...(await this.loadOwnPosts(signal)),
+        ...(await this.loadCommunity(signal)),
+      ]
+      for (const post of communityPosts) {
         const n = perAuthor.get(post.author.did) ?? 0
-        if (n >= 2) continue
+        const cap =
+          post.author.did === this.viewerDid
+            ? MAX_OWN_PER_AUTHOR
+            : MAX_COMMUNITY_PER_AUTHOR
+        if (n >= cap) continue
         perAuthor.set(post.author.did, n + 1)
         push(post, true)
       }
@@ -248,15 +330,13 @@ export class PhoneFeedAPI implements FeedAPI {
     }
 
     // نقرأ الوسوم بالتوازي: صفحة واحدة تحمل محتوى عدة وسوم بدل وسم واحد.
-    const runTag = async (entry: CursorEntry) => {
+    const runTag = async (entry: CursorEntry, until?: string) => {
       try {
-        const res = await this.search(
-          entry.tag,
-          limit,
-          entry.cursor ?? undefined,
-          undefined,
+        const res = await this.search(entry.tag, TAG_LIMIT, {
+          cursor: entry.cursor,
+          until: entry.cursor ? undefined : until,
           signal,
-        )
+        })
         return {tag: entry.tag, posts: res.posts, cursor: res.cursor}
       } catch (err) {
         if (signal?.aborted) throw err
@@ -264,7 +344,17 @@ export class PhoneFeedAPI implements FeedAPI {
       }
     }
 
-    const results = await Promise.all(entries.map(runTag))
+    // الشريحة الزمنية الدوّارة تُطبَّق على الوسوم الدوّارة فقط، لا الأساسية.
+    const depthUntil = new Date(
+      Date.now() - (turn % DEPTH_STEPS) * DEPTH_STEP_MS,
+    ).toISOString()
+    const results = await Promise.all(
+      entries.map(entry =>
+        CORE_TAGS.includes(entry.tag) && !entry.cursor
+          ? runTag(entry)
+          : runTag(entry, depthUntil),
+      ),
+    )
     for (const r of results) {
       for (const post of r.posts) push(post, false)
     }
@@ -277,7 +367,11 @@ export class PhoneFeedAPI implements FeedAPI {
     for (const r of results) {
       // وسم لا يحمل أي منشور حديث: لا نكمل قراءته (قد يعود إلى 2022) وننتقل
       // إلى الوسم التالي بدلًا منه.
-      const hasRecent = r.posts.some(post => postTime(post) >= cutoff)
+      // نُكمل الوسم ما دام يعطي منشورات داخل نافذة أوسع (180 يومًا)، كي لا
+      // تنقطع الخلاصة عند الصفحة الثانية بسبب حدّ 120 يومًا.
+      const hasRecent = r.posts.some(
+        post => postTime(post) >= cutoff - 60 * 24 * 60 * 60 * 1000,
+      )
       if (r.cursor && hasRecent) {
         nextEntries.push({tag: r.tag, cursor: r.cursor})
       } else if (next < ALL_TAGS.length) {
@@ -291,9 +385,18 @@ export class PhoneFeedAPI implements FeedAPI {
       b: app.bsky.feed.defs.FeedViewPost,
     ) => postTime(b.post) - postTime(a.post)
 
+    // حدّ لكل حساب كي لا يحتكر مستخدم واحد الخلاصة.
+    const perAuthor = new Map<string, number>()
     const tagPosts = fromTags
       .filter(item => postTime(item.post) >= cutoff)
       .sort(newestFirst)
+      .filter(item => {
+        const did = item.post.author.did
+        const n = perAuthor.get(did) ?? 0
+        if (n >= MAX_PER_AUTHOR) return false
+        perAuthor.set(did, n + 1)
+        return true
+      })
 
     let feed: app.bsky.feed.defs.FeedViewPost[]
     if (getAppLanguageAsContentLanguage() === 'ar') {
@@ -314,10 +417,10 @@ export class PhoneFeedAPI implements FeedAPI {
       ]
     }
 
-    if (!feed.length && cursor) {
+    if (!feed.length && decoded) {
       // صفحة فارغة تمامًا: نطلب الصفحة التالية بدل إظهار رسالة النهاية.
       return this.fetch({
-        cursor: encodeCursor(nextEntries, next),
+        cursor: encodeCursor({entries: nextEntries, next, turn}),
         limit,
         signal,
       })
@@ -325,7 +428,9 @@ export class PhoneFeedAPI implements FeedAPI {
 
     return {
       feed,
-      cursor: nextEntries.length ? encodeCursor(nextEntries, next) : undefined,
+      cursor: nextEntries.length
+        ? encodeCursor({entries: nextEntries, next, turn})
+        : undefined,
     }
   }
 }

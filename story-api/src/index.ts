@@ -235,9 +235,9 @@ async function saveUserSig(env: Env, did: string) {
  * منشورات مستخدمي التطبيق، ليظهر ما ينشرونه في تبويب «هواتف» دون انتظار
  * فهرس البحث. تُخزَّن دقيقة واحدة لأن النداء الواحد يستهلك ٢٥ طلبًا خارجيًا.
  */
-const COMMUNITY_CACHE_KEY = 'community:feed:v1'
-const COMMUNITY_USERS = 25
-const COMMUNITY_POSTS = 40
+const COMMUNITY_CACHE_KEY = 'community:feed:v2'
+const COMMUNITY_USERS = 200
+const COMMUNITY_POSTS = 300
 const COMMUNITY_WINDOW = 30 * DAY
 
 const AD_PREFIX = 'ads/'
@@ -383,7 +383,7 @@ async function deleteAnnouncement(env: Env, id: string): Promise<void> {
   await logEvent(env, '', 'announcement-remove', JSON.stringify({id}))
 }
 
-async function communityFeed(env: Env, fresh = false) {
+async function communityFeed(env: Env, fresh = false, viewerDid?: string) {
   if (!fresh) {
     const cached = await env.STORY_QUOTA.get(COMMUNITY_CACHE_KEY)
     if (cached) return JSON.parse(cached) as {posts: unknown[]; updated_at: number}
@@ -395,14 +395,17 @@ async function communityFeed(env: Env, fresh = false) {
     .bind(COMMUNITY_USERS)
     .all<{did: string}>()
 
+  const dids = (rows.results || []).map(r => r.did)
+  if (viewerDid && !dids.includes(viewerDid)) dids.unshift(viewerDid)
+
   const since = Date.now() - COMMUNITY_WINDOW
   const posts: Record<string, unknown>[] = []
 
   await Promise.all(
-    (rows.results || []).map(async row => {
+    dids.map(async did => {
       try {
         const res = await fetch(
-          `https://api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(row.did)}&limit=6&filter=posts_no_replies`,
+          `https://api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(did)}&limit=10&filter=posts_no_replies`,
         )
         if (!res.ok) return
         const data = (await res.json()) as {
@@ -436,9 +439,12 @@ async function communityFeed(env: Env, fresh = false) {
     .slice(0, COMMUNITY_POSTS)
 
   const payload = {posts: unique, updated_at: Date.now()}
-  await env.STORY_QUOTA.put(COMMUNITY_CACHE_KEY, JSON.stringify(payload), {
-    expirationTtl: 60,
-  })
+  // لا نكتب كاش مشتركًا عندما يكون الطلب خاصًا بمستخدم معيّن.
+  if (!viewerDid) {
+    await env.STORY_QUOTA.put(COMMUNITY_CACHE_KEY, JSON.stringify(payload), {
+      expirationTtl: 60,
+    })
+  }
   return payload
 }
 
@@ -760,8 +766,19 @@ async function handle(req: Request, env: Env): Promise<Response> {
   }
 
   if (path === '/v1/community/feed' && req.method === 'GET') {
-    // `fresh=1` يتجاوز الكاش القصير (60 ثانية) عند سحب المستخدم للتحديث.
-    return json(await communityFeed(env, url.searchParams.get('fresh') === '1'))
+    // `fresh=1` يتجاوز الكاش القصير (60 ثانية) عند سحب المستخدم للتحديث،
+    // و`did` يضمن ظهور منشورات صاحب الطلب في المقدمة حتى قبل تسجيله في القاعدة.
+    const rawDid = url.searchParams.get('did') || ''
+    const viewerDid = /^did:(plc|web):[A-Za-z0-9._:%-]{1,200}$/.test(rawDid)
+      ? rawDid
+      : undefined
+    return json(
+      await communityFeed(
+        env,
+        url.searchParams.get('fresh') === '1',
+        viewerDid,
+      ),
+    )
   }
 
   if (path === '/v1/public/settings') {

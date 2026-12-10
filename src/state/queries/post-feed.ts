@@ -159,7 +159,7 @@ export function usePostFeedQuery(
       f => f.pinned && f.value === 'following',
     ) ?? -1
   const enableFollowingToDiscoverFallback = followingPinnedIndex === 0
-  const {hasSession} = useSession()
+  const {hasSession, currentAccount} = useSession()
   const client = useAppviewClient()
   const lastRun = useRef<{
     data: InfiniteData<FeedPageUnselected>
@@ -210,6 +210,7 @@ export function usePostFeedQuery(
               userInterests,
               // Not in the query key. Reacting to it switching isn't important:
               enableFollowingToDiscoverFallback,
+              viewerDid: currentAccount?.did,
             }),
             cursor: undefined,
           }
@@ -431,12 +432,14 @@ function createApi({
   userInterests,
   client,
   enableFollowingToDiscoverFallback,
+  viewerDid,
 }: {
   feedDesc: FeedDescriptor
   feedParams: FeedParams
   feedTuners: FeedTunerFn[]
   userInterests?: string
   client: Client
+  viewerDid?: string
   enableFollowingToDiscoverFallback: boolean
 }) {
   if (feedDesc === 'following') {
@@ -487,9 +490,9 @@ function createApi({
       feedParams: {uris: uriList.split(',').filter(Boolean) as AtUriString[]},
     })
   } else if ((feedDesc as string) === 'phonex|phone') {
-    return new PhoneFeedAPI({client})
+    return new PhoneFeedAPI({client, viewerDid})
   } else if ((feedDesc as string) === 'phonex|reels') {
-    return new ReelsFeedAPI({client})
+    return new ReelsFeedAPI({client, viewerDid})
   } else if (feedDesc === 'demo') {
     return new DemoFeedAPI({client})
   } else {

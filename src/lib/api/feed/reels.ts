@@ -4,50 +4,60 @@ import {BASE} from '#/features/phonex/api'
 import {app} from '#/lexicons'
 import {type FeedAPI, type FeedAPIResponse} from './types'
 
-/** وسوم عربية للمقاطع: ريلز، فيديو، مقاطع قصيرة، ثم وسوم الهواتف. */
+/** مقاطع الهواتف والصيانة: هذا ما يعنيه تبويب الريلز في فون إكس. */
 const AR_TAGS = [
-  'ريلز',
-  'ريلزات',
-  'فيديو',
-  'مقاطع',
-  'مقطع',
-  'شورتس',
-  'فيديو_قصير',
-  'مقاطع_قصيرة',
-  'هواتف',
+  'صيانة',
   'صيانة_هواتف',
-  'مراجعة_هاتف',
+  'هواتف',
   'ايفون',
   'سامسونج',
   'شاومي',
   'اندرويد',
-  'تكنولوجيا',
+  'ريلمي',
+  'اوبو',
+  'هواوي',
+  'ريفيو',
+  'مراجعة',
+  'مراجعة_هاتف',
   'تقنية',
+  'تكنولوجيا',
 ]
 
 const EN_TAGS = [
-  'reels',
-  'video',
-  'shorts',
   'phone repair',
-  'smartphone',
-  'tech',
+  'iphone repair',
+  'smartphone repair',
+  'phone review',
+  'tech review',
 ]
 
 const ALL_TAGS = [...AR_TAGS, ...EN_TAGS]
 
-/** وسوم بلا فلتر لغة، تُستخدم فقط عندما لا يوجد مقطع عربي إطلاقًا. */
-const FALLBACK_TAGS = ['reels', 'video', 'shorts']
+/** تُقرأ في كل تحديث: أحدث مقاطع الصيانة والهواتف تظهر دائمًا. */
+const CORE_TAGS = ['صيانة', 'هواتف', 'ايفون']
 
-/** خلاصة الفيديو الرسمية. تعمل داخل التطبيق (يلزم تسجيل دخول). */
+/** عدد الوسوم الدوّارة في كل تحديث، فيتغيّر المحتوى عند السحب. */
+const ROTATING_PER_REFRESH = 3
+
+/** أقصى عدد جولات في الطلب الواحد لتعبئة الصفحة بمقاطع. */
+const MAX_ROUNDS = 6
+
+/** حدّ منشورات الحساب الواحد: مقطع واحد، فلا يحتكر حساب الريلز. */
+const MAX_PER_AUTHOR = 1
+
+/**
+ * عمق النافذة الدوّارة: كل تحديث يبدأ من شريحة زمنية أقدم، فتعود مقاطع لم
+ * تُعرض في التحديث السابق بدل تكرار نفس المقطع الأول.
+ */
+const DEPTH_STEP_MS = 3 * 24 * 60 * 60 * 1000
+const DEPTH_STEPS = 5
+
+/** خلاصة الفيديو الرسمية، احتياط أخير كي لا تظهر شاشة فارغة. */
 const VIDEO_FEED_URI =
   'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/thevids'
 
-/** عدد الوسوم التي تُقرأ معًا في الجولة الواحدة. */
-const TAGS_PER_ROUND = 3
-
-/** أقصى عدد جولات في الطلب الواحد لتعبئة الصفحة بمقاطع. */
-const MAX_ROUNDS = 5
+/** عدّاد التحديث: كل سحب يبدأ من وسم دوّار مختلف. */
+let refreshTurn = 0
 
 type CursorEntry = {tag: string; cursor?: string}
 type Cursor = {
@@ -55,6 +65,7 @@ type Cursor = {
   next: number
   /** حدّ زمني نتراجع إليه عندما تنتهي كل الوسوم، فيبقى التمرير بلا نهاية. */
   until?: string
+  turn: number
 }
 
 function encodeCursor(state: Cursor): string {
@@ -79,6 +90,7 @@ function decodeCursor(raw: string): Cursor | null {
       entries,
       next: typeof parsed.next === 'number' ? parsed.next : 0,
       until: typeof parsed.until === 'string' ? parsed.until : undefined,
+      turn: typeof parsed.turn === 'number' ? parsed.turn : 0,
     }
   } catch {
     return null
@@ -109,19 +121,48 @@ export function hasVideo(post: app.bsky.feed.defs.PostView): boolean {
   return false
 }
 
+/** نافذة الوسوم الدوّارة لهذا التحديث. */
+function rotatingTags(turn: number): string[] {
+  const pool = ALL_TAGS.filter(tag => !CORE_TAGS.includes(tag))
+  const start = (turn * ROTATING_PER_REFRESH) % pool.length
+  const out: string[] = []
+  for (let i = 0; i < ROTATING_PER_REFRESH; i++) {
+    out.push(pool[(start + i) % pool.length])
+  }
+  return out
+}
+
+/** ترتيب مع حدّ لكل حساب: مقطع واحد لكل حساب، ويُرخّص إذا قلّ المحتوى. */
+function diversify(
+  posts: app.bsky.feed.defs.FeedViewPost[],
+  cap: number,
+): app.bsky.feed.defs.FeedViewPost[] {
+  const perAuthor = new Map<string, number>()
+  const out: app.bsky.feed.defs.FeedViewPost[] = []
+  for (const item of posts) {
+    const did = item.post.author.did
+    const n = perAuthor.get(did) ?? 0
+    if (n >= cap) continue
+    perAuthor.set(did, n + 1)
+    out.push(item)
+  }
+  return out
+}
+
 /**
- * تغذية الريلز: مقاطع عربية فقط، الأحدث أولًا، وتستمر بلا نهاية.
+ * تغذية الريلز: مقاطع الهواتف والصيانة فقط، الأحدث أولًا، وتستمر بلا نهاية.
  *
- * تبدأ بمنشورات مستخدمي التطبيق ثم وسوم المقاطع العربية. عندما تنتهي كل
- * الوسوم نتراجع بالزمن (until) بدل إظهار «انتهت المقاطع»، فلا تتوقف الريلز.
- * وإن لم يبقَ شيء إطلاقًا نبحث عالميًا عن مقاطع كي لا تظهر شاشة فارغة.
+ * كل سحب يقرأ الوسوم الأساسية + نافذة دوّارة فيتغيّر المحتوى، ويُعرض مقطع
+ * واحد لكل حساب كي لا يحتكر حساب واحد الريلز.
  */
 export class ReelsFeedAPI implements FeedAPI {
   client: Client
+  viewerDid?: string
   private seen = new Set<string>()
 
-  constructor({client}: {client: Client}) {
+  constructor({client, viewerDid}: {client: Client; viewerDid?: string}) {
     this.client = client
+    this.viewerDid = viewerDid
   }
 
   private search(
@@ -150,7 +191,10 @@ export class ReelsFeedAPI implements FeedAPI {
 
   private async loadCommunity(signal?: AbortSignal) {
     try {
-      const res = await fetch(`${BASE}/v1/community/feed?fresh=1`, {
+      const q = this.viewerDid
+        ? `?fresh=1&did=${encodeURIComponent(this.viewerDid)}`
+        : '?fresh=1'
+      const res = await fetch(`${BASE}/v1/community/feed${q}`, {
         signal,
         cache: 'no-store',
       })
@@ -164,8 +208,30 @@ export class ReelsFeedAPI implements FeedAPI {
     }
   }
 
+  /**
+   * منشورات صاحب الجهاز نفسه: تظهر أولًا فورًا بعد النشر، حتى قبل أن
+   * يسجّلها خادم Story في قاعدة مستخدميه.
+   */
+  private async loadOwnPosts(signal?: AbortSignal) {
+    if (!this.viewerDid) return []
+    try {
+      const res = await this.client.call(
+        app.bsky.feed.getAuthorFeed,
+        {
+          actor: this.viewerDid,
+          limit: 20,
+          filter: 'posts_no_replies',
+        } as never,
+        {signal},
+      )
+      return (res.feed ?? []).map(item => item.post)
+    } catch {
+      return []
+    }
+  }
+
   async peekLatest(): Promise<app.bsky.feed.defs.FeedViewPost> {
-    const data = await this.search(AR_TAGS[0], 10, {arabic: true})
+    const data = await this.search('صيانة', 10, {arabic: true})
     const post = data.posts.find(p => hasVideo(p) && !isReply(p))
     if (!post) throw new Error('No reels')
     return {post}
@@ -180,9 +246,14 @@ export class ReelsFeedAPI implements FeedAPI {
     limit: number
     signal?: AbortSignal
   }): Promise<FeedAPIResponse> {
-    const state: Cursor = (cursor && decodeCursor(cursor)) || {
-      entries: ALL_TAGS.slice(0, TAGS_PER_ROUND).map(tag => ({tag})),
-      next: TAGS_PER_ROUND,
+    const decoded = cursor ? decodeCursor(cursor) : null
+    // سحب للتحديث: نبدأ بقائمة نظيفة كي لا يُسقط `seen` المحتوى الجديد.
+    if (!decoded) this.seen.clear()
+    const turn = decoded?.turn ?? refreshTurn++
+    const state: Cursor = decoded ?? {
+      entries: [...CORE_TAGS, ...rotatingTags(turn)].map(tag => ({tag})),
+      next: CORE_TAGS.length + ROTATING_PER_REFRESH,
+      turn,
     }
 
     // البحث لا يدعم فلترة الفيديو، فنطلب أكبر عدد ممكن ونسقط غير الفيديو عندنا.
@@ -196,16 +267,24 @@ export class ReelsFeedAPI implements FeedAPI {
       collected.push({post})
     }
 
-    if (!cursor) {
+    if (!decoded) {
+      // مقاطع صاحب الجهاز أولًا، ثم مقاطع بقية مستخدمي التطبيق.
+      for (const post of await this.loadOwnPosts(signal)) push(post)
       for (const post of await this.loadCommunity(signal)) push(post)
     }
 
     let entries = state.entries
     let next = state.next
-    let until = state.until
+    let until =
+      state.until ??
+      (decoded
+        ? undefined
+        : new Date(
+            Date.now() - (turn % DEPTH_STEPS) * DEPTH_STEP_MS,
+          ).toISOString())
 
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      if (collected.length >= limit) break
+      if (collected.length >= limit * 2) break
 
       const results = await Promise.all(
         entries.map(async entry => {
@@ -252,11 +331,25 @@ export class ReelsFeedAPI implements FeedAPI {
        */
       if (!Number.isFinite(scannedOldest)) break
       until = new Date(scannedOldest - 1000).toISOString()
-      entries = ALL_TAGS.slice(0, TAGS_PER_ROUND).map(tag => ({tag}))
-      next = TAGS_PER_ROUND
+      entries = [...CORE_TAGS, ...rotatingTags(turn + 1)].map(tag => ({tag}))
+      next = CORE_TAGS.length + ROTATING_PER_REFRESH
     }
 
     if (!collected.length) {
+      // لا مقاطع هواتف الآن: نبحث عن مقاطع مراجعات عربية، ثم إنجليزية.
+      for (const tag of ['مراجعة', 'review']) {
+        try {
+          const res = await this.search(tag, 50, {signal})
+          for (const post of res.posts) push(post)
+        } catch (err) {
+          if (signal?.aborted) throw err
+        }
+        if (collected.length) break
+      }
+    }
+
+    if (!collected.length) {
+      // احتياط أخير: خلاصة الفيديو الرسمية (مقاطع فقط، بلا منشورات نصية).
       try {
         const res = await this.client.call(
           app.bsky.feed.getFeed,
@@ -269,25 +362,16 @@ export class ReelsFeedAPI implements FeedAPI {
       }
     }
 
-    if (!collected.length) {
-      // لا مقاطع عربية الآن: بحث عالمي عن أي مقطع كي لا تظهر شاشة فارغة.
-      const results = await Promise.all(
-        FALLBACK_TAGS.map(async tag => {
-          try {
-            const res = await this.search(tag, 50, {signal})
-            return res.posts
-          } catch (err) {
-            if (signal?.aborted) throw err
-            return []
-          }
-        }),
-      )
-      for (const posts of results) for (const post of posts) push(post)
+    const sorted = collected.sort((a, b) => postTime(b.post) - postTime(a.post))
+    // مقطع واحد لكل حساب؛ وإن قلّ المحتوى نسمح بمقطع ثانٍ كي لا تفرغ الصفحة.
+    let feed = diversify(sorted, MAX_PER_AUTHOR)
+    if (feed.length < Math.min(10, limit)) {
+      feed = diversify(sorted, MAX_PER_AUTHOR + 1)
     }
 
     return {
-      feed: collected,
-      cursor: encodeCursor({entries, next, until}),
+      feed,
+      cursor: encodeCursor({entries, next, until, turn}),
     }
   }
 }
