@@ -27,10 +27,6 @@ import {
   HomeOpen_Stoke2_Corner0_Rounded as Home,
 } from '#/components/icons/HomeOpen'
 import {
-  MagnifyingGlass_Filled_Stroke2_Corner0_Rounded as MagnifyingGlassFilled,
-  MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlass,
-} from '#/components/icons/MagnifyingGlass'
-import {
   Person_Filled_Corner2_Rounded as PersonFilled,
   Person_Stroke2_Corner0_Rounded as Person,
 } from '#/components/icons/Person'
@@ -57,7 +53,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const ax = useAnalytics()
   const safeAreaInsets = useSafeAreaInsets()
   const {footerHeight} = useShellLayout()
-  const {isAtHome, isAtSearch, isAtReels, isAtPhoneX, isAtSchematics, isAtMyProfile} =
+  const {isAtHome, isAtReels, isAtPhoneX, isAtSchematics, isAtMyProfile} =
     useNavigationTabState()
   const hasHomeBadge = useHomeBadge()
   const footerMinimalShellTransform = useMinimalShellFooterTransform()
@@ -136,7 +132,6 @@ export function BottomBar({navigation}: BottomTabBarProps) {
     [navigation, dedupe, ax],
   )
   const onPressHome = useCallback(() => onPressTab('Home'), [onPressTab])
-  const onPressSearch = useCallback(() => onPressTab('Search'), [onPressTab])
   const onPressReels = useCallback(() => onPressTab('Reels'), [onPressTab])
   const onPressPhoneX = useCallback(() => onPressTab('PhoneX'), [onPressTab])
   const onPressSchematics = useCallback(
@@ -180,16 +175,6 @@ export function BottomBar({navigation}: BottomTabBarProps) {
               onPress={onPressHome}
               accessibilityRole="tab"
               accessibilityLabel={l`Home`}
-              accessibilityHint=""
-            />
-            <Btn
-              testID="bottomBarSearchBtn"
-              label="اكتشف"
-              icon={MagnifyingGlass} activeIcon={MagnifyingGlassFilled}
-              active={isAtSearch}
-              onPress={onPressSearch}
-              accessibilityRole="search"
-              accessibilityLabel={l`Search`}
               accessibilityHint=""
             />
             <Btn

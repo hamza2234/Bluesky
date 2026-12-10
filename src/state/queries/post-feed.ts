@@ -22,6 +22,7 @@ import {HomeFeedAPI} from '#/lib/api/feed/home'
 import {LikesFeedAPI} from '#/lib/api/feed/likes'
 import {ListFeedAPI} from '#/lib/api/feed/list'
 import {MergeFeedAPI} from '#/lib/api/feed/merge'
+import {ForYouFeedAPI} from '#/lib/api/feed/foryou'
 import {PhoneFeedAPI} from '#/lib/api/feed/phone'
 import {PostListFeedAPI} from '#/lib/api/feed/posts'
 import {ReelsFeedAPI} from '#/lib/api/feed/reels'
@@ -489,6 +490,8 @@ function createApi({
       client,
       feedParams: {uris: uriList.split(',').filter(Boolean) as AtUriString[]},
     })
+  } else if ((feedDesc as string) === 'phonex|foryou') {
+    return new ForYouFeedAPI({client, viewerDid})
   } else if ((feedDesc as string) === 'phonex|phone') {
     return new PhoneFeedAPI({client, viewerDid})
   } else if ((feedDesc as string) === 'phonex|reels') {

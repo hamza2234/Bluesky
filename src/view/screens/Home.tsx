@@ -1,19 +1,7 @@
-import {useCallback, useEffect, useLayoutEffect, useMemo, useRef} from 'react'
+import {useEffect} from 'react'
 import {ActivityIndicator, StyleSheet} from 'react-native'
-import {
-  Reanimated3DefaultSpringConfig,
-  withSpring,
-} from 'react-native-reanimated'
-import {useLingui} from '@lingui/react/macro'
 import {RichText} from '@bsky/sdk/richtext'
-import {useFocusEffect} from '@react-navigation/native'
 
-import {
-  DISCOVER_FEED_URI,
-  PROD_DEFAULT_FEED,
-  TIMELINE_SAVED_FEED,
-} from '#/lib/constants'
-import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {useOTAUpdates} from '#/lib/hooks/useOTAUpdates'
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {useRequestNotificationsPermission} from '#/lib/notifications/notifications'
@@ -21,50 +9,29 @@ import {
   type HomeTabNavigatorParams,
   type NativeStackScreenProps,
 } from '#/lib/routes/types'
-import {getLocalizedFeedName} from '#/lib/strings/feed-names'
-import {emitSoftReset} from '#/state/events'
-import {
-  type FeedSourceInfo,
-  type SavedFeedSourceInfo,
-  usePinnedFeedsInfos,
-} from '#/state/queries/feed'
-import {type FeedDescriptor, type FeedParams} from '#/state/queries/post-feed'
+import {type FeedSourceInfo} from '#/state/queries/feed'
+import {type FeedDescriptor} from '#/state/queries/post-feed'
 import {usePreferencesQuery} from '#/state/queries/preferences'
-import {type UsePreferencesQueryResponse} from '#/state/queries/preferences/types'
 import {useSession} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
-import {useSelectedFeed, useSetSelectedFeed} from '#/state/shell/selected-feed'
 import {FeedPage} from '#/view/com/feeds/FeedPage'
-import {HomeHeader} from '#/view/com/home/HomeHeader'
-import {
-  Pager,
-  type PagerRef,
-  type RenderTabBarFnProps,
-} from '#/view/com/pager/Pager'
 import {CustomFeedEmptyState} from '#/view/com/posts/CustomFeedEmptyState'
-import {FollowingEmptyState} from '#/view/com/posts/FollowingEmptyState'
-import {FollowingEndOfFeed} from '#/view/com/posts/FollowingEndOfFeed'
-import {
-  HomeHeaderModeProvider,
-  useHomeHeaderMode,
-} from '#/view/com/util/MainScrollProvider'
+import {HomeHeaderModeProvider} from '#/view/com/util/MainScrollProvider'
 import * as Layout from '#/components/Layout'
-import {useAnalytics} from '#/analytics'
 import {IS_NATIVE, IS_WEB} from '#/env'
-import {useDemoMode} from '#/storage/hooks/demo-mode'
 import {SupportFab} from '#/features/phonex/SupportFab'
 
-const PHONE_FEED_DESCRIPTOR = 'phonex|phone' as unknown as FeedDescriptor
-const DISCOVER_DESCRIPTOR = DISCOVER_FEED_URI as unknown as FeedDescriptor
+/** الخلاصة الوحيدة في الرئيسية: «فور يو» (اكتشاف + منشورات مستخدمي التطبيق). */
+export const FOR_YOU_DESCRIPTOR = 'phonex|foryou' as unknown as FeedDescriptor
 
-const PHONE_FEED_INFO: FeedSourceInfo = {
+const FOR_YOU_INFO: FeedSourceInfo = {
   type: 'feed',
-  uri: PHONE_FEED_DESCRIPTOR,
-  feedDescriptor: PHONE_FEED_DESCRIPTOR,
+  uri: FOR_YOU_DESCRIPTOR,
+  feedDescriptor: FOR_YOU_DESCRIPTOR,
   route: {href: '#', name: 'Home', params: {}},
   cid: '',
   avatar: undefined,
-  displayName: 'هواتف',
+  displayName: 'فور يو',
   description: new RichText({text: ''}),
   creatorDid: '',
   creatorHandle: '',
@@ -73,20 +40,12 @@ const PHONE_FEED_INFO: FeedSourceInfo = {
   contentMode: undefined,
 }
 
-const DISCOVER_FEED_INFO: FeedSourceInfo = {
-  ...PHONE_FEED_INFO,
-  uri: DISCOVER_DESCRIPTOR,
-  feedDescriptor: DISCOVER_DESCRIPTOR,
-  displayName: 'اكتشاف',
-}
-
 type Props = NativeStackScreenProps<HomeTabNavigatorParams, 'Home' | 'Start'>
+
 export function HomeScreen(props: Props) {
   const {setShowLoggedOut} = useLoggedOutViewControls()
   const {data: preferences} = usePreferencesQuery()
   const {currentAccount} = useSession()
-  const {data: pinnedFeedInfos, isLoading: isPinnedFeedsLoading} =
-    usePinnedFeedsInfos()
 
   useEffect(() => {
     if (IS_WEB && !currentAccount) {
@@ -118,20 +77,7 @@ export function HomeScreen(props: Props) {
     setShowLoggedOut,
   ])
 
-  if (preferences && pinnedFeedInfos && !isPinnedFeedsLoading) {
-    return (
-      <Layout.Screen testID="HomeScreen" noInsetTop={IS_NATIVE}>
-        <HomeHeaderModeProvider>
-          <HomeScreenReady
-            {...props}
-            preferences={preferences}
-            pinnedFeedInfos={pinnedFeedInfos}
-          />
-        </HomeHeaderModeProvider>
-        <SupportFab />
-      </Layout.Screen>
-    )
-  } else {
+  if (!preferences) {
     return (
       <Layout.Screen>
         <Layout.Center style={styles.loading}>
@@ -140,250 +86,39 @@ export function HomeScreen(props: Props) {
       </Layout.Screen>
     )
   }
+
+  return (
+    <Layout.Screen testID="HomeScreen" noInsetTop={IS_NATIVE}>
+      <HomeHeaderModeProvider>
+        <ForYouScreen />
+      </HomeHeaderModeProvider>
+      <SupportFab />
+    </Layout.Screen>
+  )
 }
 
-function HomeScreenReady({
-  preferences,
-  pinnedFeedInfos,
-}: Props & {
-  preferences: UsePreferencesQueryResponse
-  pinnedFeedInfos: SavedFeedSourceInfo[]
-}) {
-  const {i18n} = useLingui()
-  const ax = useAnalytics()
-  // الرئيسية تبويبان فقط: هواتف واكتشاف. التوافقات والمخططات لهما أيقونتان
-  // مستقلتان في شريط التنقل، فلا يُكرَّران هنا.
-  const allFeeds = useMemo(
-    () => [PHONE_FEED_DESCRIPTOR, DISCOVER_DESCRIPTOR],
-    [],
-  )
-  const maybeRawSelectedFeed: FeedDescriptor = useSelectedFeed() ?? allFeeds[0]
-  const setSelectedFeed = useSetSelectedFeed()
-  const maybeFoundIndex = allFeeds.indexOf(maybeRawSelectedFeed)
-  const selectedIndex = Math.max(0, maybeFoundIndex)
-  const maybeSelectedFeed: FeedDescriptor | undefined = allFeeds[selectedIndex]
-  const selectedFeedInfo =
-    selectedIndex > 2 ? pinnedFeedInfos[selectedIndex - 3] : undefined
+function ForYouScreen() {
   const requestNotificationsPermission = useRequestNotificationsPermission()
 
-  useSetTitle(
-    selectedIndex === 0
-      ? 'هواتف'
-      : selectedFeedInfo
-        ? getLocalizedFeedName(selectedFeedInfo, i18n)
-        : 'اكتشاف',
-  )
+  useSetTitle(undefined)
   useOTAUpdates()
 
   useEffect(() => {
     void requestNotificationsPermission('Home')
   }, [requestNotificationsPermission])
 
-  const pagerRef = useRef<PagerRef>(null)
-  const lastPagerReportedIndexRef = useRef(selectedIndex)
-  useLayoutEffect(() => {
-    // Since the pager is not a controlled component, adjust it imperatively
-    // if the selected index gets out of sync with what it last reported.
-    // This is supposed to only happen on the web when you use the right nav.
-    if (selectedIndex !== lastPagerReportedIndexRef.current) {
-      lastPagerReportedIndexRef.current = selectedIndex
-      pagerRef.current?.setPage(selectedIndex)
-    }
-  }, [selectedIndex])
+  const renderEmptyState = () => <CustomFeedEmptyState />
 
-  const {hasSession} = useSession()
-  const headerMode = useHomeHeaderMode()
-  const showHeader = useCallback(() => {
-    'worklet'
-    headerMode.set(
-      withSpring(0, {
-        ...Reanimated3DefaultSpringConfig,
-        overshootClamping: true,
-      }),
-    )
-  }, [headerMode])
-
-  useFocusEffect(
-    useCallback(() => {
-      return () => showHeader()
-    }, [showHeader]),
-  )
-
-  useFocusEffect(
-    useNonReactiveCallback(() => {
-      if (maybeSelectedFeed) {
-        ax.metric('home:feedDisplayed', {
-          index: selectedIndex,
-          feedType: maybeSelectedFeed.split('|')[0],
-          feedUrl: maybeSelectedFeed,
-          reason: 'focus',
-        })
-      }
-    }),
-  )
-
-  const onPageSelected = useCallback(
-    (index: number) => {
-      showHeader()
-      const maybeFeed = allFeeds[index]
-
-      // Mutate the ref before setting state to avoid the imperative syncing effect
-      // above from starting a loop on Android when swiping back and forth.
-      lastPagerReportedIndexRef.current = index
-      setSelectedFeed(maybeFeed)
-
-      if (maybeFeed) {
-        ax.metric('home:feedDisplayed', {
-          index,
-          feedType: maybeFeed.split('|')[0],
-          feedUrl: maybeFeed,
-        })
-      }
-    },
-    [ax, setSelectedFeed, showHeader, allFeeds],
-  )
-
-  const onPressSelected = useCallback(() => {
-    emitSoftReset()
-  }, [])
-
-  const onPageScrollStateChanged = useCallback(
-    (state: 'idle' | 'dragging' | 'settling') => {
-      'worklet'
-      if (state === 'dragging') {
-        showHeader()
-      }
-    },
-    [showHeader],
-  )
-
-  const [demoMode] = useDemoMode()
-
-  const renderTabBar = useCallback(
-    (props: RenderTabBarFnProps) => {
-      if (demoMode) {
-        return (
-          <HomeHeader
-            key="FEEDS_TAB_BAR"
-            {...props}
-            testID="homeScreenFeedTabs"
-            onPressSelected={onPressSelected}
-            feeds={[
-              {
-                displayName: 'Following',
-                uri: TIMELINE_SAVED_FEED.value,
-              },
-              {displayName: 'Discover', uri: DISCOVER_FEED_URI},
-            ]}
-          />
-        )
-      }
-      return (
-        <HomeHeader
-          key="FEEDS_TAB_BAR"
-          {...props}
-          testID="homeScreenFeedTabs"
-          onPressSelected={onPressSelected}
-          feeds={[
-            {displayName: 'هواتف', uri: PHONE_FEED_DESCRIPTOR},
-            {displayName: 'اكتشاف', uri: DISCOVER_DESCRIPTOR},
-          ]}
-        />
-      )
-    },
-    [onPressSelected, demoMode],
-  )
-
-  const renderFollowingEmptyState = useCallback(() => {
-    return <FollowingEmptyState />
-  }, [])
-
-  const renderCustomFeedEmptyState = useCallback(() => {
-    return <CustomFeedEmptyState />
-  }, [])
-
-  const homeFeedParams = useMemo<FeedParams>(() => {
-    return {
-      mergeFeedEnabled: Boolean(preferences.feedViewPrefs.lab_mergeFeedEnabled),
-      mergeFeedSources: preferences.feedViewPrefs.lab_mergeFeedEnabled
-        ? preferences.savedFeeds
-            .filter(f => f.type === 'feed' || f.type === 'list')
-            .map(f => f.value)
-        : [],
-    }
-  }, [preferences])
-
-  if (demoMode) {
-    return (
-      <Pager
-        ref={pagerRef}
-        testID="homeScreen"
-        onPageSelected={onPageSelected}
-        renderTabBar={renderTabBar}
-        initialPage={selectedIndex}>
-        <FeedPage
-          testID="demoFeedPage"
-          isPageFocused
-          isPageAdjacent={false}
-          feed="demo"
-          renderEmptyState={renderCustomFeedEmptyState}
-          feedInfo={pinnedFeedInfos[0]}
-        />
-        <FeedPage
-          testID="customFeedPage"
-          isPageFocused
-          isPageAdjacent={false}
-          feed={`feedgen|${PROD_DEFAULT_FEED('whats-hot')}`}
-          renderEmptyState={renderCustomFeedEmptyState}
-          feedInfo={pinnedFeedInfos[0]}
-        />
-      </Pager>
-    )
-  }
-
-  return hasSession ? (
-    <Pager
-      key={allFeeds.join(',')}
-      ref={pagerRef}
-      testID="homeScreen"
-      initialPage={selectedIndex}
-      onPageSelected={onPageSelected}
-      onPageScrollStateChanged={onPageScrollStateChanged}
-      renderTabBar={renderTabBar}>
-      <FeedPage
-        key="phoneFeedPage"
-        testID="phoneFeedPage"
-        isPageFocused={maybeSelectedFeed === PHONE_FEED_DESCRIPTOR}
-        isPageAdjacent={Math.abs(selectedIndex - 0) === 1}
-        feed={PHONE_FEED_DESCRIPTOR}
-        renderEmptyState={renderCustomFeedEmptyState}
-        feedInfo={PHONE_FEED_INFO}
-      />
-      <FeedPage
-        key="discoverFeedPage"
-        testID="discoverFeedPage"
-        isPageFocused={maybeSelectedFeed === DISCOVER_DESCRIPTOR}
-        isPageAdjacent={Math.abs(selectedIndex - 1) === 1}
-        feed={DISCOVER_DESCRIPTOR}
-        renderEmptyState={renderCustomFeedEmptyState}
-        feedInfo={DISCOVER_FEED_INFO}
-      />
-    </Pager>
-  ) : (
-    <Pager
-      testID="homeScreen"
-      onPageSelected={onPageSelected}
-      onPageScrollStateChanged={onPageScrollStateChanged}
-      renderTabBar={renderTabBar}>
-      <FeedPage
-        testID="customFeedPage"
-        isPageFocused
-        isPageAdjacent={false}
-        feed={`feedgen|${PROD_DEFAULT_FEED('whats-hot')}`}
-        renderEmptyState={renderCustomFeedEmptyState}
-        feedInfo={pinnedFeedInfos[0]}
-      />
-    </Pager>
+  return (
+    <FeedPage
+      key="forYouFeedPage"
+      testID="forYouFeedPage"
+      isPageFocused
+      isPageAdjacent={false}
+      feed={FOR_YOU_DESCRIPTOR}
+      feedInfo={FOR_YOU_INFO}
+      renderEmptyState={renderEmptyState}
+    />
   )
 }
 

@@ -80,6 +80,8 @@ function ErrorState({error}: {error: string}) {
   )
 }
 
+const ADVANCED_ENABLED = false
+
 export function ModerationScreen(
   _props: NativeStackScreenProps<CommonNavigatorParams, 'Moderation'>,
 ) {
@@ -498,97 +500,101 @@ export function ModerationScreenInner({
           )}
         </View>
       </View>
-      <Text
-        style={[
-          a.text_md,
-          a.font_semi_bold,
-          a.pt_2xl,
-          a.pb_md,
-          t.atoms.text_contrast_high,
-        ]}>
-        <Trans>Advanced</Trans>
-      </Text>
-      {unavailableDids.length > 0 && (
-        <Admonition.Outer type="tip" style={[a.mb_md]}>
-          <Admonition.Row>
-            <Admonition.Icon />
-            <Admonition.Content>
-              <Admonition.Text>
-                <Trans>
-                  Some moderation services in your list are no longer available.
-                </Trans>
-              </Admonition.Text>
-            </Admonition.Content>
-            <Admonition.Button
-              color="primary_subtle"
-              label={l`Remove unavailable moderation services`}
-              onPress={handleCleanup}
-              disabled={isRemovingLabelers}>
-              <ButtonText>
-                <Trans>Remove</Trans>
-              </ButtonText>
-              {isRemovingLabelers && <ButtonIcon icon={Loader} />}
-            </Admonition.Button>
-          </Admonition.Row>
-        </Admonition.Outer>
-      )}
-      {isLabelersLoading ? (
-        <View style={[a.w_full, a.align_center, a.p_lg]}>
-          <Loader size="xl" />
-        </View>
-      ) : labelersError || !labelers ? (
-        <View style={[a.p_lg, a.rounded_sm, t.atoms.bg_contrast_25]}>
-          <Text>
-            <Trans>
-              We were unable to load your configured labelers at this time.
-            </Trans>
-          </Text>
-        </View>
-      ) : (
-        <View style={[a.rounded_sm, t.atoms.bg_contrast_25]}>
-          {labelers.map((labeler, i) => {
-            return (
-              <Fragment key={labeler.creator.did}>
-                {i !== 0 && <Divider />}
-                <LabelingService.Link labeler={labeler}>
-                  {state => (
-                    <LabelingService.Outer
-                      style={[
-                        i === 0 && {
-                          borderTopLeftRadius: a.rounded_sm.borderRadius,
-                          borderTopRightRadius: a.rounded_sm.borderRadius,
-                        },
-                        i === labelers.length - 1 && {
-                          borderBottomLeftRadius: a.rounded_sm.borderRadius,
-                          borderBottomRightRadius: a.rounded_sm.borderRadius,
-                        },
-                        (state.hovered || state.pressed) && [
-                          t.atoms.bg_contrast_50,
-                        ],
-                      ]}>
-                      <LabelingService.Avatar avatar={labeler.creator.avatar} />
-                      <LabelingService.Content>
-                        <LabelingService.Title
-                          value={getLabelingServiceTitle({
-                            displayName: labeler.creator.displayName,
-                            handle: labeler.creator.handle,
-                          })}
-                        />
-                        <LabelingService.Description
-                          value={labeler.creator.description}
-                          handle={labeler.creator.handle}
-                        />
-                        {isNonConfigurableModerationAuthority(
-                          labeler.creator.did,
-                        ) && <LabelingService.RegionalNotice />}
-                      </LabelingService.Content>
-                    </LabelingService.Outer>
-                  )}
-                </LabelingService.Link>
-              </Fragment>
-            )
-          })}
-        </View>
+      {ADVANCED_ENABLED && (
+        <>
+        <Text
+          style={[
+            a.text_md,
+            a.font_semi_bold,
+            a.pt_2xl,
+            a.pb_md,
+            t.atoms.text_contrast_high,
+          ]}>
+          <Trans>Advanced</Trans>
+        </Text>
+        {unavailableDids.length > 0 && (
+          <Admonition.Outer type="tip" style={[a.mb_md]}>
+            <Admonition.Row>
+              <Admonition.Icon />
+              <Admonition.Content>
+                <Admonition.Text>
+                  <Trans>
+                    Some moderation services in your list are no longer available.
+                  </Trans>
+                </Admonition.Text>
+              </Admonition.Content>
+              <Admonition.Button
+                color="primary_subtle"
+                label={l`Remove unavailable moderation services`}
+                onPress={handleCleanup}
+                disabled={isRemovingLabelers}>
+                <ButtonText>
+                  <Trans>Remove</Trans>
+                </ButtonText>
+                {isRemovingLabelers && <ButtonIcon icon={Loader} />}
+              </Admonition.Button>
+            </Admonition.Row>
+          </Admonition.Outer>
+        )}
+        {isLabelersLoading ? (
+          <View style={[a.w_full, a.align_center, a.p_lg]}>
+            <Loader size="xl" />
+          </View>
+        ) : labelersError || !labelers ? (
+          <View style={[a.p_lg, a.rounded_sm, t.atoms.bg_contrast_25]}>
+            <Text>
+              <Trans>
+                We were unable to load your configured labelers at this time.
+              </Trans>
+            </Text>
+          </View>
+        ) : (
+          <View style={[a.rounded_sm, t.atoms.bg_contrast_25]}>
+            {labelers.map((labeler, i) => {
+              return (
+                <Fragment key={labeler.creator.did}>
+                  {i !== 0 && <Divider />}
+                  <LabelingService.Link labeler={labeler}>
+                    {state => (
+                      <LabelingService.Outer
+                        style={[
+                          i === 0 && {
+                            borderTopLeftRadius: a.rounded_sm.borderRadius,
+                            borderTopRightRadius: a.rounded_sm.borderRadius,
+                          },
+                          i === labelers.length - 1 && {
+                            borderBottomLeftRadius: a.rounded_sm.borderRadius,
+                            borderBottomRightRadius: a.rounded_sm.borderRadius,
+                          },
+                          (state.hovered || state.pressed) && [
+                            t.atoms.bg_contrast_50,
+                          ],
+                        ]}>
+                        <LabelingService.Avatar avatar={labeler.creator.avatar} />
+                        <LabelingService.Content>
+                          <LabelingService.Title
+                            value={getLabelingServiceTitle({
+                              displayName: labeler.creator.displayName,
+                              handle: labeler.creator.handle,
+                            })}
+                          />
+                          <LabelingService.Description
+                            value={labeler.creator.description}
+                            handle={labeler.creator.handle}
+                          />
+                          {isNonConfigurableModerationAuthority(
+                            labeler.creator.did,
+                          ) && <LabelingService.RegionalNotice />}
+                        </LabelingService.Content>
+                      </LabelingService.Outer>
+                    )}
+                  </LabelingService.Link>
+                </Fragment>
+              )
+            })}
+          </View>
+        )}
+        </>
       )}
       <View style={{height: 150}} />
     </View>

@@ -1,14 +1,11 @@
 import {memo, useMemo, useState} from 'react'
 import {type LayoutChangeEvent, StyleSheet, View} from 'react-native'
 import Animated, {
-  useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
-  withTiming,
 } from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
-import {scheduleOnRN} from 'react-native-worklets'
 import {moderateProfile, type ModerationOpts} from '@bsky/sdk/moderation'
 import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {useIsFocused} from '@react-navigation/native'
@@ -119,7 +116,7 @@ const MinimalHeader = memo(function MinimalHeader({
     () => (moderationOpts ? moderateProfile(profile, moderationOpts) : null),
     [moderationOpts, profile],
   )
-  const [visible, setVisible] = useState(false)
+  const [visible] = useState(true)
   const [minimalHeaderHeight, setMinimalHeaderHeight] = useState(insets.top)
   const isScreenFocused = useIsFocused()
   if (!ctx) throw new Error('MinimalHeader cannot be used on web')
@@ -132,7 +129,7 @@ const MinimalHeader = memo(function MinimalHeader({
    * changed. The fade starts only when crossing the threshold, and the derived
    * offset only notifies the style when it changes.
    */
-  const opacity = useSharedValue(0)
+  const opacity = useSharedValue(1)
   const translateY = useDerivedValue(() =>
     Math.min(scrollY.get(), headerHeight - minimalHeaderHeight),
   )
@@ -149,16 +146,6 @@ const MinimalHeader = memo(function MinimalHeader({
       transform: [{translateY: translateY.get()}],
     }
   })
-
-  useAnimatedReaction(
-    () => scrollY.get() > 100,
-    (value, prev) => {
-      if (prev !== value) {
-        opacity.set(withTiming(value ? 1 : 0, {duration: 75}))
-        scheduleOnRN(setVisible, value)
-      }
-    },
-  )
 
   const {gtMobile} = useBreakpoints()
   useSetLightStatusBar(

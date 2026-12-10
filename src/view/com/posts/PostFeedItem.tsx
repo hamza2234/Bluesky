@@ -371,7 +371,7 @@ let FeedItemInner = ({
     />
   )
 
-  const postControls = (
+  const postControls = isThreadChild ? null : (
     <PostControls
       post={post}
       record={record}
@@ -385,7 +385,7 @@ let FeedItemInner = ({
     />
   )
 
-  const knownLikers = (
+  const knownLikers = isThreadChild ? null : (
     <KnownLikers
       post={post}
       feature={Features.PostFeedKnownLikersEnable}
@@ -451,7 +451,7 @@ let FeedItemInner = ({
               onOpenAuthor={onOpenAuthor}
               showAvatar={!performance}
               avatarSize={42}
-              action={menu}
+              action={isThreadChild ? null : menu}
             />
             {replyTo}
             {postContent}
@@ -502,7 +502,7 @@ let FeedItemInner = ({
                 timestamp={post.indexedAt}
                 postHref={href}
                 onOpenAuthor={onOpenAuthor}
-                action={menu}
+                action={isThreadChild ? null : menu}
               />
               {replyTo}
               {postContent}

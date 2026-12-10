@@ -299,6 +299,8 @@ export function createFeedViewPostsSlices(
     .filter(slice => slice.items.length > 0 || slice.isFallbackMarker)
 }
 
+const MAX_SLICE_ITEMS = 3
+
 export class FeedTuner {
   seenKeys: Set<string> = new Set()
   seenUris: Set<string> = new Set()
@@ -317,6 +319,14 @@ export class FeedTuner {
     // run the custom tuners
     for (const tunerFn of this.tunerFns) {
       slices = tunerFn(this, slices.slice(), dryRun)
+    }
+
+    // سياق الردود في الخلاصة: جذر واحد وردّان على الأكثر، حفاظًا على شكل
+    // تابع للمنشور بدل أن يبدو الرد منشورًا مستقلًا.
+    for (const slice of slices) {
+      if (slice.items.length > MAX_SLICE_ITEMS) {
+        slice.items = slice.items.slice(0, MAX_SLICE_ITEMS)
+      }
     }
 
     slices = slices.filter(slice => {

@@ -9,7 +9,7 @@ import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
-import {useNavigation} from '@react-navigation/native'
+import {CommonActions, useNavigation} from '@react-navigation/native'
 
 import {useHaptics} from '#/lib/haptics'
 import {type NavigationProp} from '#/lib/routes/types'
@@ -30,6 +30,7 @@ import {DebugFieldDisplay} from '#/components/DebugFieldDisplay'
 import {useDialogControl} from '#/components/Dialog'
 import {MessageProfileButton} from '#/components/dms/MessageProfileButton'
 import {ArrowShareRight_Stroke2_Corner2_Rounded as ArrowShareRight} from '#/components/icons/ArrowShareRight'
+import {MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlass} from '#/components/icons/MagnifyingGlass'
 import {PlusLarge_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
 import {SettingsGear2_Stroke2_Corner0_Rounded as SettingsGear} from '#/components/icons/Settings'
 import {
@@ -346,53 +347,74 @@ export function HeaderStandardButtons({
     <>
       {isMe ? (
         <>
-          <Button
-            testID="profileHeaderEditProfileButton"
-            size="small"
-            color="secondary"
-            onPress={() => {
-              haptics.tap()
-              editProfileControl.open()
-            }}
-            label={_(msg`Edit profile`)}>
-            <ButtonText>
-              <Trans>Edit Profile</Trans>
-            </ButtonText>
-          </Button>
-          {/* Invite friends is a native-only share sheet (the dialog is a
-              no-op on web), so gate the entry point to avoid a dead button. */}
-          {IS_NATIVE && (
+          {minimal && (
             <Button
-              testID="profileHeaderShareButton"
+              testID="profileHeaderExploreButton"
               size="small"
               color="secondary"
               shape="round"
-              // expand the 33pt button toward a 44pt touch target, capped
-              // horizontally at half the 4pt row gap so the target cannot
-              // overlap the neighboring buttons' own targets
               hitSlop={{top: 6, bottom: 6, left: 2, right: 2}}
               onPress={() => {
                 haptics.tap()
-                ax.metric('invite:dialog:open', {logContext: 'ProfileHeader'})
-                inviteFriendsControl.open()
+                navigation.dispatch(CommonActions.navigate('SearchTab'))
               }}
-              label={_(msg`Invite friends`)}>
-              <ButtonIcon icon={ArrowShareRight} />
+              label={_(msg`Explore`)}>
+              <ButtonIcon icon={MagnifyingGlass} />
             </Button>
           )}
-          <Button
-            testID="profileHeaderSettingsButton"
-            size="small"
-            color="secondary"
-            shape="round"
-            hitSlop={{top: 6, bottom: 6, left: 2, right: 2}}
-            onPress={() => {
-              haptics.tap()
-              navigation.navigate('Settings')
-            }}
-            label={_(msg`الإعدادات`)}>
-            <ButtonIcon icon={SettingsGear} />
-          </Button>
+          {!minimal && (
+            <>
+              <Button
+                testID="profileHeaderEditProfileButton"
+                size="small"
+                color="secondary"
+                onPress={() => {
+                  haptics.tap()
+                  editProfileControl.open()
+                }}
+                label={_(msg`Edit profile`)}>
+                <ButtonText>
+                  <Trans>Edit Profile</Trans>
+                </ButtonText>
+              </Button>
+              {/* Invite friends is a native-only share sheet (the dialog is a
+              no-op on web), so gate the entry point to avoid a dead button. */}
+              {IS_NATIVE && (
+                <Button
+                  testID="profileHeaderShareButton"
+                  size="small"
+                  color="secondary"
+                  shape="round"
+                  // expand the 33pt button toward a 44pt touch target, capped
+                  // horizontally at half the 4pt row gap so the target cannot
+                  // overlap the neighboring buttons' own targets
+                  hitSlop={{top: 6, bottom: 6, left: 2, right: 2}}
+                  onPress={() => {
+                    haptics.tap()
+                    ax.metric('invite:dialog:open', {
+                      logContext: 'ProfileHeader',
+                    })
+                    inviteFriendsControl.open()
+                  }}
+                  label={_(msg`Invite friends`)}>
+                  <ButtonIcon icon={ArrowShareRight} />
+                </Button>
+              )}
+              <Button
+                testID="profileHeaderSettingsButton"
+                size="small"
+                color="secondary"
+                shape="round"
+                hitSlop={{top: 6, bottom: 6, left: 2, right: 2}}
+                onPress={() => {
+                  haptics.tap()
+                  navigation.navigate('Settings')
+                }}
+                label={_(msg`الإعدادات`)}>
+                <ButtonIcon icon={SettingsGear} />
+              </Button>
+            </>
+          )}
           <EditProfileDialog profile={profile} control={editProfileControl} />
           {IS_NATIVE && <InviteFriendsDialog control={inviteFriendsControl} />}
         </>
