@@ -500,6 +500,35 @@ async function hourBump(env: Env, key: string): Promise<number> {
   return n
 }
 
+// كاشف السحب الجماعي: الاستخدام العادي يفتح ملفات قليلة، أما تفريغ الأرشيف
+// فيظهر كعشرات الملفات المختلفة في ساعة واحدة أو قفز سريع بين الشركات.
+const SCHEM_HOUR_FILES = 40
+const SCHEM_TENMIN_BRANDS = 6
+
+async function detectSchemBulk(env: Env, did: string): Promise<void> {
+  const now = Date.now()
+  const hour = await env.STORY_DB.prepare(
+    'SELECT COUNT(DISTINCT key) AS n FROM story_schem_log WHERE did=? AND ts > ?',
+  )
+    .bind(did, now - 3_600_000)
+    .first<{n: number}>()
+  if (Number(hour?.n || 0) > SCHEM_HOUR_FILES) {
+    await logEvent(env, did, 'schem-bulk', `hour=${hour?.n}`)
+    await banTarget(env, 'did', did, DAY, 'سحب مخططات جماعي')
+    throw new HttpError(429, 'تم إيقاف الوصول 24 ساعة لسحب غير طبيعي للمخططات')
+  }
+  const brands = await env.STORY_DB.prepare(
+    "SELECT COUNT(DISTINCT substr(key,1,instr(key,'/')-1)) AS n FROM story_schem_log WHERE did=? AND ts > ? AND instr(key,'/')>0",
+  )
+    .bind(did, now - 600_000)
+    .first<{n: number}>()
+  if (Number(brands?.n || 0) > SCHEM_TENMIN_BRANDS) {
+    await logEvent(env, did, 'schem-bulk', `brands10m=${brands?.n}`)
+    await banTarget(env, 'did', did, DAY, 'تنقّل سريع بين شركات لسحب المخططات')
+    throw new HttpError(429, 'تم إيقاف الوصول 24 ساعة لسحب غير طبيعي للمخططات')
+  }
+}
+
 async function guardHourly(env: Env, did: string, ip: string, kind: 'files' | 'compat' | 'list') {
   const limit = kind === 'files' ? 250 : 300
   if ((await hourBump(env, `${kind}:${did}`)) === limit + 1) {
@@ -1180,6 +1209,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts,ip) VALUES (?,?,?,?)')
       .bind(did, key, Date.now(), ip)
       .run()
+    await detectSchemBulk(env, did)
     return json({
       ok: true,
       url: `/v1/f/${token}`,
@@ -1345,7 +1375,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       if (n > 30) await banTarget(env, 'did', info.did, 3_600_000, 'استخدام روابط من عملاء متعددين')
     }
     const uses = Number(info.uses || 0) + 1
-    if (uses > 12) {
+    if (uses > 2) {
       await env.STORY_QUOTA.delete(`filetok:${token}`)
       throw new HttpError(403, 'تم استهلاك الرابط')
     }
@@ -1391,7 +1421,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       if (n > 30) await banTarget(env, 'did', info.did, 3_600_000, 'استخدام روابط من عملاء متعددين')
     }
     const uses = Number(info.uses || 0) + 1
-    if (uses > 12) {
+    if (uses > 2) {
       await env.STORY_QUOTA.delete(`filetok:${tok}`)
       throw new HttpError(403, 'تم استهلاك الرابط')
     }
@@ -1414,32 +1444,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
         },
       })
     }
-    const {did, settings} = await requireActive(req, env)
-    if (settings.schematicsLocked) throw new HttpError(403, 'المخططات مقفلة من المالك')
-    await rateLimit(env, `file:${did}`, 30, 60)
-    await rateLimit(env, `ipfile:${ip}`, 40, 60)
-    await guardHourly(env, did, ip, 'files')
-    await consumeQuota(
-      env,
-      did,
-      'schem_opens',
-      settings.schemPerDay,
-      HARD_SCHEM_DAY,
-      settings.ownerDids.includes(did),
-    )
-    const obj = await env.STORY_SCHEMATICS.get(r2Key(key))
-    if (!obj) throw new HttpError(404, 'الملف غير موجود')
-    await env.STORY_DB.prepare('INSERT INTO story_schem_log (did,key,ts,ip) VALUES (?,?,?,?)')
-      .bind(did, key, Date.now(), ip)
-      .run()
-    return new Response(obj.body, {
-      headers: {
-        ...CORS,
-        'content-type': contentTypeOf(key),
-        'content-disposition': `inline; filename="schematic.${fileExt(key) || 'bin'}"`,
-        'cache-control': 'no-store',
-      },
-    })
+    // القراءة المباشرة بالمسار أُلغيت: كل تنزيل يمرّ برمز موقّع قصير العمر
+    // حتى يُسجَّل ويُربط بالجهاز والشبكة.
+    throw new HttpError(401, 'افتح المخطط من التطبيق — الوصول برمز موقّع فقط')
   }
 
   throw new HttpError(404, 'غير موجود')

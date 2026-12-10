@@ -377,10 +377,6 @@ export async function getFileToken(
   return {url: BASE + d.url, ext: String(d.ext || ''), expires_in: d.expires_in}
 }
 
-export function fileUrl(id: string): string {
-  return `${BASE}/v1/file/${encodeURIComponent(id)}`
-}
-
 export async function getOwnerStats(
   did: string,
   accessJwt: string,

@@ -412,7 +412,7 @@ export function SchematicsScreen({
           url={viewerUrl ?? ''}
           kind={viewerKind}
           title={viewerTitle}
-          watermark={handle || did}
+          watermark={handle ? `${handle} · ${did.slice(-6)}` : did}
           onClose={() => setViewerUrl(null)}
         />
       </View>

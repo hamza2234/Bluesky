@@ -82,3 +82,5 @@ CREATE TABLE IF NOT EXISTS story_devices (
   last_at    INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS story_devices_did ON story_devices(did);
+
+CREATE INDEX IF NOT EXISTS story_schem_log_did ON story_schem_log(did, ts);
