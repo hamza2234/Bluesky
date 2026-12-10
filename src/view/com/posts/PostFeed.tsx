@@ -66,6 +66,7 @@ import {TrendingVideos as TrendingVideosInterstitial} from '#/components/interst
 import {isStandardSiteEmbed} from '#/components/Post/Embed/StandardSiteEmbed/utils'
 import {PostFeedSkeleton} from '#/components/PostFeedSkeleton'
 import {RichText} from '#/components/RichText'
+import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {useFeedFeedbackContext} from '#/features/feedFeedback'
@@ -75,6 +76,8 @@ import {
   isStatusValidForViewers,
   useLiveNowConfig,
 } from '#/features/liveNow'
+import {brandLabel, detectBrand, postText} from '#/features/phonex/brand-group'
+import {BrandLogo} from '#/features/phonex/BrandLogo'
 import {app} from '#/lexicons'
 import {usePostWidth} from '#/storage/hooks/ui-preferences'
 import * as bsky from '#/types/bsky'
@@ -173,6 +176,11 @@ type FeedRow =
       type: 'liveEventFeedsAndTrendingBanner'
       key: string
     }
+  | {
+      type: 'brandHeader'
+      key: string
+      brand: string
+    }
 
 export function getItemsForFeedback(feedRow: FeedRow): {
   item: FeedPostSliceItem
@@ -256,6 +264,7 @@ let PostFeed = ({
 }): React.ReactNode => {
   const ax = useAnalytics()
   const t = useTheme()
+  const showBrandHeaders = String(feed) === 'phonex|foryou'
   const {t: l} = useLingui()
   const [postWidth] = usePostWidth()
   const feedColumnWidth =
@@ -554,6 +563,8 @@ let PostFeed = ({
             })
           }
         } else {
+          /* عنوان العلامة يظهر مرة واحدة لكل مجموعة متجاورة في «فور يو». */
+          let lastBrand: string | null = null
           for (const page of data?.pages) {
             for (const slice of page.slices) {
               sliceIndex++
@@ -643,6 +654,23 @@ let PostFeed = ({
                       type: 'ageAssuranceBanner',
                       key: 'ageAssuranceBanner-' + sliceIndex,
                     })
+                  }
+                }
+              }
+
+              if (showBrandHeaders && !slice.isFallbackMarker) {
+                const root = slice.items[0]?.post
+                if (root && !blockedOrMutedAuthors.includes(root.author.did)) {
+                  const brand = detectBrand(postText(root))
+                  if (!brand) {
+                    lastBrand = null
+                  } else if (brand !== lastBrand) {
+                    arr.push({
+                      type: 'brandHeader',
+                      key: 'brandHeader-' + slice._reactKey,
+                      brand,
+                    })
+                    lastBrand = brand
                   }
                 }
               }
@@ -884,6 +912,8 @@ let PostFeed = ({
         return <DiscoverFeedLiveEventFeedsAndTrendingBanner />
       } else if (row.type === 'composerPrompt') {
         return <ComposerPrompt />
+      } else if (row.type === 'brandHeader') {
+        return <BrandHeaderRow brand={row.brand} />
       } else if (row.type === 'interstitialTrendingVideos') {
         return <TrendingVideosInterstitial />
       } else if (row.type === 'fallbackMarker') {
@@ -1237,4 +1267,18 @@ export function isThreadChildAt<T>(arr: Array<T>, i: number) {
     return false
   }
   return i > 0
+}
+
+/** عنوان يجمع منشورات العلامة التجارية الواحدة داخل «فور يو». */
+function BrandHeaderRow({brand}: {brand: string}) {
+  const t = useTheme()
+  return (
+    <View
+      style={[a.flex_row, a.align_center, a.gap_sm, a.px_lg, a.pt_lg, a.pb_sm]}>
+      <BrandLogo name={brand} size={26} />
+      <Text style={[a.text_md, a.font_bold, t.atoms.text]}>
+        {brandLabel(brand)}
+      </Text>
+    </View>
+  )
 }

@@ -4,7 +4,7 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
-import {chatErrorMessage} from '#/lib/chat-errors'
+import {chatErrorMessage, isChatPermissionError} from '#/lib/chat-errors'
 import {useRequireEmailVerification} from '#/lib/hooks/useRequireEmailVerification'
 import {type NavigationProp} from '#/lib/routes/types'
 import {useGetConvoAvailabilityQuery} from '#/state/queries/messages/get-convo-availability'
@@ -36,20 +36,27 @@ export function MessageProfileButton({
       Toast.show(
         chatErrorMessage(error) ??
           _(
-            msg`لا يمكن بدء المحادثة. يجب المتابعة من الطرفين ورد المتابعة لغرض المراسلة.`,
+            msg`لا يمكن بدء المحادثة الآن. يجب أن يتابعك هذا الشخص أولًا لتصبح المراسلة ممكنة.`,
           ),
-        {type: 'error'},
+        {type: isChatPermissionError(error) ? 'info' : 'error'},
       )
     },
   })
 
   const onPress = useCallback(() => {
-    if (!convoAvailability?.canChat) {
+    // لم تُحمَّل حالة المحادثة بعد: نطلب فتحها ونترك للخادم تقرير السماح.
+    if (!convoAvailability) {
+      ax.metric('chat:create', {logContext: 'ProfileHeader'})
+      initiateConvo([profile.did])
+      return
+    }
+
+    if (!convoAvailability.canChat) {
       Toast.show(
         _(
-          msg`لا يمكنك مراسلة هذا الشخص. يجب أن يتابعك أولًا لتتمكن من إرسال رسالة.`,
+          msg`لا يمكن بدء المحادثة الآن: هذا الحساب لا يستقبل الرسائل إلا من حسابات يتابعها. اطلب منه أن يتابعك أولًا، وبعدها تصبح المراسلة ممكنة.`,
         ),
-        {type: 'error'},
+        {type: 'info'},
       )
       return
     }

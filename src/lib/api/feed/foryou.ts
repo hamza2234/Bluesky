@@ -2,6 +2,7 @@ import {type AtUriString, type Client} from '@atproto/lex'
 
 import {PROD_DEFAULT_FEED} from '#/lib/constants'
 import {getPool} from '#/features/phonex/app-feed'
+import {groupByBrand, postText} from '#/features/phonex/brand-group'
 import {app} from '#/lexicons'
 import {CustomFeedAPI} from './custom'
 import {type FeedAPI, type FeedAPIResponse} from './types'
@@ -14,7 +15,8 @@ const INNER = 'd:'
 
 /**
  * «فور يو»: خلاصة الاكتشاف كما هي، لكن منشورات مستخدمي التطبيق تُثبَّت في
- * أعلى الصفحة الأولى دائمًا. بقية الصفحات تمرّ إلى الاكتشاف بلا تعديل.
+ * أعلى الصفحة الأولى دائمًا، ثم تُجمع منشورات العلامة الواحدة متجاورة حتى
+ * يظهر عنوان العلامة مرة واحدة في الخلاصة. بقية الصفحات تمرّ إلى الاكتشاف.
  */
 export class ForYouFeedAPI implements FeedAPI {
   client: Client
@@ -44,11 +46,15 @@ export class ForYouFeedAPI implements FeedAPI {
     signal?: AbortSignal
   }): Promise<FeedAPIResponse> {
     if (cursor?.startsWith(INNER)) {
-      return this.inner.fetch({
+      const page = await this.inner.fetch({
         cursor: cursor.slice(INNER.length),
         limit,
         signal,
       })
+      return {
+        ...page,
+        feed: groupByBrand(page.feed, item => postText(item.post)),
+      }
     }
 
     const [pool, first] = await Promise.all([
@@ -67,7 +73,7 @@ export class ForYouFeedAPI implements FeedAPI {
 
     return {
       cursor: first.cursor ? INNER + first.cursor : undefined,
-      feed,
+      feed: groupByBrand(feed, item => postText(item.post)),
     }
   }
 }

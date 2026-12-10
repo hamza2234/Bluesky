@@ -52,16 +52,21 @@ const ENGINE = `
 (function(){
   var stage=document.getElementById('stage'), content=document.getElementById('content'),
       pct=document.getElementById('pct'), msg=document.getElementById('msg');
-  var s=1, tx=0, ty=0, W=0, H=0, cw=0, ch=0, MIN=0.05, MAX=64, fitScale=1;
+  var s=1, tx=0, ty=0, W=0, H=0, cw=0, ch=0, MIN=0.05, MAX=64, fitScale=1, interacted=false;
   function apply(){ content.style.transform='translate3d('+tx+'px,'+ty+'px,0) scale('+s+')';
     pct.textContent=Math.round(s*100)+'%'; }
   function measure(){ W=stage.clientWidth; H=stage.clientHeight; cw=content.offsetWidth; ch=content.offsetHeight; }
   var fitMode='contain';
-  function fit(){ measure(); if(!cw||!ch) return; s=Math.min(W/cw,H/ch); fitScale=s;
-    tx=(W-cw*s)/2; ty=(H-ch*s)/2; apply(); }
+  /* ارتفاع شريط التكبير أسفل الشاشة؛ لا نحسبه ضمن المساحة المتاحة حتى لا
+     يغطّي أسفل الصفحة ويبدو المخطط مقصوصًا. */
+  var HUD=88;
+  function availH(){ return Math.max(120,H-HUD); }
+  function fit(){ measure(); if(!cw||!ch) return; var ah=availH();
+    s=Math.min(W/cw,ah/ch); fitScale=s;
+    tx=(W-cw*s)/2; ty=Math.max(0,(ah-ch*s)/2); apply(); }
   function fitWidth(){ measure(); if(!cw) return; s=W/cw; fitScale=s; tx=0; ty=0; apply(); }
   function doFit(){ if(fitMode==='width') fitWidth(); else fit(); }
-  function zoomAt(f,cx,cy){ var minS=Math.max(MIN,fitScale*0.85);
+  function zoomAt(f,cx,cy){ interacted=true; var minS=Math.max(MIN,fitScale*0.85);
     var ns=Math.max(minS,Math.min(MAX,s*f)); var k=ns/s;
     tx=cx-(cx-tx)*k; ty=cy-(cy-ty)*k; s=ns; apply(); }
   var pts={}, lastDist=0, lastMid=null, panning=false, last=null;
@@ -83,7 +88,7 @@ const ENGINE = `
       if(lastMid){tx+=m.x-lastMid.x;ty+=m.y-lastMid.y;apply();}
       lastDist=d;lastMid=m;
     } else if(ids.length===1&&panning){
-      var p=pts[ids[0]];if(last){tx+=p.x-last.x;ty+=p.y-last.y;apply();}last=p;
+      var p=pts[ids[0]];if(last){tx+=p.x-last.x;ty+=p.y-last.y;interacted=true;apply();}last=p;
     }
   },{passive:false});
   function endTouch(e){
@@ -109,6 +114,8 @@ const ENGINE = `
   var onZoomEnd=function(){};
   window.__engine={stage:stage,content:content,msg:msg,fit:doFit,zoomAt:zoomAt,
     setFitMode:function(m){fitMode=m;},setZoomEnd:function(f){onZoomEnd=f;},fail:fail,
+    /* إعادة الضبط تلقائيًا بعد تغيّر المقاس فقط ما لم يكبر/يحرّك المستخدم الصفحة */
+    refit:function(){ if(!interacted) doFit(); },
     getScale:function(){return s;}};
 })();
 </script>
@@ -143,7 +150,8 @@ ${ENGINE}
   };
   img.onerror=function(){E.fail('تعذّر فتح المخطط. تحقق من الاتصال.');};
   img.src="${src}";
-  window.addEventListener('resize',function(){E.fit();});
+  window.addEventListener('resize',function(){E.refit();});
+  window.addEventListener('orientationchange',function(){setTimeout(function(){E.refit();},250);});
 })();
 </script>
 </body></html>`
@@ -216,7 +224,7 @@ ${ENGINE}
   function sharpNow(){ renderVisible(Math.min(6,Math.max(2,E.getScale()))); }
   E.setZoomEnd(function(){ if(timer) clearTimeout(timer); timer=setTimeout(sharpNow,220); });
   function start(){
-    var W=window.innerWidth;
+    var W=E.stage.clientWidth||window.innerWidth;
     doc.getPage(1).then(function(first){
       base=W/first.getViewport({scale:1}).width;
       var jobs=[];
@@ -241,12 +249,15 @@ ${ENGINE}
       return Promise.all(jobs);
     }).then(function(){
       E.msg.style.display='none';
-      E.setFitMode('width');
+      E.setFitMode('contain');
       E.fit();
       renderPage(0,2);
-      setTimeout(function(){renderVisible(1.6);E.fit();},80);
+      setTimeout(function(){renderVisible(1.6);E.refit();},80);
+      setTimeout(function(){E.refit();},400);
     }).catch(function(e){E.fail('تعذّر عرض المخطط: '+(e&&e.message?e.message:'خطأ'));});
   }
+  window.addEventListener('resize',function(){E.refit();});
+  window.addEventListener('orientationchange',function(){setTimeout(function(){E.refit();},250);});
   var WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   function boot(){
     pdfjsLib.getDocument({url:"${pdfUrl}",withCredentials:false}).promise
