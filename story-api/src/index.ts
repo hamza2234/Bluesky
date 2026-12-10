@@ -1159,7 +1159,10 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
     // طبقة المالك تُطبَّق قبل فلترة النوع والبحث: المالك قد يغيّر النوع أو
     // النصوص، والبحث يجب أن يرى المحتوى المعدَّل لا الأصل.
-    const editsAll = await compatEditsAll(env)
+    // البحث دائمًا مقصور على شركة واحدة، فلا نقرأ الطبقة كلها في كل طلب.
+    const editsAll = brand
+      ? new Map([[brand, await compatEditsFor(env, brand)]])
+      : await compatEditsAll(env)
     const rows: CompatRow[] = []
     for (const r of results || []) {
       // تعديلات المالك مفتاحها ما أرسله العميل (اسم الملف بلا امتداد)، وقد
