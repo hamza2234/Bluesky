@@ -149,10 +149,10 @@ export class MaintenanceBuffer {
 
   constructor(private client: Client) {}
 
-  reset() {
+  reset(offset = 0) {
     this.buf = []
     this.cursors = {}
-    this.round = 0
+    this.round = offset
     this.done = false
   }
 

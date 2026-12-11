@@ -89,7 +89,7 @@ export class ReelsFeedAPI implements FeedAPI {
     const fresh = !cursor
     if (fresh) {
       this.seen.clear()
-      this.buf.reset()
+      this.buf.reset(this.turn * 3)
       this.pos = 0
       this.cycles = 0
       await this.reloadPool(signal, false)

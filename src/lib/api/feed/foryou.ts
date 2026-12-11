@@ -1,6 +1,6 @@
 import {type Client} from '@atproto/lex'
 
-import {getPool} from '#/features/phonex/app-feed'
+import {getPool, nextTurn, rotate} from '#/features/phonex/app-feed'
 import {groupByBrand, postText} from '#/features/phonex/brand-group'
 import {MaintenanceBuffer} from '#/features/phonex/maintenance'
 import {app} from '#/lexicons'
@@ -27,6 +27,7 @@ export class ForYouFeedAPI implements FeedAPI {
   private buf: MaintenanceBuffer
   private seen = new Set<string>()
   private page = 0
+  private turn = nextTurn()
 
   constructor({client, viewerDid}: {client: Client; viewerDid?: string}) {
     this.client = client
@@ -54,7 +55,9 @@ export class ForYouFeedAPI implements FeedAPI {
     const fresh = !cursor
     if (fresh) {
       this.seen.clear()
-      this.buf.reset()
+      /* كل سحب يبدأ من كلمات بحث مختلفة، فتتغيّر القائمة حتى لو لم يُنشر
+         جديد، ويبقى الترتيب من الأحدث للأقدم داخل الكلمات نفسها. */
+      this.buf.reset(this.turn * 3)
       this.page = 0
     }
 
@@ -75,8 +78,9 @@ export class ForYouFeedAPI implements FeedAPI {
         fresh: false,
         signal,
       }).catch(() => [])
-      for (const post of pool.slice(0, PINNED)) push({post})
-      poolRest = pool.slice(PINNED).map(post => ({post}))
+      const rotated = rotate(pool, this.turn * 2)
+      for (const post of rotated.slice(0, PINNED)) push({post})
+      poolRest = rotated.slice(PINNED).map(post => ({post}))
     }
 
     const posts = await this.buf.take(limit, signal).catch(() => [])
