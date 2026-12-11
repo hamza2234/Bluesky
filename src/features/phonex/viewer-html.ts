@@ -55,9 +55,19 @@ const ENGINE = `
   /* ارتفاع شريط الأزرار يُقاس لا يُفترض، حتى لا يغطّي أسفل الصفحة. */
   function availH(){ var hh=hud?hud.offsetHeight:0;
     return Math.max(120,(H||window.innerHeight)-hh); }
+  /*
+   * WebView على أندرويد قد يوسّع منفذ التخطيط إذا كان المحتوى أعرض من الشاشة
+   * (أو إذا كبّر المستخدم خط النظام)، فيصير clientWidth أكبر من العرض المرئي
+   * ويُحسب التصغير على عرض وهمي فيُقصّ المخطط من اليمين. المنفذ المرئي هو
+   * المرجع الصحيح دائمًا.
+   */
+  function vw(){ var v=window.visualViewport; return v?Math.round(v.width):0; }
+  function vh(){ var v=window.visualViewport; return v?Math.round(v.height):0; }
   function measure(){
-    W=stage.clientWidth||window.innerWidth;
-    H=stage.clientHeight||window.innerHeight;
+    W=Math.min(stage.clientWidth||1e9, vw()||1e9);
+    H=Math.min(stage.clientHeight||1e9, vh()||1e9);
+    if(!isFinite(W)||W<=0) W=window.innerWidth||390;
+    if(!isFinite(H)||H<=0) H=window.innerHeight||844;
     cw=content.offsetWidth||0; ch=content.offsetHeight||0;
     var f=content.firstElementChild;
     pw=f?f.offsetWidth:cw; ph=f?f.offsetHeight:ch;
@@ -154,13 +164,25 @@ const ENGINE = `
   document.getElementById('out').onclick=function(){zoomAt(1/1.4,W/2,availH()/2);onZoomEnd();};
   document.getElementById('fit').onclick=function(){doFit();onZoomEnd();};
   /* لا نعرض نص الخطأ التقني ولا الرابط للمستخدم أبدًا. */
-  function fail(){ msg.style.display='flex';
-    msg.textContent='تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.'; }
+  function fail(){ failText('تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.'); }
+  function failText(t){ msg.style.display='flex'; msg.textContent=t; }
+  /* تنزيل واحد كامل للملف بدل ترك pdf.js يطلب النطاقات. */
+  function load(url,cb){
+    fetch(url,{cache:'no-store'}).then(function(r){
+      if(!r.ok){ cb({status:r.status}); return null; }
+      return r.arrayBuffer();
+    }).then(function(b){ if(b) cb(null,b); })
+      .catch(function(){ cb({status:0}); });
+  }
+  /* إن لم يصل رد من التطبيق (أو تعذّر الحصول على رابط جديد) نُظهر الرسالة
+     الودّية بدل أن تبقى الشاشة على «جارٍ التحميل» إلى الأبد. */
   function retry(){ try{ if(window.ReactNativeWebView)
-    window.ReactNativeWebView.postMessage('retry'); }catch(e){} }
+    window.ReactNativeWebView.postMessage('retry'); }catch(e){}
+    setTimeout(function(){ fail(); },4000); }
   var onZoomEnd=function(){};
   window.__engine={stage:stage,content:content,msg:msg,fit:doFit,fitPage:fitPage,fitWidth:fitWidth,
-    zoomAt:zoomAt,setFitMode:function(m){fitMode=m;},setZoomEnd:function(f){onZoomEnd=f;},fail:fail,retry:retry,
+    zoomAt:zoomAt,setFitMode:function(m){fitMode=m;},setZoomEnd:function(f){onZoomEnd=f;},fail:fail,
+    failText:failText,load:load,retry:retry,getW:function(){return W||window.innerWidth;},
     /* إعادة الضبط تلقائيًا بعد تغيّر المقاس فقط ما لم يكبر/يحرّك المستخدم الصفحة */
     refit:function(){ if(!interacted) doFit(); else apply(); },
     /* بعض WebView لا يثبّت أبعاد الصفحة إلا بعد عدة إطارات، فنعيد الملاءمة
@@ -172,127 +194,127 @@ const ENGINE = `
         if(--tries>0) setTimeout(tick,80);
       })(); },
     setInset:function(px){ document.documentElement.style.setProperty('--sb',(px||0)+'px'); },
+    getPage:function(){ return content.firstElementChild; },
     getScale:function(){return s;}};
 })();
 </script>
 `
 
-function imageHtml(url: string, watermark: string): string {
+function viewerHtml(url: string, watermark: string, bottomInset: number): string {
   const src = jsString(url)
   const wm = jsString(watermark)
   return `<!doctype html>
 <html><head><meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-</head><body>
-${ENGINE}
-<script>
-(function(){
-  var E=window.__engine, MAXSIDE=2048, LAYOUT=1000;
-  var img=new Image();
-  var canvas=document.createElement('canvas');
-  var curW=0,curH=0, tried=false;
-  /*
-   * الصورة الكبيرة تُعرض عبر لوحة قماشية محدودة البعد بدل عنصر <img> بحجمه
-   * الأصلي: WebView على أندرويد يرفض الأنسجة التي تتجاوز حدّ العتاد فيقصّ
-   * الجزء الأيمن من الصورة. اللوحة الصغيرة تُعرض كاملة ثم يكبّرها الـCSS.
-   */
-  function paint(need){
-    var nw=img.naturalWidth, nh=img.naturalHeight;
-    if(!nw||!nh) return;
-    var w=Math.min(nw, Math.max(need, LAYOUT*(window.devicePixelRatio||1)), MAXSIDE);
-    var h=Math.round(w*nh/nw);
-    if(h>MAXSIDE){ h=MAXSIDE; w=Math.round(h*nw/nh); }
-    w=Math.max(1,w); h=Math.max(1,h);
-    if(w===curW&&h===curH) return;
-    canvas.width=w; canvas.height=h;
-    canvas.getContext('2d').drawImage(img,0,0,w,h);
-    curW=w; curH=h;
-    canvas.style.width=LAYOUT+'px';
-    canvas.style.height=(LAYOUT*nh/nw)+'px';
-  }
-  function onZoomEnd(){
-    paint(Math.ceil(LAYOUT*(window.devicePixelRatio||1)*Math.max(1,E.getScale())));
-  }
-  E.setZoomEnd(onZoomEnd);
-  img.onload=function(){
-    paint(LAYOUT*(window.devicePixelRatio||1));
-    var wrap=document.createElement('div');
-    wrap.style.position='relative';wrap.style.display='inline-block';wrap.style.lineHeight='0';
-    wrap.appendChild(canvas);
-    if("${wm}"){var w=document.createElement('div');w.className='wm';
-      var sp=document.createElement('span');sp.textContent="${wm}";w.appendChild(sp);wrap.appendChild(w);}
-    E.content.appendChild(wrap);
-    E.msg.style.display='none';
-    E.setFitMode('page');E.fit();E.settle();
-    paint(Math.ceil(LAYOUT*(window.devicePixelRatio||1)*Math.max(1,E.getScale())));
-  };
-  img.onerror=function(){
-    if(!tried){ tried=true; E.retry(); }
-    else E.fail();
-  };
-  img.src="${src}";
-  window.addEventListener('resize',function(){E.refit();});
-  window.addEventListener('orientationchange',function(){setTimeout(function(){E.refit();},250);});
-})();
-</script>
-</body></html>`
-}
-
-function pdfHtml(url: string, watermark: string): string {
-  const pdfUrl = jsString(url)
-  const wm = jsString(watermark)
-  return `<!doctype html>
-<html><head><meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
 </head><body>
 ${ENGINE}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 (function(){
-  var E=window.__engine, doc=null, base=1, pages=[], timer=null;
-  var DPR=Math.min(window.devicePixelRatio||1,2);
+  var E=window.__engine, URL_="${src}", WM="${wm}";
+  var MAXSIDE=2048, LAYOUT=1000, tried=false;
+  var DPR=Math.min(window.devicePixelRatio||1,3);
+
+  function post(m){ try{ if(window.ReactNativeWebView)
+    window.ReactNativeWebView.postMessage(m); }catch(e){} }
+  function diag(d){ d.dpr=DPR; d.vw=Math.round((window.visualViewport||{}).width||0);
+    d.cw=document.getElementById('stage').clientWidth; post('diag:'+JSON.stringify(d)); }
+
   /*
-   * WebView على أندرويد لا يرسم لوحة قماشية تتجاوز حدّه (غالبًا 2048–4096 بكسل
-   * لكل بعد، وتقلّ مع الذاكرة)، فكانت الصفحة تظهر نصفها أسود. نقيّد كل لوحة
-   * بهذا الحد ونترك التكبير للـ CSS.
+   * نُنزّل الملف مرة واحدة بأنفسنا ثم نقرأ أول بايتاته: بعض الملفات صور
+   * بامتداد pdf وبعضها العكس، والامتداد وحده لا يكفي. وهذا أيضًا يمنع
+   * طلبات النطاقات المتعددة التي كانت تستهلك رمز التنزيل قصير العمر.
    */
-  var MAXSIDE=2048;
-  function renderPage(i,quality){
+  function sniff(buf){
+    var u=new Uint8Array(buf.slice(0,12));
+    if(u[0]===0x25&&u[1]===0x50&&u[2]===0x44&&u[3]===0x46) return 'pdf';
+    if(u[0]===0x89&&u[1]===0x50&&u[2]===0x4e&&u[3]===0x47) return 'png';
+    if(u[0]===0xff&&u[1]===0xd8) return 'jpg';
+    if(u[0]===0x47&&u[1]===0x49&&u[2]===0x46) return 'gif';
+    if(u[0]===0x52&&u[1]===0x49&&u[2]===0x46&&u[3]===0x46) return 'webp';
+    if(u[0]===0x50&&u[1]===0x4b) return 'zip';
+    if(u[0]===0x52&&u[1]===0x61&&u[2]===0x72) return 'zip';
+    return 'unknown';
+  }
+  function mimeOf(k){ return k==='png'?'image/png':k==='jpg'?'image/jpeg':
+    k==='gif'?'image/gif':'image/webp'; }
+
+  function onErr(d){
+    diag(d);
+    if(!tried){ tried=true; E.retry(); } else E.fail();
+  }
+
+  /* ---------- صورة: لوحة قماشية محدودة البعد ---------- */
+  var img=null, canvas=null, curW=0, curH=0, ctx=null;
+  function paintImage(need){
+    var nw=img.naturalWidth, nh=img.naturalHeight;
+    if(!nw||!nh) return;
+    var w=Math.min(nw, Math.max(need, LAYOUT*DPR), MAXSIDE);
+    var h=Math.round(w*nh/nw);
+    if(h>MAXSIDE){ h=MAXSIDE; w=Math.round(h*nw/nh); }
+    w=Math.max(1,w); h=Math.max(1,h);
+    if(w===curW&&h===curH) return;
+    canvas.width=w; canvas.height=h;
+    ctx=canvas.getContext('2d');
+    ctx.drawImage(img,0,0,w,h);
+    curW=w; curH=h;
+    canvas.style.width=LAYOUT+'px';
+    canvas.style.height=(LAYOUT*nh/nw)+'px';
+  }
+  function showImage(buf, kind){
+    img=new Image();
+    var url=URL.createObjectURL(new Blob([buf],{type:mimeOf(kind)}));
+    img.onload=function(){
+      canvas=document.createElement('canvas');
+      paintImage(LAYOUT*DPR);
+      var wrap=document.createElement('div');
+      wrap.style.position='relative';wrap.style.display='inline-block';wrap.style.lineHeight='0';
+      wrap.appendChild(canvas);
+      if(WM){var w=document.createElement('div');w.className='wm';
+        var sp=document.createElement('span');sp.textContent=WM;w.appendChild(sp);wrap.appendChild(w);}
+      E.content.appendChild(wrap);
+      E.msg.style.display='none';
+      E.setFitMode('page');E.fit();E.settle();
+      paintImage(Math.ceil(LAYOUT*DPR*Math.max(1,E.getScale())));
+      URL.revokeObjectURL(url);
+    };
+    img.onerror=function(){ onErr({stage:'img'}); };
+    img.src=url;
+    E.setZoomEnd(function(){
+      if(!canvas) return;
+      paintImage(Math.ceil(LAYOUT*DPR*Math.max(1,E.getScale())));
+    });
+  }
+
+  /* ---------- PDF: صفحات في لوحات قماشية ---------- */
+  var doc=null, pages=[], base=1, timer=null;
+  function renderPage(i, quality){
     var p=pages[i]; if(!p||p.rendering) return;
-    var q=Math.min(Math.min(quality,6), MAXSIDE/Math.max(1,p.cssW*DPR));
-    var cssW=p.cssW, cssH=p.cssH;
-    var qEff=q;
-    if(cssW*qEff*DPR>MAXSIDE) qEff=MAXSIDE/(cssW*DPR);
-    if(cssH*qEff*DPR>MAXSIDE) qEff=MAXSIDE/(cssH*DPR);
+    var qEff=Math.min(quality,6,MAXSIDE/Math.max(1,p.cssW*DPR),MAXSIDE/Math.max(1,p.cssH*DPR));
+    if(!(qEff>0)) return;
     if(p.renderedQuality&&p.renderedQuality>=qEff*0.98) return;
-    var w=Math.max(1,Math.floor(cssW*qEff*DPR));
-    var h=Math.max(1,Math.floor(cssH*qEff*DPR));
+    var w=Math.max(1,Math.floor(p.cssW*qEff*DPR));
+    var h=Math.max(1,Math.floor(p.cssH*qEff*DPR));
     p.rendering=true;
     var vp=p.page.getViewport({scale:qEff});
     var off=document.createElement('canvas');
-    off.width=Math.max(1,w); off.height=Math.max(1,h);
+    off.width=w; off.height=h;
     var octx=off.getContext('2d');
     p.page.render({
       canvasContext:octx,
       viewport:vp,
       transform: DPR!==1?[DPR,0,0,DPR,0,0]:null,
     }).promise.then(function(){
-      /*
-       * نرسم في لوحة منفصلة ثم نبدّلها، فتبقى الصورة القديمة معروضة حتى تجهز
-       * الجديدة — بدل أن تُفرَّغ اللوحة وتظهر سوداء لحظة إعادة الرسم.
-       */
       var next=document.createElement('canvas');
       next.width=off.width; next.height=off.height;
-      next.style.width=cssW+'px'; next.style.height=cssH+'px';
+      next.style.width=p.cssW+'px'; next.style.height=p.cssH+'px';
       next.style.display='block';
       next.getContext('2d').drawImage(off,0,0);
-      if(p.canvas&&p.canvas.parentNode){
-        p.canvas.parentNode.replaceChild(next,p.canvas);
-      }
+      if(p.canvas&&p.canvas.parentNode) p.canvas.parentNode.replaceChild(next,p.canvas);
       p.canvas=next;
-      p.renderedQuality=qEff;p.rendering=false;
+      p.renderedQuality=qEff; p.rendering=false;
       off.width=off.height=0;
-    }).catch(function(){p.rendering=false;});
+    }).catch(function(){ p.rendering=false; });
   }
   function renderVisible(q){
     if(!doc) return;
@@ -304,79 +326,62 @@ ${ENGINE}
   }
   function sharpNow(){ renderVisible(Math.min(6,Math.max(2,E.getScale()))); }
   E.setZoomEnd(function(){ if(timer) clearTimeout(timer); timer=setTimeout(sharpNow,220); });
-  function start(){
-    var W=E.stage.clientWidth||window.innerWidth;
-    doc.getPage(1).then(function(first){
-      base=W/first.getViewport({scale:1}).width;
-      var jobs=[];
-      for(var n=1;n<=doc.numPages;n++){
-        jobs.push((function(num){
-          return doc.getPage(num).then(function(pg){
-            var vpCss=pg.getViewport({scale:base});
-            var wrap=document.createElement('div');wrap.className='page';
-            var canvas=document.createElement('canvas');
-            canvas.style.width=Math.floor(vpCss.width)+'px';
-            canvas.style.height=Math.floor(vpCss.height)+'px';
-            canvas.style.display='block';
-            wrap.appendChild(canvas);
-            if("${wm}"){var w=document.createElement('div');w.className='wm';
-              var sp=document.createElement('span');sp.textContent="${wm}";w.appendChild(sp);wrap.appendChild(w);}
-            E.content.appendChild(wrap);
-            pages.push({page:pg,canvas:canvas,cssW:Math.floor(vpCss.width),
-              cssH:Math.floor(vpCss.height),renderedQuality:0,rendering:false});
-          });
-        })(n));
-      }
-      return Promise.all(jobs);
-    }).then(function(){
-      E.msg.style.display='none';
-      E.setFitMode('page');
-      E.fit();
-      E.settle();
-      renderPage(0,2);
-      setTimeout(function(){renderVisible(1.6);},120);
-    }).catch(function(){ if(!tried){ tried=true; E.retry(); } else E.fail(); });
+
+  function showPdf(buf){
+    pdfjsLib.getDocument({data:new Uint8Array(buf), disableRange:true, disableStream:true})
+      .promise
+      .then(function(d){
+        doc=d;
+        var W=E.getW();
+        return d.getPage(1).then(function(first){
+          base=W/first.getViewport({scale:1}).width;
+          var jobs=[];
+          for(var n=1;n<=d.numPages;n++){
+            jobs.push((function(num){
+              return d.getPage(num).then(function(pg){
+                var vpCss=pg.getViewport({scale:base});
+                var wrap=document.createElement('div');wrap.className='page';
+                var cv=document.createElement('canvas');
+                cv.style.width=Math.floor(vpCss.width)+'px';
+                cv.style.height=Math.floor(vpCss.height)+'px';
+                cv.style.display='block';
+                wrap.appendChild(cv);
+                if(WM){var w=document.createElement('div');w.className='wm';
+                  var sp=document.createElement('span');sp.textContent=WM;w.appendChild(sp);wrap.appendChild(w);}
+                E.content.appendChild(wrap);
+                pages.push({page:pg,canvas:cv,cssW:Math.floor(vpCss.width),
+                  cssH:Math.floor(vpCss.height),renderedQuality:0,rendering:false});
+              });
+            })(n));
+          }
+          return Promise.all(jobs);
+        });
+      })
+      .then(function(){
+        E.msg.style.display='none';
+        E.setFitMode('page');
+        E.fit();E.settle();
+        renderPage(0,2);
+        setTimeout(function(){renderVisible(1.6);},120);
+      })
+      .catch(function(e){
+        onErr({stage:'pdf', name:(e&&e.name)||'', msg:String((e&&e.message)||'').slice(0,90)});
+      });
   }
+
+  /* ---------- التحميل ---------- */
+  E.load(URL_, function(err, buf){
+    if(err){ onErr({stage:'fetch', status:err.status||0}); return; }
+    var kind=sniff(buf);
+    diag({stage:'bytes', n:buf.byteLength, magic:kind});
+    if(kind==='pdf'){ showPdf(buf); return; }
+    if(kind==='zip'){ E.failText('هذا الملف مضغوط ولا يمكن عرضه داخل التطبيق.'); return; }
+    showImage(buf, kind==='unknown'?'jpg':kind);
+  });
+
   window.addEventListener('resize',function(){E.refit();});
   window.addEventListener('orientationchange',function(){setTimeout(function(){E.refit();},250);});
-  var WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  var tried=false;
-  function imageFallback(){
-    /* بعض الملفات صور بامتداد pdf؛ نجرب عرضها كصورة قبل إعلان الفشل. */
-    var im=new Image();
-    im.onload=function(){
-      var wrap=document.createElement('div');
-      wrap.style.position='relative';wrap.style.display='inline-block';wrap.style.lineHeight='0';
-      im.style.display='block';
-      wrap.appendChild(im);
-      if("${wm}"){var w=document.createElement('div');w.className='wm';
-        var sp=document.createElement('span');sp.textContent="${wm}";w.appendChild(sp);wrap.appendChild(w);}
-      E.content.appendChild(wrap);
-      E.msg.style.display='none';
-      E.setFitMode('page');E.fit();E.settle();
-    };
-    im.onerror=function(){
-      if(!tried){ tried=true; E.retry(); } else E.fail();
-    };
-    im.src="${pdfUrl}";
-  }
-  function boot(){
-    pdfjsLib.getDocument({
-      url:"${pdfUrl}",
-      withCredentials:false,
-      /* طلب واحد كامل: الخادم يمنح رمزًا قصير العمر بعدد استخدامات محدود،
-         وطلبات النطاقات المتعددة تُستهلك الرمز فيظهر الملف ناقصًا أو يفشل. */
-      disableRange:true,
-      disableStream:true,
-    }).promise
-      .then(function(d){doc=d;start();})
-      .catch(function(){ imageFallback(); });
-  }
-  if(!window.pdfjsLib){ E.retry(); return; }
-  fetch(WORKER).then(function(r){return r.text();}).then(function(t){
-    pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([t],{type:'application/javascript'}));
-    boot();
-  }).catch(function(){pdfjsLib.GlobalWorkerOptions.workerSrc=WORKER;boot();});
+  if(window.visualViewport) window.visualViewport.addEventListener('resize',function(){E.refit();});
 })();
 </script>
 </body></html>`
@@ -385,12 +390,10 @@ ${ENGINE}
 export function buildViewerHtml(
   url: string,
   watermark: string,
-  kind = '',
+  _kind = '',
   bottomInset = 0,
 ): string {
-  const html = IMAGE_EXT.has(String(kind).toLowerCase())
-    ? imageHtml(url, watermark)
-    : pdfHtml(url, watermark)
+  const html = viewerHtml(url, watermark, 0)
   const inset = Math.max(0, Math.round(bottomInset))
   if (!inset) return html
   /* المساحة الآمنة أسفل الشاشة (شريط النظام) تُطرح من المساحة المتاحة، وإلا

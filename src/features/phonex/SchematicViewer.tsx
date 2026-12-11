@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
+import * as Clipboard from 'expo-clipboard'
 import {Modal, Pressable, StyleSheet, Text, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {WebView} from 'react-native-webview'
@@ -29,6 +30,7 @@ export function SchematicViewer({
   const [error, setError] = useState<string | null>(null)
   const [activeUrl, setActiveUrl] = useState(url)
   const [html, setHtml] = useState('')
+  const [diag, setDiag] = useState('')
   const retries = useRef(0)
 
   useEffect(() => {
@@ -43,6 +45,10 @@ export function SchematicViewer({
   }, [visible, activeUrl, watermark, kind, insets.bottom])
 
   const onMessage = async (raw: string) => {
+    if (raw.startsWith('diag:')) {
+      setDiag(raw.slice(5))
+      return
+    }
     if (raw !== 'retry' || retries.current >= 1 || !onReloadUrl) {
       if (raw === 'retry' && retries.current >= 1) {
         setError('تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.')
@@ -79,6 +85,14 @@ export function SchematicViewer({
         {error ? (
           <View style={styles.center}>
             <Text style={[styles.error, {color: PX.danger}]}>{error}</Text>
+            {diag ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void Clipboard.setStringAsync(diag)}
+                style={styles.diagBtn}>
+                <Text style={styles.diagText}>نسخ تفاصيل المشكلة</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : visible && activeUrl ? (
           <WebView
@@ -91,6 +105,9 @@ export function SchematicViewer({
             setBuiltInZoomControls={false}
             setDisplayZoomControls={false}
             scalesPageToFit={false}
+            useWideViewPort={false}
+            setSupportZoom={false}
+            textZoom={100}
             onMessage={e => void onMessage(e.nativeEvent.data)}
             onError={() => setError('تعذّر فتح المخطط. تحقق من الاتصال.')}
           />
@@ -127,5 +144,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
+  diagBtn: {marginTop: 18, paddingHorizontal: 16, paddingVertical: 10,
+    borderRadius: PX.r.sm, borderWidth: 1, borderColor: '#33333f'},
+  diagText: {color: '#8a8a96', fontSize: 13, fontWeight: '700'},
   error: {fontSize: 14, textAlign: 'center', lineHeight: 22},
 })
