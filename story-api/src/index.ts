@@ -26,6 +26,44 @@ const DAY = 86_400_000
 // تُعيد البادئة كي يعمل مع الروابط القديمة التي تحملها أصلاً.
 const r2Key = (k: string) => (k.startsWith('clean/') ? k : `clean/${k}`)
 
+/**
+ * مسارات مرشّحة لمفتاح مخطط. الفهرس (story_schem_index) بُني من مصدر خارجي،
+ * وبعض العلامات مخزّنة بمسار مختلف عن `clean/<key>` فتأتي «غير موجود» رغم
+ * وجودها. نجرّب الأشكال المعروفة بالترتيب قبل إعلان الفشل.
+ */
+function schemCandidates(k: string): string[] {
+  const out: string[] = []
+  const add = (v: string) => {
+    if (v && !out.includes(v)) out.push(v)
+  }
+  const bare = String(k || '').replace(/^\/+/, '')
+  if (!bare) return out
+  add(r2Key(bare))
+  add(bare)
+  add(`schem/${bare}`)
+  add(`schematics/${bare}`)
+  add(`clean/schem/${bare}`)
+  add(`clean/schematics/${bare}`)
+  if (bare.includes('%')) {
+    try {
+      const dec = decodeURIComponent(bare)
+      add(r2Key(dec))
+      add(dec)
+    } catch {
+      /* ترميز تالف: نتجاهل الشكل المفكوك. */
+    }
+  }
+  return out
+}
+
+async function getSchemObject(env: Env, key: string) {
+  for (const path of schemCandidates(key)) {
+    const obj = await env.STORY_SCHEMATICS.get(path)
+    if (obj) return {obj, path}
+  }
+  return null
+}
+
 function fileExt(k: string): string {
   const m = /\.([a-z0-9]+)$/i.exec(k)
   return (m ? m[1] : '').toLowerCase()
@@ -1387,8 +1425,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const owner = await userRow(env, info.did)
     if (!owner || Number(owner.revoked || 0) === 1 || daysLeft(Number(owner.expires_at || 0)) <= 0)
       throw new HttpError(402, 'انتهى الاشتراك')
-    const obj = await env.STORY_SCHEMATICS.get(r2Key(info.key))
-    if (!obj) throw new HttpError(404, 'الملف غير موجود')
+    const hit = await getSchemObject(env, info.key)
+    if (!hit) throw new HttpError(404, 'الملف غير موجود')
+    const obj = hit.obj
     return new Response(obj.body, {
       headers: {
         ...CORS,
@@ -1433,8 +1472,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const owner = await userRow(env, info.did)
     if (!owner || Number(owner.revoked || 0) === 1 || daysLeft(Number(owner.expires_at || 0)) <= 0)
       throw new HttpError(402, 'انتهى الاشتراك')
-      const obj = await env.STORY_SCHEMATICS.get(r2Key(key))
-      if (!obj) throw new HttpError(404, 'الملف غير موجود')
+      const hit = await getSchemObject(env, key)
+      if (!hit) throw new HttpError(404, 'الملف غير موجود')
+      const obj = hit.obj
       return new Response(obj.body, {
         headers: {
           ...CORS,
@@ -1525,6 +1565,19 @@ async function handleOwner(req: Request, env: Env, path: string, url: URL): Prom
     const ip = req.headers.get('cf-connecting-ip') || '0.0.0.0'
     await rateLimit(env, `ownerkey:${ip}`, 5, 60)
     throw new HttpError(403, 'مفتاح المالك غير صحيح')
+  }
+
+  if (path === '/v1/owner/r2probe') {
+    if (!keyOk) throw new HttpError(403, 'مفتاح المالك غير صحيح')
+    const key = url.searchParams.get('key') || ''
+    if (!key) throw new HttpError(400, 'أرسل key')
+    const tried: Array<{path: string; ok: boolean}> = []
+    for (const p of schemCandidates(key)) {
+      const head = await env.STORY_SCHEMATICS.head(p)
+      tried.push({path: p, ok: !!head})
+    }
+    const found = tried.find(t => t.ok)?.path || null
+    return json({ok: true, key, found, tried})
   }
 
   if (path === '/v1/owner/claim' && req.method === 'POST') {
