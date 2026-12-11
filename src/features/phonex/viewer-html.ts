@@ -236,7 +236,7 @@ ${ENGINE}
 <script>
 (function(){
   var E=window.__engine, URL_="${src}", WM="${wm}";
-  var MAXSIDE=2048, MAXCSS=2400, tried=false;
+  var MAXSIDE=3072, MAXCSS=2400, tried=false;
   var DPR=Math.min(window.devicePixelRatio||1,3);
 
   function post(m){ try{ if(window.ReactNativeWebView)
@@ -314,7 +314,10 @@ ${ENGINE}
    * فيبقى النص والمسارات واضحة عند أي نسبة تكبير بدل أن تُمدّ بكسلات قليلة.
    */
   function baseQuality(p){
-    var dispW=Math.max(1,p.cssW*Math.max(E.getScale(),0.1));
+    /* الدقة الأساسية تُحسب من مقاس الملاءمة لا من التكبير الحالي، فتبقى
+       الصفحة الأساسية خفيفة والتكبير يعالجه البلاط. */
+    var fit=Math.min(E.getW()/Math.max(1,p.cssW),E.getH()/Math.max(1,p.cssH));
+    var dispW=Math.max(1,p.cssW*Math.max(fit,0.1));
     var pxW=Math.max(64,Math.min(MAXSIDE,Math.round(dispW*DPR)));
     var pxH=Math.round(pxW*p.cssH/p.cssW);
     if(pxH>MAXSIDE){pxH=MAXSIDE;pxW=Math.max(64,Math.round(pxH*p.cssW/p.cssH));}
@@ -383,8 +386,17 @@ ${ENGINE}
     if(!doc) return;
     var st=E.stage.getBoundingClientRect();
     for(var i=0;i<pages.length;i++){
-      var r=pages[i].canvas.getBoundingClientRect();
-      if(r.bottom>st.top-600&&r.top<st.bottom+600) renderBase(i);
+      var p=pages[i], r=p.canvas.getBoundingClientRect();
+      var near=r.bottom>st.top-600&&r.top<st.bottom+600;
+      if(near){ renderBase(i); continue; }
+      /*
+       * الصفحات البعيدة تُفرَّغ ذاكرتها: مستند من خمسين صفحة بدقة الجهاز
+       * يتجاوز مئات الميغابايت ويُسقط التطبيق. تُعاد الرسم عند العودة إليها.
+       */
+      if(r.bottom<st.top-2500||r.top>st.bottom+2500){
+        if(p.canvas.width>1){ p.canvas.width=1; p.canvas.height=1; p.renderedQuality=0; }
+        if(p.tile){ if(p.tile.parentNode) p.tile.parentNode.removeChild(p.tile); p.tile=null; }
+      }
     }
   }
   function sharpNow(){
@@ -397,7 +409,8 @@ ${ENGINE}
   }
   E.setZoomEnd(function(){ if(timer) clearTimeout(timer); timer=setTimeout(sharpNow,180); });
   /* مقابس الاختبار الآلي للبلاطة (السكربت الثاني يرى صفحات PDF). */
-  window.__tile={pages:pages,renderTile:renderTile,renderBase:renderBase};
+  window.__tile={pages:pages,renderTile:renderTile,renderBase:renderBase,
+    showPdf:showPdf,renderVisible:renderVisible};
 
   function showPdf(buf){
     pdfjsLib.getDocument({data:new Uint8Array(buf), disableRange:true, disableStream:true})

@@ -79,6 +79,11 @@ function mount(sw: number, sh: number, dpr = 3) {
       win.ReactNativeWebView = {postMessage() {}}
       win.fetch = () => new Promise(() => {})
       installLayout(win, sw, sh)
+      win.pdfjsLib = {
+        getDocument: () => ({
+          promise: Promise.resolve({numPages: 2, getPage: async () => null}),
+        }),
+      }
     },
   })
   const win = dom.window as unknown as Record<string, unknown> & {
@@ -99,6 +104,8 @@ function mount(sw: number, sh: number, dpr = 3) {
   const tile = win.__tile as {
     pages: unknown[]
     renderTile(i: number): void
+    showPdf(buf: ArrayBuffer): void
+    renderVisible(q: number): void
   }
   const addPage = (cssW: number, cssH: number) => {
     const wrap = win.document.createElement('div')
@@ -203,5 +210,29 @@ describe('viewer tile rendering', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0].scale).toBeGreaterThan(0)
     expect(Math.max(calls[0].w, calls[0].h)).toBeLessThanOrEqual(3072)
+  })
+})
+
+describe('pdf page pipeline', () => {
+  it('creates a page per document page and tiles only when zoomed past the base', async () => {
+    const {engine, tile, win} = mount(360, 780, 3)
+    const calls: RenderCall[] = []
+    const page = fakePage(1125, 2436, calls)
+    ;(win.pdfjsLib as {getDocument: () => unknown}).getDocument = () => ({
+      promise: Promise.resolve({numPages: 2, getPage: async () => page}),
+    })
+    tile.showPdf(new ArrayBuffer(8))
+    await new Promise(r => setTimeout(r, 50))
+    expect(tile.pages.length).toBe(2)
+    /* الصفحة الأساسية تُرسم فورًا بدقة الملاءمة. */
+    expect(calls.length).toBeGreaterThan(0)
+    const base = calls[0]
+    expect(base.scale).toBeGreaterThan(0)
+    expect(base.scale).toBeLessThan(2)
+    /* عند الملاءمة لا حاجة لبلاطة: الأساسية تغطي دقة العرض. */
+    engine.setScale(0.32)
+    const before = calls.length
+    tile.renderTile(0)
+    expect(calls.length).toBe(before)
   })
 })
