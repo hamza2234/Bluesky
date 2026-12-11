@@ -34,7 +34,7 @@ import {
 } from '#/features/phonex/compat-edit'
 import {highlightParts, smartScore} from '#/features/phonex/search'
 import {SupportFab} from '#/features/phonex/SupportFab'
-import {palette, PX} from '#/features/phonex/theme'
+import {accentColor, palette, PX} from '#/features/phonex/theme'
 import {
   CompatConfirmModal,
   CompatRowModal,
@@ -482,7 +482,7 @@ export function CompatScreen({
           <Pressable
             accessibilityRole="button"
             onPress={() => setSelected(null)}>
-            <Text style={[styles.backText, {color: PX.accent}]}>‹ رجوع</Text>
+            <Text style={[styles.backText, {color: accentColor()}]}>‹ رجوع</Text>
           </Pressable>
           <View style={styles.detailTitleRow}>
             <BrandLogo name={selected.key || selected.label} size={34} />
@@ -547,7 +547,7 @@ export function CompatScreen({
               onPress={() =>
                 setRowDraft({mode: 'add', models: [], sub: '', type})
               }
-              style={[styles.ownerAdd, {borderColor: PX.accent}]}>
+              style={[styles.ownerAdd, {borderColor: accentColor()}]}>
               <Text style={styles.ownerAddText}>＋ إضافة صفّ</Text>
             </Pressable>
             <Text style={[styles.ownerHint, {color: c.dim}]}>
@@ -563,7 +563,7 @@ export function CompatScreen({
           />
         ) : searching ? (
           <View style={styles.center}>
-            <ActivityIndicator color={PX.accent} />
+            <ActivityIndicator color={accentColor()} />
           </View>
         ) : shown.length === 0 ? (
           <Center
@@ -684,7 +684,7 @@ export function CompatScreen({
 
       {loading && brands.length === 0 ? (
         <View style={styles.center}>
-          <ActivityIndicator color={PX.accent} />
+          <ActivityIndicator color={accentColor()} />
         </View>
       ) : error ? (
         <View style={styles.center}>
@@ -692,8 +692,8 @@ export function CompatScreen({
           <Pressable
             accessibilityRole="button"
             onPress={load}
-            style={[styles.retry, {borderColor: PX.accent}]}>
-            <Text style={{color: PX.accent, fontWeight: '800'}}>
+            style={[styles.retry, {borderColor: accentColor()}]}>
+            <Text style={{color: accentColor(), fontWeight: '800'}}>
               إعادة المحاولة
             </Text>
           </Pressable>
@@ -1008,7 +1008,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  ownerAddText: {color: PX.accent, fontSize: 12.5, fontWeight: '800'},
+  ownerAddText: {color: accentColor(), fontSize: 12.5, fontWeight: '800'},
   ownerHint: {fontSize: 11},
   ownerRow: {
     flexDirection: 'row',

@@ -13,7 +13,7 @@ import {useShellLayout} from '#/state/shell/shell-layout'
 import {useTheme} from '#/alf'
 import {phoneXText} from '#/features/phonex/i18n'
 import {SubscriptionIcon} from '#/features/phonex/SubscriptionIcon'
-import {palette, PX} from '#/features/phonex/theme'
+import {accentColor, palette, PX} from '#/features/phonex/theme'
 import {usePhoneX} from '#/features/phonex/usePhoneX'
 import {CompatScreen} from './CompatScreen'
 import {SchematicsScreen} from './SchematicsScreen'
@@ -62,7 +62,7 @@ export function PhoneXScreen() {
               accessibilityHint="يبدّل بين التوافقات والمخططات"
               accessibilityState={{selected: isActive}}
               onPress={() => setTab(t)}
-              style={[styles.segBtn, isActive && {backgroundColor: PX.accent}]}>
+              style={[styles.segBtn, isActive && {backgroundColor: accentColor()}]}>
               <Text
                 style={[styles.segText, {color: isActive ? '#fff' : c.dim}]}>
                 {t === 'compat' ? T.compat : T.schem}
@@ -102,7 +102,7 @@ export function PhoneXTabContent({tab}: {tab: Tab}) {
         <Center color={c.dim} text={T.loginPrompt} />
       ) : loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={PX.accent} />
+          <ActivityIndicator color={accentColor()} />
         </View>
       ) : error ? (
         <View style={styles.center}>
@@ -112,9 +112,9 @@ export function PhoneXTabContent({tab}: {tab: Tab}) {
             onPress={() => refresh()}
             style={({pressed}) => [
               styles.retry,
-              {borderColor: PX.accent, opacity: pressed ? 0.7 : 1},
+              {borderColor: accentColor(), opacity: pressed ? 0.7 : 1},
             ]}>
-            <Text style={[styles.retryText, {color: PX.accent}]}>
+            <Text style={[styles.retryText, {color: accentColor()}]}>
               {T.retry}
             </Text>
           </Pressable>

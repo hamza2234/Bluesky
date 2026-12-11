@@ -24,7 +24,7 @@ import {
 import {BrandLogo} from '#/features/phonex/BrandLogo'
 import {SchematicViewer} from '#/features/phonex/SchematicViewer'
 import {SupportFab} from '#/features/phonex/SupportFab'
-import {palette, PX} from '#/features/phonex/theme'
+import {accentColor, palette, PX} from '#/features/phonex/theme'
 
 const NAMES: Record<string, string> = {
   APPLE: 'Apple',
@@ -259,7 +259,7 @@ export function SchematicsScreen({
         <SupportFab bottom={24} />
         <View style={styles.detailHeader}>
           <Pressable accessibilityRole="button" onPress={back}>
-            <Text style={[styles.backText, {color: PX.accent}]}>‹ رجوع</Text>
+            <Text style={[styles.backText, {color: accentColor()}]}>‹ رجوع</Text>
           </Pressable>
           <View style={styles.detailTitleRow}>
             <BrandLogo name={selected.key} size={34} />
@@ -300,14 +300,14 @@ export function SchematicsScreen({
           <Pressable
             accessibilityRole="button"
             onPress={() => search(query)}
-            style={[styles.searchBtn, {backgroundColor: PX.accent}]}>
+            style={[styles.searchBtn, {backgroundColor: accentColor()}]}>
             <Text style={styles.searchBtnText}>بحث</Text>
           </Pressable>
         </View>
 
         {busy ? (
           <View style={styles.center}>
-            <ActivityIndicator color={PX.accent} />
+            <ActivityIndicator color={accentColor()} />
           </View>
         ) : (
           <FlatList
@@ -334,7 +334,7 @@ export function SchematicsScreen({
                     <View
                       style={[
                         styles.folderIcon,
-                        {backgroundColor: PX.accent + '1A'},
+                        {backgroundColor: accentColor() + '1A'},
                       ]}>
                       <Text style={{fontSize: 20}}>📁</Text>
                     </View>
@@ -350,7 +350,7 @@ export function SchematicsScreen({
                     </View>
                     <Text
                       style={{
-                        color: PX.accent,
+                        color: accentColor(),
                         fontSize: 22,
                         fontWeight: '800',
                       }}>
@@ -368,7 +368,7 @@ export function SchematicsScreen({
                     styles.fileCard,
                     {backgroundColor: c.surface, borderColor: c.surface2},
                   ]}>
-                  <View style={[styles.badge, {backgroundColor: PX.accent}]}>
+                  <View style={[styles.badge, {backgroundColor: accentColor()}]}>
                     <Text style={styles.badgeText}>PDF</Text>
                   </View>
                   <View style={{flex: 1}}>
@@ -383,10 +383,10 @@ export function SchematicsScreen({
                       {p.device} / {p.category}
                     </Text>
                   </View>
-                  <View style={[styles.openBtn, {borderColor: PX.accent}]}>
+                  <View style={[styles.openBtn, {borderColor: accentColor()}]}>
                     <Text
                       style={{
-                        color: PX.accent,
+                        color: accentColor(),
                         fontWeight: '800',
                         fontSize: 12.5,
                       }}>
@@ -403,7 +403,7 @@ export function SchematicsScreen({
         ) : null}
         {opening ? (
           <View style={styles.opening}>
-            <ActivityIndicator color={PX.accent} />
+            <ActivityIndicator color={accentColor()} />
             <Text style={[styles.openingText, {color: c.dim}]}>
               جارٍ فتح المخطط…
             </Text>
@@ -447,7 +447,7 @@ export function SchematicsScreen({
 
       {loading && brands.length === 0 ? (
         <View style={styles.center}>
-          <ActivityIndicator color={PX.accent} />
+          <ActivityIndicator color={accentColor()} />
         </View>
       ) : error ? (
         <View style={styles.center}>
@@ -455,8 +455,8 @@ export function SchematicsScreen({
           <Pressable
             accessibilityRole="button"
             onPress={loadBrands}
-            style={[styles.retry, {borderColor: PX.accent}]}>
-            <Text style={{color: PX.accent, fontWeight: '800'}}>
+            style={[styles.retry, {borderColor: accentColor()}]}>
+            <Text style={{color: accentColor(), fontWeight: '800'}}>
               إعادة المحاولة
             </Text>
           </Pressable>

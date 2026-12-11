@@ -3,7 +3,6 @@ import {StyleSheet, Text, View} from 'react-native'
 import {useTheme} from '#/alf'
 import {SubscriptionIcon} from '#/features/phonex/SubscriptionIcon'
 import {palette} from '#/features/phonex/theme'
-
 import {PhoneXTabContent} from './PhoneXScreen'
 
 export function HomePhoneXPage({tab}: {tab: 'compat' | 'schem'}) {

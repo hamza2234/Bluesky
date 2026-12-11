@@ -1,3 +1,5 @@
+import {ACCENT_COLORS, getAccentColor} from '#/alf/accent'
+
 // ألوان هوية «فون إكس» — مطابقة لتطبيق فون إكس (Flutter).
 // تُستخدم فقط في شاشات Story الخاصة (التوافقات/المخططات) دون لمس نواة Story.
 export const PX = {
@@ -27,4 +29,9 @@ export const PX = {
 
 export function palette(scheme: string | null | undefined) {
   return scheme === 'light' ? PX.light : PX.dark
+}
+
+/** لون التطبيق المختار في الضبط (أو الافتراضي) — تُتبعه أزرار فون إكس. */
+export function accentColor(): string {
+  return ACCENT_COLORS[getAccentColor()] || PX.accent
 }

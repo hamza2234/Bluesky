@@ -1,5 +1,7 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {
+  Animated,
+  Easing,
   Linking,
   Modal,
   Pressable,
@@ -70,7 +72,8 @@ export function SubscriptionIcon({size = 24}: {size?: number}) {
         shape="round"
         onPress={() => setOpen(true)}
         style={[a.justify_center, a.bg_transparent]}>
-        <View>
+        <View style={{width: size + 14, height: size + 14, alignItems: 'center', justifyContent: 'center'}}>
+          <ClockRing color={color} size={size} />
           <Clock width={size} height={size} fill={color} />
           {subscription ? (
             <View style={[styles.dot, {backgroundColor: color}]} />
@@ -79,6 +82,52 @@ export function SubscriptionIcon({size = 24}: {size?: number}) {
       </Button>
       <SubscriptionDetailsModal visible={open} onClose={() => setOpen(false)} />
     </>
+  )
+}
+
+/**
+ * حلقة رقيقة تدور ببطء حول أيقونة الساعة. الحركة على الخيط الأصلي
+ * (useNativeDriver) فلا تكلّف معالج JavaScript شيئًا ولا تُستهلك البطارية.
+ */
+function ClockRing({color, size}: {color: string; size: number}) {
+  const spin = useRef(new Animated.Value(0)).current
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(spin, {
+        toValue: 1,
+        duration: 7000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    )
+    loop.start()
+    return () => loop.stop()
+  }, [spin])
+
+  const rotate = spin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  })
+  const box = size + 12
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.ring,
+        {
+          width: box,
+          height: box,
+          borderRadius: box / 2,
+          borderColor: color + '33',
+          transform: [{rotate}],
+        },
+      ]}>
+      <View
+        style={[styles.ringDot, {backgroundColor: color, shadowColor: color}]}
+      />
+    </Animated.View>
   )
 }
 
@@ -225,6 +274,22 @@ function Row({
 }
 
 const styles = StyleSheet.create({
+  ring: {
+    position: 'absolute',
+    borderWidth: 1.5,
+    alignItems: 'center',
+  },
+  ringDot: {
+    position: 'absolute',
+    top: -2.5,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    shadowOpacity: 0.9,
+    shadowRadius: 4,
+    shadowOffset: {width: 0, height: 0},
+    elevation: 2,
+  },
   dot: {
     position: 'absolute',
     top: 0,

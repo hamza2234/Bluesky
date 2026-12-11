@@ -75,8 +75,16 @@ export function PhoneXWordmark() {
 }
 
 const styles = StyleSheet.create({
-  row: {flexDirection: 'row', alignItems: 'flex-end', marginTop: 10},
+  /* الاتجاه مثبّت LTR: الواجهة عربية RTL، ولولا التثبيت ظهرت الحروف معكوسة
+     (X e n o h P) لأن الصف يُرتَّب من اليمين. */
+  row: {
+    flexDirection: 'row',
+    direction: 'ltr',
+    alignItems: 'flex-end',
+    marginTop: 10,
+  },
   letter: {
+    writingDirection: 'ltr',
     color: BRAND_ORANGE,
     fontSize: 44,
     fontWeight: '900',

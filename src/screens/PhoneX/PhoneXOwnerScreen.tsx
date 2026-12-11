@@ -1,7 +1,6 @@
 import {View} from 'react-native'
 
 import {usePhoneX} from '#/features/phonex/usePhoneX'
-
 import {OwnerPanel} from './OwnerPanel'
 
 export function PhoneXOwnerScreen() {
