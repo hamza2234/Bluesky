@@ -11,8 +11,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 
-import {Text} from '#/components/Typography'
 import {BRAND_ORANGE} from '#/view/icons/Logo'
+import {Text} from '#/components/Typography'
 
 const WORD = ['P', 'h', 'o', 'n', 'e', 'X']
 const STAGGER = 55
@@ -60,9 +60,13 @@ function Letter({char, index}: {char: string; index: number}) {
 /**
  * شعار «PhoneX» المتحرك: الحروف تهبط واحدًا بعد الآخر وتثبت، ثم تطفو بهدوء.
  */
-export function PhoneXWordmark({size = 44}: {size?: number}) {
+export function PhoneXWordmark() {
   return (
-    <View style={styles.row} accessibilityLabel="PhoneX">
+    <View
+      style={styles.row}
+      accessibilityRole="image"
+      accessibilityLabel="PhoneX"
+      accessibilityHint="شعار التطبيق">
       {WORD.map((c, i) => (
         <Letter key={`${c}-${i}`} char={c} index={i} />
       ))}
