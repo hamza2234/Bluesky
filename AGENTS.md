@@ -690,3 +690,21 @@ Never upload to Google Play without explicit approval. Never modify
   after running `npx oxlint` and `npx jest __tests__/lib` manually.
 - Jest cannot import `#/state/preferences/feed-tuners` (RN/worklets). Pure rules
   live in `feedTunerRules.ts` so they stay unit-testable.
+
+## Schematics viewer & phonex feeds (Dec 2026)
+
+- `src/features/phonex/viewer-html.ts` is one HTML string with **two** script
+  blocks; `window.__engine` lives in the first, PDF state (`pages`,
+  `renderTile`) in the second. Test hooks: `__engine.setScale`, `__tile.*`.
+- Images render as a plain `<img>` at natural size (1 image px = 1 CSS px) — do
+  not go back to a canvas copy, that was the source of the blurry zoom.
+- PDF: base canvas at fit resolution (`MAXSIDE=3072`), then a device-resolution
+  **tile** of the visible area on zoom end (`renderTile`, capped 3072 px side).
+  Pages >2500 px away are freed (`canvas.width=1`) and re-render on return.
+- `src/features/phonex/maintenance.ts` is the only feed source for
+  `phonex|foryou` and `phonex|reels`: `searchPosts` with `sort:latest` over
+  Arabic maintenance words, filtered by Arabic+keyword, buffered in memory and
+  rotated per pull (`nextTurn`). Bluesky's discover/whats-hot caches for minutes
+  — that is why the old feeds looked frozen.
+- Reels prefetch on Home (`PrefetchReels`) so the screen never shows the
+  "no videos" text while loading.
