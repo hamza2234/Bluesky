@@ -436,7 +436,8 @@ export function SchematicsScreen({
           url={viewerUrl ?? ''}
           kind={viewerKind}
           title={viewerTitle}
-          watermark={handle ? `${handle} · ${did.slice(-6)}` : did}
+          /* لا علامة مائية فوق المخطط: المطلوب رؤية المخطط وحده. */
+          watermark=""
           fileKey={viewerKey ?? ''}
           onClose={() => setViewerUrl(null)}
           onReloadUrl={async (variant: number) => {

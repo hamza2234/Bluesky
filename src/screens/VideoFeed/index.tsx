@@ -1,5 +1,6 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
+  ActivityIndicator,
   I18nManager,
   type ListRenderItem,
   Pressable,
@@ -343,8 +344,15 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
   const followingV2Query = useFollowingV2PostFeedQuery(feedDesc, feedParams, {
     enabled: isFollowingV2,
   })
-  const {data, error, hasNextPage, isFetchingNextPage, fetchNextPage, refetch} =
-    isFollowingV2 ? followingV2Query : legacyQuery
+  const {
+    data,
+    error,
+    hasNextPage,
+    isFetchingNextPage,
+    isPending,
+    fetchNextPage,
+    refetch,
+  } = isFollowingV2 ? followingV2Query : legacyQuery
 
   const videos = useMemo(() => {
     let vids =
@@ -746,7 +754,16 @@ function Feed({reelsTab = 'you'}: {reelsTab?: 'you' | 'discover'}) {
             />
           }
           ListEmptyComponent={
-            isExhausted || (!hasNextPage && !isFetchingNextPage) ? (
+            /*
+             * أثناء أول تحميل لا نُظهر رسالة «لا توجد مقاطع»: تظهر لحظة ثم
+             * تختفي فتضلّل المستخدم. مؤشر دوّار فقط حتى تصل أول صفحة.
+             */
+            isPending || isFetchingNextPage ? (
+              <View
+                style={[a.flex_1, a.justify_center, a.align_center, {height}]}>
+                <ActivityIndicator size="large" color="#fff" />
+              </View>
+            ) : isExhausted || !hasNextPage ? (
               <View
                 style={[a.flex_1, a.justify_center, a.align_center, {height}]}>
                 <Text style={[a.text_md, a.text_center, {color: '#fff'}]}>

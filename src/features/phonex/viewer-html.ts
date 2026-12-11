@@ -190,6 +190,9 @@ const ENGINE = `
     zoomAt:zoomAt,setFitMode:function(m){fitMode=m;},setZoomEnd:function(f){onZoomEnd=f;},fail:fail,
     failText:failText,load:load,retry:retry,getW:function(){return W||window.innerWidth;},
     getH:function(){return availH();},
+    /* مقياس التكبير قابل للضبط من الاختبار الآلي. */
+    setScale:function(v){ s=v; apply(); },
+    getScale:function(){ return s; },
     /* تشخيص المقاسات الفعلية بعد الملاءمة — يُنسخ من شاشة الخطأ عند الحاجة. */
     diag:function(tag){ measure();
       var o={tag:tag,W:Math.round(W),H:Math.round(availH()),cw:cw,ch:ch,pw:pw,ph:ph,
@@ -272,39 +275,26 @@ ${ENGINE}
     if(!tried){ tried=true; E.retry(); } else E.fail();
   }
 
-  /* ---------- صورة: لوحة قماشية محدودة البعد ---------- */
-  var img=null, canvas=null, curW=0, curH=0, ctx=null;
-  function paintImage(need){
-    var nw=img.naturalWidth, nh=img.naturalHeight;
-    if(!nw||!nh) return;
-    var w=Math.min(nw, Math.max(1, Math.ceil(need*DPR)), MAXSIDE);
-    var h=Math.round(w*nh/nw);
-    if(h>MAXSIDE){ h=MAXSIDE; w=Math.round(h*nw/nh); }
-    w=Math.max(1,w); h=Math.max(1,h);
-    if(w===curW&&h===curH) return;
-    canvas.width=w; canvas.height=h;
-    ctx=canvas.getContext('2d');
-    ctx.drawImage(img,0,0,w,h);
-    curW=w; curH=h;
-    /* المقاس المعروض = المقاس الطبيعي (بحدّ أعلى) لا عرض الشاشة. */
-    canvas.style.width=cssW+'px';
-    canvas.style.height=cssH+'px';
-  }
+  /* ---------- صورة: العنصر الأصلي بدقته الكاملة ---------- */
+  var imgEl=null;
   function showImage(buf, kind){
-    img=new Image();
+    imgEl=new Image();
     var url=URL.createObjectURL(new Blob([buf],{type:mimeOf(kind)}));
-    img.onload=function(){
-      canvas=document.createElement('canvas');
-      var nw=img.naturalWidth, nh=img.naturalHeight;
-      var sc=Math.min(1, MAXCSS/nw);
-      cssW=Math.max(1,Math.round(nw*sc));
-      cssH=Math.max(1,Math.round(nh*sc));
-      canvas.style.width=cssW+'px';
-      canvas.style.height=cssH+'px';
-      paintImage(cssW);
+    imgEl.onload=function(){
+      var nw=imgEl.naturalWidth||1, nh=imgEl.naturalHeight||1;
+      /*
+       * 1 بكسل صورة = 1 بكسل CSS، والصورة الأصلية هي المعروضة لا نسخة مرسومة
+       * في لوحة قماشية محدودة بـ2048: تلك اللوحة كانت تُقرأ منها البكسلات عند
+       * التكبير فيظهر المخطط ضبابيًا ومشوّهًا. المتصفح الآن يعيد أخذ العينات
+       * من الملف الأصلي عند كل مقاس، فتبقى الدقة كاملة حتى أقصى تكبير.
+       */
+      imgEl.style.display='block';
+      imgEl.style.maxWidth='none';
+      imgEl.style.width=nw+'px';
+      imgEl.style.height=nh+'px';
       var wrap=document.createElement('div');
       wrap.style.position='relative';wrap.style.display='inline-block';wrap.style.lineHeight='0';
-      wrap.appendChild(canvas);
+      wrap.appendChild(imgEl);
       if(WM){var w=document.createElement('div');w.className='wm';
         var sp=document.createElement('span');sp.textContent=WM;w.appendChild(sp);wrap.appendChild(w);}
       E.content.appendChild(wrap);
@@ -312,52 +302,102 @@ ${ENGINE}
       E.setFitMode('page');E.fit();E.settle();E.diag('image');
       URL.revokeObjectURL(url);
     };
-    img.onerror=function(){ onErr({stage:'img'}); };
-    img.src=url;
-    E.setZoomEnd(function(){
-      if(!canvas) return;
-      paintImage(Math.ceil(cssW*E.getScale()));
-    });
+    imgEl.onerror=function(){ onErr({stage:'img'}); };
+    imgEl.src=url;
   }
 
-  /* ---------- PDF: صفحات في لوحات قماشية ---------- */
-  var doc=null, pages=[], timer=null;
-  function renderPage(i, quality){
-    var p=pages[i]; if(!p||p.rendering) return;
-    /*
-     * البكسلات المطلوبة = المقاس المعروض × كثافة الشاشة، بحدّ أقصى للذاكرة.
-     * لا ترتبط بمقاس CSS، فلا تُقصّ الصفحة مهما كان مقاسها الأصلي (A0 مثلًا).
-     */
-    var dispW=Math.max(1, p.cssW*Math.max(E.getScale(),0.05));
-    var pxW=Math.round(dispW*DPR*quality);
-    pxW=Math.max(64,Math.min(MAXSIDE,pxW));
+  /* ---------- PDF: صفحة أساسية + بلاطة بدقة الجهاز عند التكبير ---------- */
+  var doc=null, pages=[], timer=null, TILE_MAX=3072;
+  /*
+   * دقة الصفحة الأساسية: تكفي لعرض الصفحة كاملة داخل الشاشة، لا للتكبير.
+   * عند التكبير تُرسم «بلاطة» للمنطقة المرئية وحدها بدقة الجهاز الحقيقية،
+   * فيبقى النص والمسارات واضحة عند أي نسبة تكبير بدل أن تُمدّ بكسلات قليلة.
+   */
+  function baseQuality(p){
+    var dispW=Math.max(1,p.cssW*Math.max(E.getScale(),0.1));
+    var pxW=Math.max(64,Math.min(MAXSIDE,Math.round(dispW*DPR)));
     var pxH=Math.round(pxW*p.cssH/p.cssW);
-    if(pxH>MAXSIDE){ pxH=MAXSIDE; pxW=Math.max(64,Math.round(pxH*p.cssW/p.cssH)); }
-    var q=p.cssW>0?pxW/p.cssW:1;
-    if(p.renderedQuality&&p.renderedQuality>=q*0.98) return;
+    if(pxH>MAXSIDE){pxH=MAXSIDE;pxW=Math.max(64,Math.round(pxH*p.cssW/p.cssH));}
+    return {pxW:pxW,pxH:pxH,q:p.cssW>0?pxW/p.cssW:1};
+  }
+  function renderBase(i){
+    var p=pages[i]; if(!p||p.rendering) return;
+    var b=baseQuality(p);
+    if(p.renderedQuality&&p.renderedQuality>=b.q*0.98) return;
     p.rendering=true;
-    var vp=p.page.getViewport({scale:q});
+    var vp=p.page.getViewport({scale:b.q});
     var next=document.createElement('canvas');
     next.width=Math.max(1,Math.round(vp.width));
     next.height=Math.max(1,Math.round(vp.height));
+    next.style.display='block';
+    next.style.width=p.cssW+'px';
+    next.style.height=p.cssH+'px';
     p.page.render({canvasContext:next.getContext('2d'), viewport:vp}).promise.then(function(){
-      next.style.width=p.cssW+'px'; next.style.height=p.cssH+'px';
-      next.style.display='block';
       if(p.canvas&&p.canvas.parentNode) p.canvas.parentNode.replaceChild(next,p.canvas);
       p.canvas=next;
-      p.renderedQuality=q; p.rendering=false;
+      p.renderedQuality=b.q; p.rendering=false;
     }).catch(function(){ p.rendering=false; });
+  }
+  /* البلاطة: المنطقة المرئية فقط، ببكسل جهاز لكل نقطة صفحة. */
+  function renderTile(i){
+    var p=pages[i]; if(!p||p.tiling||!p.wrap) return;
+    var s=E.getScale(); if(!(s>0)) return;
+    var dev=s*DPR;
+    var baseQ=p.renderedQuality||0;
+    if(dev<=baseQ*1.15){                       /* الأساسية تكفي: لا بلاطة */
+      if(p.tile){ if(p.tile.parentNode) p.tile.parentNode.removeChild(p.tile); p.tile=null; }
+      return;
+    }
+    var st=E.stage.getBoundingClientRect();
+    var pr=p.wrap.getBoundingClientRect();
+    if(!pr.width||!pr.height) return;
+    var x0=(st.left-pr.left)/s, y0=(st.top-pr.top)/s;
+    var x1=x0+st.width/s, y1=y0+st.height/s;
+    x0=Math.max(0,Math.min(p.cssW,x0)); x1=Math.max(0,Math.min(p.cssW,x1));
+    y0=Math.max(0,Math.min(p.cssH,y0)); y1=Math.max(0,Math.min(p.cssH,y1));
+    if(x1-x0<2||y1-y0<2) return;
+    var mx=(x1-x0)*0.12, my=(y1-y0)*0.12;
+    x0=Math.max(0,x0-mx); y0=Math.max(0,y0-my);
+    x1=Math.min(p.cssW,x1+mx); y1=Math.min(p.cssH,y1+my);
+    var tw=(x1-x0)*dev, th=(y1-y0)*dev;
+    var k=Math.min(1, TILE_MAX/Math.max(tw,th));
+    var scale=dev*k;
+    p.tiling=true;
+    var vp=p.page.getViewport({scale:scale});
+    var cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round((x1-x0)*scale));
+    cv.height=Math.max(1,Math.round((y1-y0)*scale));
+    cv.style.position='absolute';
+    cv.style.left=x0+'px'; cv.style.top=y0+'px';
+    cv.style.width=(x1-x0)+'px'; cv.style.height=(y1-y0)+'px';
+    cv.style.pointerEvents='none';
+    var ctx=cv.getContext('2d');
+    ctx.translate(-x0*scale,-y0*scale);
+    p.page.render({canvasContext:ctx, viewport:vp}).promise.then(function(){
+      p.tiling=false;
+      if(p.tile&&p.tile.parentNode) p.tile.parentNode.removeChild(p.tile);
+      p.tile=cv; p.wrap.appendChild(cv);
+    }).catch(function(){ p.tiling=false; });
   }
   function renderVisible(q){
     if(!doc) return;
     var st=E.stage.getBoundingClientRect();
     for(var i=0;i<pages.length;i++){
       var r=pages[i].canvas.getBoundingClientRect();
-      if(r.bottom>st.top-600&&r.top<st.bottom+600) renderPage(i,q);
+      if(r.bottom>st.top-600&&r.top<st.bottom+600) renderBase(i);
     }
   }
-  function sharpNow(){ renderVisible(Math.min(3,Math.max(1.2,E.getScale()))); }
-  E.setZoomEnd(function(){ if(timer) clearTimeout(timer); timer=setTimeout(sharpNow,220); });
+  function sharpNow(){
+    if(!doc) return;
+    var st=E.stage.getBoundingClientRect();
+    for(var i=0;i<pages.length;i++){
+      var r=pages[i].canvas.getBoundingClientRect();
+      if(r.bottom>st.top-200&&r.top<st.bottom+200) renderTile(i);
+    }
+  }
+  E.setZoomEnd(function(){ if(timer) clearTimeout(timer); timer=setTimeout(sharpNow,180); });
+  /* مقابس الاختبار الآلي للبلاطة (السكربت الثاني يرى صفحات PDF). */
+  window.__tile={pages:pages,renderTile:renderTile,renderBase:renderBase};
 
   function showPdf(buf){
     pdfjsLib.getDocument({data:new Uint8Array(buf), disableRange:true, disableStream:true})
@@ -380,8 +420,9 @@ ${ENGINE}
                 if(WM){var w=document.createElement('div');w.className='wm';
                   var sp=document.createElement('span');sp.textContent=WM;w.appendChild(sp);wrap.appendChild(w);}
                 E.content.appendChild(wrap);
-                pages.push({page:pg,canvas:cv,cssW:Math.floor(vpCss.width),
-                  cssH:Math.floor(vpCss.height),renderedQuality:0,rendering:false});
+                pages.push({page:pg,canvas:cv,wrap:wrap,cssW:Math.floor(vpCss.width),
+                  cssH:Math.floor(vpCss.height),renderedQuality:0,rendering:false,
+                  tiling:false,tile:null});
               });
             })(n));
           }
@@ -392,8 +433,8 @@ ${ENGINE}
         E.msg.style.display='none';
         E.setFitMode('page');
         E.fit();E.settle();E.diag('pdf');
-        renderPage(0,1.6);
-        setTimeout(function(){renderVisible(1.2);},120);
+        renderBase(0);
+        setTimeout(function(){renderVisible(1);},120);
       })
       .catch(function(e){
         onErr({stage:'pdf', name:(e&&e.name)||'', msg:String((e&&e.message)||'').slice(0,90)});

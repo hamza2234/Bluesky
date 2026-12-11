@@ -28,7 +28,11 @@ import {
   type SavedFeedSourceInfo,
   usePinnedFeedsInfos,
 } from '#/state/queries/feed'
-import {type FeedDescriptor, type FeedParams} from '#/state/queries/post-feed'
+import {
+  type FeedDescriptor,
+  type FeedParams,
+  usePostFeedQuery,
+} from '#/state/queries/post-feed'
 import {usePreferencesQuery} from '#/state/queries/preferences'
 import {type UsePreferencesQueryResponse} from '#/state/queries/preferences/types'
 import {useSession} from '#/state/session'
@@ -53,6 +57,15 @@ import {useAnalytics} from '#/analytics'
 import {IS_NATIVE, IS_WEB} from '#/env'
 import {useDemoMode} from '#/storage/hooks/demo-mode'
 import {SupportFab} from '#/features/phonex/SupportFab'
+
+/**
+ * تحميل الريلز مسبقًا أثناء تصفّح الرئيسية: عند دخول الشاشة تكون الصفحة
+ * الأولى جاهزة في الذاكرة، فلا يظهر «لا توجد مقاطع» لحظة ثم تُعرض المقاطع.
+ */
+function PrefetchReels() {
+  usePostFeedQuery('phonex|reels' as unknown as FeedDescriptor, undefined)
+  return null
+}
 
 /** تاب واحد: «فور يو» يمزج منشورات التطبيق مع الاكتشاف و«Popular With Friends». */
 const FOR_YOU_DESCRIPTOR = 'phonex|foryou' as unknown as FeedDescriptor
@@ -114,6 +127,7 @@ export function HomeScreen(props: Props) {
   if (preferences && pinnedFeedInfos && !isPinnedFeedsLoading) {
     return (
       <Layout.Screen testID="HomeScreen" noInsetTop={IS_NATIVE}>
+        <PrefetchReels />
         <HomeHeaderModeProvider>
           <HomeScreenReady
             {...props}
