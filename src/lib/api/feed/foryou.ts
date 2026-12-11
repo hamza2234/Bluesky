@@ -69,8 +69,10 @@ export class ForYouFeedAPI implements FeedAPI {
     /* منشورات مستخدمي التطبيق تتقدّم الصفحة الأولى كما هي الحال الآن. */
     let poolRest: app.bsky.feed.defs.FeedViewPost[] = []
     if (fresh) {
+      /* المخزون المخزّن يكفي هنا: الجديد يأتي من البحث الحي، وإعادة جلب
+         12 مستخدمًا في كل سحب تُبطئ التحديث بلا فائدة. */
       const pool = await getPool(this.client, this.viewerDid, {
-        fresh: true,
+        fresh: false,
         signal,
       }).catch(() => [])
       for (const post of pool.slice(0, PINNED)) push({post})

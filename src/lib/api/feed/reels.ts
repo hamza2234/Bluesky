@@ -92,7 +92,7 @@ export class ReelsFeedAPI implements FeedAPI {
       this.buf.reset()
       this.pos = 0
       this.cycles = 0
-      await this.reloadPool(signal, true)
+      await this.reloadPool(signal, false)
     }
 
     const feed: app.bsky.feed.defs.FeedViewPost[] = []
@@ -124,7 +124,7 @@ export class ReelsFeedAPI implements FeedAPI {
       this.cycles++
       this.seen.clear()
       this.buf.reset()
-      await this.reloadPool(signal, true)
+      await this.reloadPool(signal, false)
       while (feed.length < limit && this.pos < this.order.length) {
         push(this.order[this.pos++])
       }
