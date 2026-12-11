@@ -108,6 +108,7 @@ export function SchematicsScreen({
   const [viewerUrl, setViewerUrl] = useState<string | null>(null)
   const [viewerKind, setViewerKind] = useState('')
   const [viewerTitle, setViewerTitle] = useState('')
+  const [viewerKey, setViewerKey] = useState<string | null>(null)
   const [opening, setOpening] = useState(false)
 
   const loadBrands = useCallback(async () => {
@@ -230,6 +231,7 @@ export function SchematicsScreen({
 
   const openFile = async (key: string) => {
     const p = pathParts(key)
+    setViewerKey(key)
     setViewerTitle(`${p.device} · ${p.category}`)
     setNote(null)
     setOpening(true)
@@ -414,6 +416,11 @@ export function SchematicsScreen({
           title={viewerTitle}
           watermark={handle ? `${handle} · ${did.slice(-6)}` : did}
           onClose={() => setViewerUrl(null)}
+          onReloadUrl={async () => {
+            if (!viewerKey) throw new Error('no key')
+            const t = await getFileToken(did, accessJwt, viewerKey)
+            return t.url
+          }}
         />
       </View>
     )

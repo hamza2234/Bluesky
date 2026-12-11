@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {Modal, Pressable, StyleSheet, Text, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {WebView} from 'react-native-webview'
@@ -14,6 +14,7 @@ export function SchematicViewer({
   watermark,
   kind = '',
   onClose,
+  onReloadUrl,
 }: {
   visible: boolean
   url: string
@@ -21,14 +22,41 @@ export function SchematicViewer({
   watermark: string
   kind?: string
   onClose: () => void
+  onReloadUrl?: () => Promise<string>
 }) {
   const T = phoneXText()
   const insets = useSafeAreaInsets()
   const [error, setError] = useState<string | null>(null)
+  const [activeUrl, setActiveUrl] = useState(url)
+  const [html, setHtml] = useState('')
+  const retries = useRef(0)
 
   useEffect(() => {
     setError(null)
+    setActiveUrl(url)
+    retries.current = 0
   }, [url])
+
+  useEffect(() => {
+    if (!visible || !activeUrl) return
+    setHtml(buildViewerHtml(activeUrl, watermark, kind, insets.bottom))
+  }, [visible, activeUrl, watermark, kind, insets.bottom])
+
+  const onMessage = async (raw: string) => {
+    if (raw !== 'retry' || retries.current >= 1 || !onReloadUrl) {
+      if (raw === 'retry' && retries.current >= 1) {
+        setError('تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.')
+      }
+      return
+    }
+    retries.current += 1
+    try {
+      const fresh = await onReloadUrl()
+      setActiveUrl(fresh)
+    } catch {
+      setError('تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.')
+    }
+  }
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -52,10 +80,10 @@ export function SchematicViewer({
           <View style={styles.center}>
             <Text style={[styles.error, {color: PX.danger}]}>{error}</Text>
           </View>
-        ) : visible && url ? (
+        ) : visible && activeUrl ? (
           <WebView
             originWhitelist={['*']}
-            source={{html: buildViewerHtml(url, watermark, kind, insets.bottom)}}
+            source={{html}}
             style={styles.web}
             javaScriptEnabled
             domStorageEnabled
@@ -63,6 +91,7 @@ export function SchematicViewer({
             setBuiltInZoomControls={false}
             setDisplayZoomControls={false}
             scalesPageToFit={false}
+            onMessage={e => void onMessage(e.nativeEvent.data)}
             onError={() => setError('تعذّر فتح المخطط. تحقق من الاتصال.')}
           />
         ) : null}

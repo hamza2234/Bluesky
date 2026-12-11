@@ -153,10 +153,14 @@ const ENGINE = `
   document.getElementById('in').onclick=function(){zoomAt(1.4,W/2,availH()/2);onZoomEnd();};
   document.getElementById('out').onclick=function(){zoomAt(1/1.4,W/2,availH()/2);onZoomEnd();};
   document.getElementById('fit').onclick=function(){doFit();onZoomEnd();};
-  function fail(t){ msg.style.display='flex'; msg.textContent=t; }
+  /* لا نعرض نص الخطأ التقني ولا الرابط للمستخدم أبدًا. */
+  function fail(){ msg.style.display='flex';
+    msg.textContent='تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.'; }
+  function retry(){ try{ if(window.ReactNativeWebView)
+    window.ReactNativeWebView.postMessage('retry'); }catch(e){} }
   var onZoomEnd=function(){};
   window.__engine={stage:stage,content:content,msg:msg,fit:doFit,fitPage:fitPage,fitWidth:fitWidth,
-    zoomAt:zoomAt,setFitMode:function(m){fitMode=m;},setZoomEnd:function(f){onZoomEnd=f;},fail:fail,
+    zoomAt:zoomAt,setFitMode:function(m){fitMode=m;},setZoomEnd:function(f){onZoomEnd=f;},fail:fail,retry:retry,
     /* إعادة الضبط تلقائيًا بعد تغيّر المقاس فقط ما لم يكبر/يحرّك المستخدم الصفحة */
     refit:function(){ if(!interacted) doFit(); else apply(); },
     /* بعض WebView لا يثبّت أبعاد الصفحة إلا بعد عدة إطارات، فنعيد الملاءمة
@@ -183,24 +187,49 @@ function imageHtml(url: string, watermark: string): string {
 ${ENGINE}
 <script>
 (function(){
-  var E=window.__engine;
+  var E=window.__engine, MAXSIDE=2048, LAYOUT=1000;
   var img=new Image();
+  var canvas=document.createElement('canvas');
+  var curW=0,curH=0, tried=false;
+  /*
+   * الصورة الكبيرة تُعرض عبر لوحة قماشية محدودة البعد بدل عنصر <img> بحجمه
+   * الأصلي: WebView على أندرويد يرفض الأنسجة التي تتجاوز حدّ العتاد فيقصّ
+   * الجزء الأيمن من الصورة. اللوحة الصغيرة تُعرض كاملة ثم يكبّرها الـCSS.
+   */
+  function paint(need){
+    var nw=img.naturalWidth, nh=img.naturalHeight;
+    if(!nw||!nh) return;
+    var w=Math.min(nw, Math.max(need, LAYOUT*(window.devicePixelRatio||1)), MAXSIDE);
+    var h=Math.round(w*nh/nw);
+    if(h>MAXSIDE){ h=MAXSIDE; w=Math.round(h*nw/nh); }
+    w=Math.max(1,w); h=Math.max(1,h);
+    if(w===curW&&h===curH) return;
+    canvas.width=w; canvas.height=h;
+    canvas.getContext('2d').drawImage(img,0,0,w,h);
+    curW=w; curH=h;
+    canvas.style.width=LAYOUT+'px';
+    canvas.style.height=(LAYOUT*nh/nw)+'px';
+  }
+  function onZoomEnd(){
+    paint(Math.ceil(LAYOUT*(window.devicePixelRatio||1)*Math.max(1,E.getScale())));
+  }
+  E.setZoomEnd(onZoomEnd);
   img.onload=function(){
-    /*
-     * الصورة الضخمة تتجاوز حدّ نسيج WebView فتظهر مناطق سوداء عند التكبير؛
-     * نقيّد العرض المرسوم ونترك التكبير للـ CSS.
-     */
-    if(img.naturalWidth>3000){img.style.width='3000px';img.style.height='auto';}
+    paint(LAYOUT*(window.devicePixelRatio||1));
     var wrap=document.createElement('div');
-    wrap.style.position='relative';wrap.style.display='inline-block';
-    wrap.appendChild(img);
+    wrap.style.position='relative';wrap.style.display='inline-block';wrap.style.lineHeight='0';
+    wrap.appendChild(canvas);
     if("${wm}"){var w=document.createElement('div');w.className='wm';
       var sp=document.createElement('span');sp.textContent="${wm}";w.appendChild(sp);wrap.appendChild(w);}
     E.content.appendChild(wrap);
     E.msg.style.display='none';
     E.setFitMode('page');E.fit();E.settle();
+    paint(Math.ceil(LAYOUT*(window.devicePixelRatio||1)*Math.max(1,E.getScale())));
   };
-  img.onerror=function(){E.fail('تعذّر فتح المخطط. تحقق من الاتصال.');};
+  img.onerror=function(){
+    if(!tried){ tried=true; E.retry(); }
+    else E.fail();
+  };
   img.src="${src}";
   window.addEventListener('resize',function(){E.refit();});
   window.addEventListener('orientationchange',function(){setTimeout(function(){E.refit();},250);});
@@ -306,17 +335,44 @@ ${ENGINE}
       E.settle();
       renderPage(0,2);
       setTimeout(function(){renderVisible(1.6);},120);
-    }).catch(function(e){E.fail('تعذّر عرض المخطط: '+(e&&e.message?e.message:'خطأ'));});
+    }).catch(function(){ if(!tried){ tried=true; E.retry(); } else E.fail(); });
   }
   window.addEventListener('resize',function(){E.refit();});
   window.addEventListener('orientationchange',function(){setTimeout(function(){E.refit();},250);});
   var WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  function boot(){
-    pdfjsLib.getDocument({url:"${pdfUrl}",withCredentials:false}).promise
-      .then(function(d){doc=d;start();})
-      .catch(function(e){E.fail('تعذّر فتح المخطط. '+(e&&e.message?e.message:''));});
+  var tried=false;
+  function imageFallback(){
+    /* بعض الملفات صور بامتداد pdf؛ نجرب عرضها كصورة قبل إعلان الفشل. */
+    var im=new Image();
+    im.onload=function(){
+      var wrap=document.createElement('div');
+      wrap.style.position='relative';wrap.style.display='inline-block';wrap.style.lineHeight='0';
+      im.style.display='block';
+      wrap.appendChild(im);
+      if("${wm}"){var w=document.createElement('div');w.className='wm';
+        var sp=document.createElement('span');sp.textContent="${wm}";w.appendChild(sp);wrap.appendChild(w);}
+      E.content.appendChild(wrap);
+      E.msg.style.display='none';
+      E.setFitMode('page');E.fit();E.settle();
+    };
+    im.onerror=function(){
+      if(!tried){ tried=true; E.retry(); } else E.fail();
+    };
+    im.src="${pdfUrl}";
   }
-  if(!window.pdfjsLib){E.fail('تعذّر تحميل العارض. تحقق من الاتصال.');return;}
+  function boot(){
+    pdfjsLib.getDocument({
+      url:"${pdfUrl}",
+      withCredentials:false,
+      /* طلب واحد كامل: الخادم يمنح رمزًا قصير العمر بعدد استخدامات محدود،
+         وطلبات النطاقات المتعددة تُستهلك الرمز فيظهر الملف ناقصًا أو يفشل. */
+      disableRange:true,
+      disableStream:true,
+    }).promise
+      .then(function(d){doc=d;start();})
+      .catch(function(){ imageFallback(); });
+  }
+  if(!window.pdfjsLib){ E.retry(); return; }
   fetch(WORKER).then(function(r){return r.text();}).then(function(t){
     pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([t],{type:'application/javascript'}));
     boot();

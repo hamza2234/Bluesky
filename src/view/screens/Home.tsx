@@ -54,30 +54,23 @@ import {IS_NATIVE, IS_WEB} from '#/env'
 import {useDemoMode} from '#/storage/hooks/demo-mode'
 import {SupportFab} from '#/features/phonex/SupportFab'
 
-const PHONE_FEED_DESCRIPTOR = 'phonex|phone' as unknown as FeedDescriptor
-const DISCOVER_DESCRIPTOR = DISCOVER_FEED_URI as unknown as FeedDescriptor
+/** تاب واحد: «فور يو» يمزج منشورات التطبيق مع الاكتشاف و«Popular With Friends». */
+const FOR_YOU_DESCRIPTOR = 'phonex|foryou' as unknown as FeedDescriptor
 
-const PHONE_FEED_INFO: FeedSourceInfo = {
+const FOR_YOU_INFO: FeedSourceInfo = {
   type: 'feed',
-  uri: PHONE_FEED_DESCRIPTOR,
-  feedDescriptor: PHONE_FEED_DESCRIPTOR,
+  uri: FOR_YOU_DESCRIPTOR,
+  feedDescriptor: FOR_YOU_DESCRIPTOR,
   route: {href: '#', name: 'Home', params: {}},
   cid: '',
   avatar: undefined,
-  displayName: 'هواتف',
+  displayName: 'فور يو',
   description: new RichText({text: ''}),
   creatorDid: '',
   creatorHandle: '',
   likeCount: undefined,
   likeUri: undefined,
   contentMode: undefined,
-}
-
-const DISCOVER_FEED_INFO: FeedSourceInfo = {
-  ...PHONE_FEED_INFO,
-  uri: DISCOVER_DESCRIPTOR,
-  feedDescriptor: DISCOVER_DESCRIPTOR,
-  displayName: 'اكتشاف',
 }
 
 type Props = NativeStackScreenProps<HomeTabNavigatorParams, 'Home' | 'Start'>
@@ -151,12 +144,7 @@ function HomeScreenReady({
 }) {
   const {i18n} = useLingui()
   const ax = useAnalytics()
-  // الرئيسية تبويبان فقط: هواتف واكتشاف. التوافقات والمخططات لهما أيقونتان
-  // مستقلتان في شريط التنقل، فلا يُكرَّران هنا.
-  const allFeeds = useMemo(
-    () => [PHONE_FEED_DESCRIPTOR, DISCOVER_DESCRIPTOR],
-    [],
-  )
+  const allFeeds = useMemo(() => [FOR_YOU_DESCRIPTOR], [])
   const maybeRawSelectedFeed: FeedDescriptor = useSelectedFeed() ?? allFeeds[0]
   const setSelectedFeed = useSetSelectedFeed()
   const maybeFoundIndex = allFeeds.indexOf(maybeRawSelectedFeed)
@@ -166,13 +154,7 @@ function HomeScreenReady({
     selectedIndex > 2 ? pinnedFeedInfos[selectedIndex - 3] : undefined
   const requestNotificationsPermission = useRequestNotificationsPermission()
 
-  useSetTitle(
-    selectedIndex === 0
-      ? 'هواتف'
-      : selectedFeedInfo
-        ? getLocalizedFeedName(selectedFeedInfo, i18n)
-        : 'اكتشاف',
-  )
+  useSetTitle(selectedFeedInfo ? getLocalizedFeedName(selectedFeedInfo, i18n) : 'فور يو')
   useOTAUpdates()
 
   useEffect(() => {
@@ -284,10 +266,7 @@ function HomeScreenReady({
           {...props}
           testID="homeScreenFeedTabs"
           onPressSelected={onPressSelected}
-          feeds={[
-            {displayName: 'هواتف', uri: PHONE_FEED_DESCRIPTOR},
-            {displayName: 'اكتشاف', uri: DISCOVER_DESCRIPTOR},
-          ]}
+          feeds={[{displayName: 'فور يو', uri: FOR_YOU_DESCRIPTOR}]}
         />
       )
     },
@@ -351,22 +330,13 @@ function HomeScreenReady({
       onPageScrollStateChanged={onPageScrollStateChanged}
       renderTabBar={renderTabBar}>
       <FeedPage
-        key="phoneFeedPage"
-        testID="phoneFeedPage"
-        isPageFocused={maybeSelectedFeed === PHONE_FEED_DESCRIPTOR}
-        isPageAdjacent={Math.abs(selectedIndex - 0) === 1}
-        feed={PHONE_FEED_DESCRIPTOR}
+        key="forYouFeedPage"
+        testID="forYouFeedPage"
+        isPageFocused={maybeSelectedFeed === FOR_YOU_DESCRIPTOR}
+        isPageAdjacent={false}
+        feed={FOR_YOU_DESCRIPTOR}
         renderEmptyState={renderCustomFeedEmptyState}
-        feedInfo={PHONE_FEED_INFO}
-      />
-      <FeedPage
-        key="discoverFeedPage"
-        testID="discoverFeedPage"
-        isPageFocused={maybeSelectedFeed === DISCOVER_DESCRIPTOR}
-        isPageAdjacent={Math.abs(selectedIndex - 1) === 1}
-        feed={DISCOVER_DESCRIPTOR}
-        renderEmptyState={renderCustomFeedEmptyState}
-        feedInfo={DISCOVER_FEED_INFO}
+        feedInfo={FOR_YOU_INFO}
       />
     </Pager>
   ) : (

@@ -10,6 +10,7 @@ import {
 } from '#/features/phonex/app-feed'
 import {type app} from '#/lexicons'
 import {CustomFeedAPI} from './custom'
+import {POPULAR_WITH_FRIENDS} from './foryou'
 import {type FeedAPI, type FeedAPIResponse} from './types'
 
 /** حدّ مقاطع الحساب في الصفحة؛ الزائد يُؤجَّل ولا يُحذف. */
@@ -18,8 +19,8 @@ const PER_AUTHOR = 2
 /** مقاطع صاحب الجهاز تظهر أكثر. */
 const OWN_PER_AUTHOR = 10
 
-/** بادئة مؤشر «فور يو» الداخلي. */
-const INNER = 'd:'
+/** بادئة المؤشر المركّب (اكتشاف + Popular With Friends). */
+const INNER = 'r:'
 
 /** أقصى عدد صفحات تُجلب في الطلب الواحد بحثًا عن مقاطع. */
 const MAX_PAGES = 5
@@ -44,6 +45,8 @@ export class ReelsFeedAPI implements FeedAPI {
   client: Client
   viewerDid?: string
   private inner: CustomFeedAPI
+  private friends: CustomFeedAPI
+  private friendsCursor: string | undefined
   private turn = nextTurn()
   private order: PostView[] | null = null
   private pos = 0
@@ -58,6 +61,10 @@ export class ReelsFeedAPI implements FeedAPI {
     this.inner = new CustomFeedAPI({
       client,
       feedParams: {feed: PROD_DEFAULT_FEED('whats-hot') as AtUriString},
+    })
+    this.friends = new CustomFeedAPI({
+      client,
+      feedParams: {feed: POPULAR_WITH_FRIENDS},
     })
   }
 
@@ -81,7 +88,14 @@ export class ReelsFeedAPI implements FeedAPI {
     signal?: AbortSignal
   }): Promise<FeedAPIResponse> {
     if (cursor?.startsWith(INNER)) {
-      this.innerCursor = cursor.slice(INNER.length) || undefined
+      try {
+        const v = JSON.parse(cursor.slice(INNER.length)) as {d?: string; f?: string}
+        this.innerCursor = v.d || undefined
+        this.friendsCursor = v.f || undefined
+      } catch {
+        this.innerCursor = undefined
+        this.friendsCursor = undefined
+      }
     }
 
     if (!this.order) {
@@ -115,41 +129,53 @@ export class ReelsFeedAPI implements FeedAPI {
         continue
       }
 
-      let res: FeedAPIResponse
-      try {
-        res = await this.inner.fetch({
-          cursor: this.innerCursor,
-          limit,
-          signal,
-        })
-      } catch {
-        break
+      const [a, b] = await Promise.all([
+        this.inner
+          .fetch({cursor: this.innerCursor, limit, signal})
+          .catch(() => null),
+        this.friends
+          .fetch({
+            cursor: this.friendsCursor,
+            limit: Math.max(3, Math.ceil(limit / 2)),
+            signal,
+          })
+          .catch(() => null),
+      ])
+      if (!a && !b) break
+
+      const pick = (res: FeedAPIResponse | null) =>
+        res
+          ? res.feed.filter(
+              item => hasVideo(item.post) && !this.seen.has(item.post.uri),
+            )
+          : []
+      const va = pick(a)
+      const vb = pick(b)
+      /* مقطع من الاكتشاف ثم مقطع من «Popular With Friends» بالتبادل. */
+      const merged: app.bsky.feed.defs.FeedViewPost[] = []
+      for (let i = 0; i < Math.max(va.length, vb.length); i++) {
+        if (i < va.length) merged.push(va[i])
+        if (i < vb.length) merged.push(vb[i])
       }
+      for (const item of merged) this.seen.add(item.post.uri)
+      this.buffer.push(...merged)
+      this.innerCursor = a?.cursor
+      this.friendsCursor = b?.cursor
 
-      const videos = res.feed.filter(
-        item => hasVideo(item.post) && !this.seen.has(item.post.uri),
-      )
-      for (const item of videos) this.seen.add(item.post.uri)
-      this.buffer.push(...videos)
-      this.innerCursor = res.cursor
-
-      if (!res.cursor) {
-        if (
-          videos.length === 0 &&
-          this.buffer.length === 0 &&
-          this.cycles > 0
-        ) {
+      if (!a?.cursor && !b?.cursor) {
+        if (merged.length === 0 && this.buffer.length === 0 && this.cycles > 0) {
           break
         }
         this.cycles++
         this.innerCursor = undefined
+        this.friendsCursor = undefined
         // دورة جديدة: نسمح بتكرار المقاطع حتى لا تنتهي الريلز.
         this.seen.clear()
       }
     }
 
     return {
-      cursor: INNER + (this.innerCursor ?? ''),
+      cursor: INNER + JSON.stringify({d: this.innerCursor ?? '', f: this.friendsCursor ?? ''}),
       feed,
     }
   }

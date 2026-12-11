@@ -3,8 +3,9 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 import {View} from 'react-native'
 
+import {PhoneXWordmark} from '#/features/phonex/PhoneXWordmark'
 import {useHaptics} from '#/lib/haptics'
-import {Logo} from '#/view/icons/Logo'
+import {BRAND_ORANGE, Logo} from '#/view/icons/Logo'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {Text} from '#/components/Typography'
@@ -25,14 +26,8 @@ export function NativeSplashScreen({
       testID="signinOrCreateAccount"
       style={[a.flex_1, a.align_center, a.justify_center, a.px_xl]}>
       <View style={[a.align_center, {gap: 10, marginBottom: 56}]}>
-        <Logo width={92} fill={t.palette.primary_500} />
-        <Text
-          style={[
-            t.atoms.text,
-            {fontSize: 40, fontWeight: '800', letterSpacing: 1, marginTop: 6},
-          ]}>
-          PhoneX
-        </Text>
+        <Logo width={92} fill={BRAND_ORANGE} allowVariants={false} />
+        <PhoneXWordmark />
         <Text
           style={[
             t.atoms.text_contrast_medium,
