@@ -99,6 +99,8 @@ const ENGINE = `
      الملاءمة، فلا يظهر أي جزء مقصوصًا مهما تغيّر المقاس. */
   function guard(){
     measure();
+    /* لا نُلغي تكبير المستخدم: التقييد في apply() يمنع خروج المحتوى أصلًا. */
+    if(interacted) return;
     if(pw&&ph&&(cw*s>W+1||ch*s>availH()+1)) doFit();
   }
   function zoomAt(f,cx,cy){ interacted=true;
