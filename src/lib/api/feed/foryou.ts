@@ -1,7 +1,7 @@
 import {type AtUriString, type Client} from '@atproto/lex'
 
 import {PROD_DEFAULT_FEED} from '#/lib/constants'
-import {getPool, nextTurn, rotate} from '#/features/phonex/app-feed'
+import {getPool, nextTurn} from '#/features/phonex/app-feed'
 import {groupByBrand, postText} from '#/features/phonex/brand-group'
 import {app} from '#/lexicons'
 import {CustomFeedAPI} from './custom'
@@ -25,6 +25,12 @@ const LATEST_QUERIES = ['ايفون', 'سامسونج', 'شاومي', 'هواو�
 const INNER = 'd:'
 
 type Cursor = {d?: string; f?: string; t?: string; s?: string; q?: number}
+
+function postTime(post: app.bsky.feed.defs.PostView): number {
+  const rec = post?.record as {createdAt?: string} | undefined
+  const at = Date.parse(rec?.createdAt || '')
+  return Number.isFinite(at) ? at : Date.parse(post?.indexedAt || '') || 0
+}
 
 function encodeCursor(c: Cursor): string {
   return (
@@ -154,7 +160,7 @@ export class ForYouFeedAPI implements FeedAPI {
         signal,
       }).catch(() => [])
       pinned = pool.slice(0, PINNED).map(post => ({post}))
-      poolRest = rotate(pool.slice(PINNED), qIndex).map(post => ({post}))
+      poolRest = pool.slice(PINNED).map(post => ({post}))
     }
 
     const out: app.bsky.feed.defs.FeedViewPost[] = []
@@ -167,44 +173,28 @@ export class ForYouFeedAPI implements FeedAPI {
 
     for (const item of pinned) push(item)
 
-    const d = discover.feed ?? []
-    const f = friends.feed ?? []
-    const t = following.feed ?? []
-    const s = latest.feed ?? []
-    let di = 0
-    let fi = 0
-    let ti = 0
-    let si = 0
-    let ri = 0
+    /*
+     * بعد المثبّتة نُرتّب الباقي بالأحدث أولًا: المصادر الرسمية مُخزَّنة عند
+     * Bluesky، فإن خلطناها بنسب ثابتة بقي الجديد في مكان متأخّر فبدا السحب
+     * بلا أثر. الترتيب الزمني يُظهر أي منشور جديد مباشرة تحت المثبّتة.
+     */
+    const rest: app.bsky.feed.defs.FeedViewPost[] = []
+    const pushRest = (item: app.bsky.feed.defs.FeedViewPost) => {
+      const uri = item.post?.uri
+      if (!uri || this.seen.has(uri)) return
+      this.seen.add(uri)
+      rest.push(item)
+    }
+    for (const item of poolRest) pushRest(item)
+    for (const item of discover.feed ?? []) pushRest(item)
+    for (const item of friends.feed ?? []) pushRest(item)
+    for (const item of following.feed ?? []) pushRest(item)
+    for (const item of latest.feed ?? []) pushRest(item)
 
-    while (
-      out.length < limit &&
-      (di < d.length ||
-        fi < f.length ||
-        ti < t.length ||
-        si < s.length ||
-        ri < poolRest.length)
-    ) {
-      for (let k = 0; k < DISCOVER_PER_FRIEND && di < d.length; k++) {
-        if (out.length >= limit) break
-        push(d[di++])
-      }
-      if (fi < f.length && out.length < limit) push(f[fi++])
-      if (ti < t.length && out.length < limit) push(t[ti++])
-      if (ri < poolRest.length && out.length < limit) push(poolRest[ri++])
-      if (si < s.length && out.length < limit) push(s[si++])
-      if (
-        di >= d.length &&
-        fi >= f.length &&
-        ti >= t.length &&
-        si >= s.length &&
-        ri >= poolRest.length
-      ) {
-        break
-      }
-      if (fi >= f.length && ti >= t.length && si >= s.length) {
-        while (di < d.length && out.length < limit) push(d[di++])
-      }
+    rest.sort((a, b) => postTime(b.post) - postTime(a.post))
+    for (const item of rest) {
+      if (out.length >= limit) break
+      push(item)
     }
 
     return {

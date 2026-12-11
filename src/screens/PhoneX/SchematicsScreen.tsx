@@ -26,6 +26,23 @@ import {SchematicViewer} from '#/features/phonex/SchematicViewer'
 import {SupportFab} from '#/features/phonex/SupportFab'
 import {accentColor, palette, PX} from '#/features/phonex/theme'
 
+/**
+ * صيغ بديلة لمفتاح الملف: بعض الملفات فُهرست بأسماء مُرمَّزة (مسافات أو حروف
+ * عربية بصيغة %XX) فيعود الخادم بـ«غير موجود» رغم وجودها. نجرب المفكوك أولًا.
+ */
+function keyVariantsFor(key: string): string[] {
+  const out = [key]
+  if (key.includes('%')) {
+    try {
+      const dec = decodeURIComponent(key)
+      if (dec && dec !== key) out.push(dec)
+    } catch {
+      /* ترميز تالف: نبقى على المفتاح الأصلي. */
+    }
+  }
+  return out
+}
+
 const NAMES: Record<string, string> = {
   APPLE: 'Apple',
   XIAOMI: 'Xiaomi',
@@ -109,6 +126,7 @@ export function SchematicsScreen({
   const [viewerKind, setViewerKind] = useState('')
   const [viewerTitle, setViewerTitle] = useState('')
   const [viewerKey, setViewerKey] = useState<string | null>(null)
+  const [keyVariants, setKeyVariants] = useState<string[]>([])
   const [opening, setOpening] = useState(false)
 
   const loadBrands = useCallback(async () => {
@@ -232,6 +250,7 @@ export function SchematicsScreen({
   const openFile = async (key: string) => {
     const p = pathParts(key)
     setViewerKey(key)
+    setKeyVariants(keyVariantsFor(key))
     setViewerTitle(`${p.device} · ${p.category}`)
     setNote(null)
     setOpening(true)
@@ -415,10 +434,12 @@ export function SchematicsScreen({
           kind={viewerKind}
           title={viewerTitle}
           watermark={handle ? `${handle} · ${did.slice(-6)}` : did}
+          fileKey={viewerKey ?? ''}
           onClose={() => setViewerUrl(null)}
-          onReloadUrl={async () => {
-            if (!viewerKey) throw new Error('no key')
-            const t = await getFileToken(did, accessJwt, viewerKey)
+          onReloadUrl={async (variant: number) => {
+            const key = keyVariants[variant] ?? keyVariants[0]
+            if (!key) throw new Error('no key')
+            const t = await getFileToken(did, accessJwt, key)
             return t.url
           }}
         />

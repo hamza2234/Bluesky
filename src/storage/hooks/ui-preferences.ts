@@ -17,7 +17,7 @@ export function useAccentColor() {
 
 export function useNoteLayout() {
   const [value, setValue] = useStorage(device, ['noteLayout'])
-  return [value ?? 'full_width', setValue] as const
+  return [value ?? 'edge_to_edge', setValue] as const
 }
 
 export function useChatLayout() {

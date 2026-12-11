@@ -1,8 +1,8 @@
 import {useEffect, useRef, useState} from 'react'
-import * as Clipboard from 'expo-clipboard'
 import {Modal, Pressable, StyleSheet, Text, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {WebView} from 'react-native-webview'
+import * as Clipboard from 'expo-clipboard'
 
 import {phoneXText} from './i18n'
 import {PX} from './theme'
@@ -14,6 +14,7 @@ export function SchematicViewer({
   title,
   watermark,
   kind = '',
+  fileKey = '',
   onClose,
   onReloadUrl,
 }: {
@@ -22,8 +23,10 @@ export function SchematicViewer({
   title?: string
   watermark: string
   kind?: string
+  fileKey?: string
   onClose: () => void
-  onReloadUrl?: () => Promise<string>
+  /** variant 0 = نفس المفتاح، 1 = صيغة بديلة عند «غير موجود». */
+  onReloadUrl?: (variant: number) => Promise<string>
 }) {
   const T = phoneXText()
   const insets = useSafeAreaInsets()
@@ -45,24 +48,35 @@ export function SchematicViewer({
   }, [visible, activeUrl, watermark, kind, insets.bottom])
 
   const onMessage = async (raw: string) => {
-    if (raw.startsWith('diag:')) {
-      setDiag(raw.slice(5))
+    if (raw.startsWith('diag:') || raw.startsWith('fit:')) {
+      setDiag(raw)
       return
     }
-    if (raw !== 'retry' || retries.current >= 1 || !onReloadUrl) {
-      if (raw === 'retry' && retries.current >= 1) {
-        setError('تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.')
-      }
+    if (raw !== 'retry' && raw !== 'missing') return
+    const missing = raw === 'missing'
+    if (retries.current >= 1 || !onReloadUrl) {
+      setError(
+        missing
+          ? 'هذا الملف غير متوفر على الخادم حاليًا. جرّب ملفًا آخر أو أبلغ الدعم.'
+          : 'تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.',
+      )
       return
     }
     retries.current += 1
     try {
-      const fresh = await onReloadUrl()
+      /* «غير موجود»: نجرّب صيغة مفتاح أخرى (ترميز مختلف) قبل الاستسلام. */
+      const fresh = await onReloadUrl(missing ? 1 : 0)
       setActiveUrl(fresh)
     } catch {
-      setError('تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.')
+      setError(
+        missing
+          ? 'هذا الملف غير متوفر على الخادم حاليًا. جرّب ملفًا آخر أو أبلغ الدعم.'
+          : 'تعذّر فتح المخطط الآن. أعد المحاولة بعد قليل.',
+      )
     }
   }
+
+  const details = () => [fileKey ? `key=${fileKey}` : '', diag].filter(Boolean).join(' ')
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -88,7 +102,7 @@ export function SchematicViewer({
             {diag ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => void Clipboard.setStringAsync(diag)}
+                onPress={() => void Clipboard.setStringAsync(details())}
                 style={styles.diagBtn}>
                 <Text style={styles.diagText}>نسخ تفاصيل المشكلة</Text>
               </Pressable>

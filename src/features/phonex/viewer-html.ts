@@ -5,8 +5,6 @@ function jsString(value: string): string {
     .replace(/\r?\n/g, ' ')
 }
 
-const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif'])
-
 /**
  * محرّك العرض: يبدأ بأفضل ملاءمة للصفحة (كاملة داخل الشاشة)، ثم تكبير
  * بإصبعين حتى 64×، سحب مع تقييد صارم يمنع خروج المحتوى عن الشاشة، نقر
@@ -51,7 +49,7 @@ const ENGINE = `
       pct=document.getElementById('pct'), msg=document.getElementById('msg'),
       hud=document.getElementById('hud');
   var s=1, tx=0, ty=0, W=0, H=0, cw=0, ch=0, pw=0, ph=0,
-      MIN=0.05, MAX=64, fitScale=1, interacted=false, fitMode='page';
+      MIN=0.02, MAX=64, fitScale=1, interacted=false, fitMode='page';
   /* ارتفاع شريط الأزرار يُقاس لا يُفترض، حتى لا يغطّي أسفل الصفحة. */
   function availH(){ var hh=hud?hud.offsetHeight:0;
     return Math.max(120,(H||window.innerHeight)-hh); }
@@ -97,6 +95,12 @@ const ENGINE = `
   function fitWidth(){ measure(); if(!pw) return;
     s=W/pw; fitScale=s; tx=0; ty=0; apply(); }
   function doFit(){ if(fitMode==='width') fitWidth(); else fitPage(); }
+  /* شبكة أمان: إن بقي المحتوى أعرض أو أطول من المساحة بعد أي حساب نعيد
+     الملاءمة، فلا يظهر أي جزء مقصوصًا مهما تغيّر المقاس. */
+  function guard(){
+    measure();
+    if(pw&&ph&&(cw*s>W+1||ch*s>availH()+1)) doFit();
+  }
   function zoomAt(f,cx,cy){ interacted=true;
     var ns=Math.min(MAX,s*f);
     /* التصغير إلى ما دون الملاءمة يعود تلقائيًا إلى الملاءمة الكاملة، فلا
@@ -183,6 +187,13 @@ const ENGINE = `
   window.__engine={stage:stage,content:content,msg:msg,fit:doFit,fitPage:fitPage,fitWidth:fitWidth,
     zoomAt:zoomAt,setFitMode:function(m){fitMode=m;},setZoomEnd:function(f){onZoomEnd=f;},fail:fail,
     failText:failText,load:load,retry:retry,getW:function(){return W||window.innerWidth;},
+    getH:function(){return availH();},
+    /* تشخيص المقاسات الفعلية بعد الملاءمة — يُنسخ من شاشة الخطأ عند الحاجة. */
+    diag:function(tag){ measure();
+      var o={tag:tag,W:Math.round(W),H:Math.round(availH()),cw:cw,ch:ch,pw:pw,ph:ph,
+        s:Number(s.toFixed(3)),right:Math.round(tx+cw*s),bottom:Math.round(ty+ch*s)};
+      try{ if(window.ReactNativeWebView)
+        window.ReactNativeWebView.postMessage('fit:'+JSON.stringify(o)); }catch(e){} },
     /* إعادة الضبط تلقائيًا بعد تغيّر المقاس فقط ما لم يكبر/يحرّك المستخدم الصفحة */
     refit:function(){ if(!interacted) doFit(); else apply(); },
     /* بعض WebView لا يثبّت أبعاد الصفحة إلا بعد عدة إطارات، فنعيد الملاءمة
@@ -196,11 +207,19 @@ const ENGINE = `
     setInset:function(px){ document.documentElement.style.setProperty('--sb',(px||0)+'px'); },
     getPage:function(){ return content.firstElementChild; },
     getScale:function(){return s;}};
+  /*
+   * أي تغيّر في مقاس المحتوى (صفحة وصلت متأخرة، إعادة رسم بدقة أعلى، دوران
+   * الشاشة) يُعيد الملاءمة ما لم يكن المستخدم قد كبّر بنفسه. هذا يُغلق باب
+   * القصّ نهائيًا: العرض يتبع المحتوى الفعلي لا لحظة التحميل.
+   */
+  if(window.ResizeObserver){
+    try{ new ResizeObserver(function(){ guard(); }).observe(content); }catch(e){}
+  }
 })();
 </script>
 `
 
-function viewerHtml(url: string, watermark: string, bottomInset: number): string {
+function viewerHtml(url: string, watermark: string): string {
   const src = jsString(url)
   const wm = jsString(watermark)
   return `<!doctype html>
@@ -212,7 +231,7 @@ ${ENGINE}
 <script>
 (function(){
   var E=window.__engine, URL_="${src}", WM="${wm}";
-  var MAXSIDE=2048, LAYOUT=1000, tried=false;
+  var MAXSIDE=2048, MAXCSS=2400, tried=false;
   var DPR=Math.min(window.devicePixelRatio||1,3);
 
   function post(m){ try{ if(window.ReactNativeWebView)
@@ -241,6 +260,13 @@ ${ENGINE}
 
   function onErr(d){
     diag(d);
+    if(d.stage==='fetch'&&d.status===404){
+      /* الملف غير موجود في التخزين — رمز جديد لا ينفع، فنُبلّغ التطبيق. */
+      try{ if(window.ReactNativeWebView)
+        window.ReactNativeWebView.postMessage('missing'); }catch(e){}
+      E.failText('هذا الملف غير متوفر على الخادم حاليًا. جرّب ملفًا آخر أو أبلغ الدعم.');
+      return;
+    }
     if(!tried){ tried=true; E.retry(); } else E.fail();
   }
 
@@ -249,7 +275,7 @@ ${ENGINE}
   function paintImage(need){
     var nw=img.naturalWidth, nh=img.naturalHeight;
     if(!nw||!nh) return;
-    var w=Math.min(nw, Math.max(need, LAYOUT*DPR), MAXSIDE);
+    var w=Math.min(nw, Math.max(1, Math.ceil(need*DPR)), MAXSIDE);
     var h=Math.round(w*nh/nw);
     if(h>MAXSIDE){ h=MAXSIDE; w=Math.round(h*nw/nh); }
     w=Math.max(1,w); h=Math.max(1,h);
@@ -258,15 +284,22 @@ ${ENGINE}
     ctx=canvas.getContext('2d');
     ctx.drawImage(img,0,0,w,h);
     curW=w; curH=h;
-    canvas.style.width=LAYOUT+'px';
-    canvas.style.height=(LAYOUT*nh/nw)+'px';
+    /* المقاس المعروض = المقاس الطبيعي (بحدّ أعلى) لا عرض الشاشة. */
+    canvas.style.width=cssW+'px';
+    canvas.style.height=cssH+'px';
   }
   function showImage(buf, kind){
     img=new Image();
     var url=URL.createObjectURL(new Blob([buf],{type:mimeOf(kind)}));
     img.onload=function(){
       canvas=document.createElement('canvas');
-      paintImage(LAYOUT*DPR);
+      var nw=img.naturalWidth, nh=img.naturalHeight;
+      var sc=Math.min(1, MAXCSS/nw);
+      cssW=Math.max(1,Math.round(nw*sc));
+      cssH=Math.max(1,Math.round(nh*sc));
+      canvas.style.width=cssW+'px';
+      canvas.style.height=cssH+'px';
+      paintImage(cssW);
       var wrap=document.createElement('div');
       wrap.style.position='relative';wrap.style.display='inline-block';wrap.style.lineHeight='0';
       wrap.appendChild(canvas);
@@ -274,46 +307,43 @@ ${ENGINE}
         var sp=document.createElement('span');sp.textContent=WM;w.appendChild(sp);wrap.appendChild(w);}
       E.content.appendChild(wrap);
       E.msg.style.display='none';
-      E.setFitMode('page');E.fit();E.settle();
-      paintImage(Math.ceil(LAYOUT*DPR*Math.max(1,E.getScale())));
+      E.setFitMode('page');E.fit();E.settle();E.diag('image');
       URL.revokeObjectURL(url);
     };
     img.onerror=function(){ onErr({stage:'img'}); };
     img.src=url;
     E.setZoomEnd(function(){
       if(!canvas) return;
-      paintImage(Math.ceil(LAYOUT*DPR*Math.max(1,E.getScale())));
+      paintImage(Math.ceil(cssW*E.getScale()));
     });
   }
 
   /* ---------- PDF: صفحات في لوحات قماشية ---------- */
-  var doc=null, pages=[], base=1, timer=null;
+  var doc=null, pages=[], timer=null;
   function renderPage(i, quality){
     var p=pages[i]; if(!p||p.rendering) return;
-    var qEff=Math.min(quality,6,MAXSIDE/Math.max(1,p.cssW*DPR),MAXSIDE/Math.max(1,p.cssH*DPR));
-    if(!(qEff>0)) return;
-    if(p.renderedQuality&&p.renderedQuality>=qEff*0.98) return;
-    var w=Math.max(1,Math.floor(p.cssW*qEff*DPR));
-    var h=Math.max(1,Math.floor(p.cssH*qEff*DPR));
+    /*
+     * البكسلات المطلوبة = المقاس المعروض × كثافة الشاشة، بحدّ أقصى للذاكرة.
+     * لا ترتبط بمقاس CSS، فلا تُقصّ الصفحة مهما كان مقاسها الأصلي (A0 مثلًا).
+     */
+    var dispW=Math.max(1, p.cssW*Math.max(E.getScale(),0.05));
+    var pxW=Math.round(dispW*DPR*quality);
+    pxW=Math.max(64,Math.min(MAXSIDE,pxW));
+    var pxH=Math.round(pxW*p.cssH/p.cssW);
+    if(pxH>MAXSIDE){ pxH=MAXSIDE; pxW=Math.max(64,Math.round(pxH*p.cssW/p.cssH)); }
+    var q=p.cssW>0?pxW/p.cssW:1;
+    if(p.renderedQuality&&p.renderedQuality>=q*0.98) return;
     p.rendering=true;
-    var vp=p.page.getViewport({scale:qEff});
-    var off=document.createElement('canvas');
-    off.width=w; off.height=h;
-    var octx=off.getContext('2d');
-    p.page.render({
-      canvasContext:octx,
-      viewport:vp,
-      transform: DPR!==1?[DPR,0,0,DPR,0,0]:null,
-    }).promise.then(function(){
-      var next=document.createElement('canvas');
-      next.width=off.width; next.height=off.height;
+    var vp=p.page.getViewport({scale:q});
+    var next=document.createElement('canvas');
+    next.width=Math.max(1,Math.round(vp.width));
+    next.height=Math.max(1,Math.round(vp.height));
+    p.page.render({canvasContext:next.getContext('2d'), viewport:vp}).promise.then(function(){
       next.style.width=p.cssW+'px'; next.style.height=p.cssH+'px';
       next.style.display='block';
-      next.getContext('2d').drawImage(off,0,0);
       if(p.canvas&&p.canvas.parentNode) p.canvas.parentNode.replaceChild(next,p.canvas);
       p.canvas=next;
-      p.renderedQuality=qEff; p.rendering=false;
-      off.width=off.height=0;
+      p.renderedQuality=q; p.rendering=false;
     }).catch(function(){ p.rendering=false; });
   }
   function renderVisible(q){
@@ -324,7 +354,7 @@ ${ENGINE}
       if(r.bottom>st.top-600&&r.top<st.bottom+600) renderPage(i,q);
     }
   }
-  function sharpNow(){ renderVisible(Math.min(6,Math.max(2,E.getScale()))); }
+  function sharpNow(){ renderVisible(Math.min(3,Math.max(1.2,E.getScale()))); }
   E.setZoomEnd(function(){ if(timer) clearTimeout(timer); timer=setTimeout(sharpNow,220); });
 
   function showPdf(buf){
@@ -332,14 +362,13 @@ ${ENGINE}
       .promise
       .then(function(d){
         doc=d;
-        var W=E.getW();
-        return d.getPage(1).then(function(first){
-          base=W/first.getViewport({scale:1}).width;
+        return d.getPage(1).then(function(){
           var jobs=[];
           for(var n=1;n<=d.numPages;n++){
             jobs.push((function(num){
               return d.getPage(num).then(function(pg){
-                var vpCss=pg.getViewport({scale:base});
+                /* 1pt = 1px CSS: المقاس الحقيقي للصفحة لا عرض الشاشة. */
+                var vpCss=pg.getViewport({scale:1});
                 var wrap=document.createElement('div');wrap.className='page';
                 var cv=document.createElement('canvas');
                 cv.style.width=Math.floor(vpCss.width)+'px';
@@ -360,9 +389,9 @@ ${ENGINE}
       .then(function(){
         E.msg.style.display='none';
         E.setFitMode('page');
-        E.fit();E.settle();
-        renderPage(0,2);
-        setTimeout(function(){renderVisible(1.6);},120);
+        E.fit();E.settle();E.diag('pdf');
+        renderPage(0,1.6);
+        setTimeout(function(){renderVisible(1.2);},120);
       })
       .catch(function(e){
         onErr({stage:'pdf', name:(e&&e.name)||'', msg:String((e&&e.message)||'').slice(0,90)});
@@ -393,7 +422,7 @@ export function buildViewerHtml(
   _kind = '',
   bottomInset = 0,
 ): string {
-  const html = viewerHtml(url, watermark, 0)
+  const html = viewerHtml(url, watermark)
   const inset = Math.max(0, Math.round(bottomInset))
   if (!inset) return html
   /* المساحة الآمنة أسفل الشاشة (شريط النظام) تُطرح من المساحة المتاحة، وإلا
