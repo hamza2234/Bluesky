@@ -204,7 +204,7 @@ module.exports = function (_config) {
           backgroundColor: '#080A1C',
         },
         package: 'com.xapphamza.phonex',
-        versionCode: 62,
+        versionCode: 63,
         blockedPermissions: ['android.permission.ACCESS_FINE_LOCATION'],
         intentFilters: [
           {
