@@ -637,24 +637,29 @@ async function loadUserChecked(
      * الربط يمنع مشاركة الاشتراك. النقل مسموح بعد 24 ساعة لتفادي قفل الحساب
      * عند تغيير الهاتف أو إعادة التثبيت، ومهلة الانتظار تُطبَّق على كل
      * المعرّفات بلا استثناء بحسب بادئتها.
+     * حساب المالك مستثنى: تغيّر install_id على الجهاز نفسه (إعادة تثبيت أو
+     * مسح بيانات) ليس نقل جهاز، فلا يُحظر ولا ينتظر.
      */
+    const isOwner = (await getSettings(env)).ownerDids.includes(did)
     const boundAt = Number(user.device_at || 0)
     const waited = boundAt ? Date.now() - boundAt : Number.POSITIVE_INFINITY
-    if (waited < DAY) {
-      await logEvent(env, did, 'device-mismatch', installId)
-      throw new HttpError(403, 'الحساب مربوط بهاتف آخر — يمكن نقل الربط بعد 24 ساعة', {
-        device_bound: true,
-      })
-    }
-    const moves = await env.STORY_DB.prepare(
-      "SELECT COUNT(*) AS n FROM story_sub_events WHERE did=? AND kind='device-migrate' AND created_at > ?",
-    )
-      .bind(did, Date.now() - 30 * DAY)
-      .first<{n: number}>()
-    if (Number(moves?.n || 0) >= DEVICE_MOVE_LIMIT) {
-      await logEvent(env, did, 'device-move-abuse', installId)
-      await banTarget(env, 'did', did, 7 * DAY, 'نقل الربط بين أجهزة أكثر من 3 مرات في 30 يوماً')
-      throw new HttpError(403, 'تم إيقاف الحساب لتكرار نقل الجهاز بين الهواتف')
+    if (!isOwner) {
+      if (waited < DAY) {
+        await logEvent(env, did, 'device-mismatch', installId)
+        throw new HttpError(403, 'الحساب مربوط بهاتف آخر — يمكن نقل الربط بعد 24 ساعة', {
+          device_bound: true,
+        })
+      }
+      const moves = await env.STORY_DB.prepare(
+        "SELECT COUNT(*) AS n FROM story_sub_events WHERE did=? AND kind='device-migrate' AND created_at > ?",
+      )
+        .bind(did, Date.now() - 30 * DAY)
+        .first<{n: number}>()
+      if (Number(moves?.n || 0) >= DEVICE_MOVE_LIMIT) {
+        await logEvent(env, did, 'device-move-abuse', installId)
+        await banTarget(env, 'did', did, 7 * DAY, 'نقل الربط بين أجهزة أكثر من 3 مرات في 30 يوماً')
+        throw new HttpError(403, 'تم إيقاف الحساب لتكرار نقل الجهاز بين الهواتف')
+      }
     }
     await env.STORY_DB.prepare('UPDATE story_users SET device_id=?, device_at=? WHERE did=?')
       .bind(installId, Date.now(), did)
