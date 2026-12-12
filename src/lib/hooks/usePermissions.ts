@@ -3,7 +3,7 @@ import {useCameraPermissions as useExpoCameraPermissions} from 'expo-camera'
 
 import {usePermissions as useMediaLibraryPermissions} from '#/lib/media/media-library'
 import {Alert} from '#/view/com/util/Alert'
-import {IS_WEB} from '#/env'
+import {IS_ANDROID, IS_WEB} from '#/env'
 
 const openPermissionAlert = (perm: string) => {
   Alert.alert(
@@ -20,16 +20,20 @@ const openPermissionAlert = (perm: string) => {
 }
 
 export function usePhotoLibraryPermission() {
-  const [res, requestPermission] = useMediaLibraryPermissions({
+  const [, requestPermission, getPermission] = useMediaLibraryPermissions({
     granularPermissions: ['photo'],
+    get: false,
   })
   const requestPhotoAccessIfNeeded = async () => {
     // On the, we use <input type="file"> to produce a filepicker
     // This does not need any permission granting.
-    if (IS_WEB) {
+    // On Android the system photo picker is used, which also needs no permission
+    // (the media read permissions are not declared).
+    if (IS_WEB || IS_ANDROID) {
       return true
     }
 
+    const res = await getPermission()
     if (res?.granted) {
       return true
     } else if (!res || res.status === 'undetermined' || res?.canAskAgain) {
@@ -49,16 +53,20 @@ export function usePhotoLibraryPermission() {
 }
 
 export function useVideoLibraryPermission() {
-  const [res, requestPermission] = useMediaLibraryPermissions({
+  const [, requestPermission, getPermission] = useMediaLibraryPermissions({
     granularPermissions: ['video'],
+    get: false,
   })
   const requestVideoAccessIfNeeded = async () => {
     // On the, we use <input type="file"> to produce a filepicker
     // This does not need any permission granting.
-    if (IS_WEB) {
+    // On Android the system photo picker is used, which also needs no permission
+    // (the media read permissions are not declared).
+    if (IS_WEB || IS_ANDROID) {
       return true
     }
 
+    const res = await getPermission()
     if (res?.granted) {
       return true
     } else if (!res || res.status === 'undetermined' || res?.canAskAgain) {

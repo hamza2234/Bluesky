@@ -204,8 +204,17 @@ module.exports = function (_config) {
           backgroundColor: '#080A1C',
         },
         package: 'com.xapphamza.phonex',
-        versionCode: 66,
-        blockedPermissions: ['android.permission.ACCESS_FINE_LOCATION'],
+        versionCode: 67,
+        blockedPermissions: [
+          'android.permission.ACCESS_FINE_LOCATION',
+          // Play's photo/video policy requires a declaration for broad media
+          // access; the app only uses the system picker and add-only saves.
+          'android.permission.READ_MEDIA_IMAGES',
+          'android.permission.READ_MEDIA_VIDEO',
+          'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+          'android.permission.READ_EXTERNAL_STORAGE',
+          'android.permission.WRITE_EXTERNAL_STORAGE',
+        ],
         intentFilters: [
           {
             action: 'VIEW',

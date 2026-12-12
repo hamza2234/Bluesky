@@ -12,8 +12,10 @@ import {usePermissions} from './media-library'
  */
 export function useSaveImageToMediaLibrary() {
   const {_} = useLingui()
+  // Add-only access is enough to save: reading the library is not required and
+  // the read permissions are deliberately not declared (Play photo/video policy).
   const [, requestPermission, getPermission] = usePermissions({
-    granularPermissions: ['photo'],
+    writeOnly: true,
     /*
      * Don't query the permission on mount. Every image embed in the feed
      * mounts this hook, so the eager query cost a native call and a
