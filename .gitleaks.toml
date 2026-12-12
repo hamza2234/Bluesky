@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Build artifacts and encrypted key bundles"
+paths = [
+  '''^dist/''',
+  '''^bskyweb/static/_expo/''',
+  '''^keystore/.*\.enc$''',
+]
